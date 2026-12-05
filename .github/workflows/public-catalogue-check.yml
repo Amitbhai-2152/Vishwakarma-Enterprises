@@ -1,0 +1,30 @@
+name: Public product catalogue checks
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  public-catalogue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check product scripts
+        run: |
+          node --check js/products.js
+          node --check js/product.js
+          node --check --input-type=module < js/product-repository.js
+      - name: Test catalogue safety and rendering contracts
+        run: node tests/public-catalogue-smoke.mjs
