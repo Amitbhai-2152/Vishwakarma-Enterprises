@@ -21,6 +21,33 @@ assert.match(listing, /escapeHTML\(brand\)/, "product brands must be escaped bef
 assert.match(listing, /escapeHTML\(category\)/, "product categories must be escaped before HTML insertion");
 assert.match(listing, /escapeHTML\(item\)/, "brand filter values and labels must be escaped");
 assert.match(listing, /availabilityCopy/, "product cards must show availability");
+
+const expectedCategoryIds = ["plumbing","water","pumps","sanitary","bathroom","valves","hardware","electrical","irrigation","adhesives","other"];
+const categoryIdsMatch = listing.match(/const categoryIds=(\[[^\]]*\]);/);
+assert.ok(categoryIdsMatch, "the public catalogue must declare its supported category IDs");
+assert.deepEqual(JSON.parse(categoryIdsMatch[1]), expectedCategoryIds, "public filters must cover every admin category exactly once and in the agreed order");
+assert.match(listing, /categoryCopy\[language\(\)\]\[categoryId\]\|\|categoryId/, "product cards must display localized category labels with a safe fallback for unknown categories");
+assert.match(listing, /categoryIds\.map\(id=>\(\{id,label:categoryCopy\[language\(\)\]\[id\]\}\)\)/, "category filters must use localized labels for every supported category");
+assert.match(listing, /aria-pressed=/, "category filter buttons must expose their selected state accessibly");
+assert.match(listing, /localizedCategory/, "catalogue search must also match localized category names");
+const expectedCategoryLabels = [
+  ["Plumbing Pipes & Fittings","प्लंबिंग पाइप और फिटिंग्स"],
+  ["Water Storage","पानी भंडारण"],
+  ["Pumps & Motors","पंप और मोटर"],
+  ["Sanitaryware","सेनेटरीवेयर"],
+  ["Bathroom Fittings","बाथरूम फिटिंग्स"],
+  ["Valves & Taps","वाल्व और नल"],
+  ["Hardware & Parts","हार्डवेयर और पार्ट्स"],
+  ["Electrical","इलेक्ट्रिकल"],
+  ["Agriculture & Irrigation","कृषि और सिंचाई"],
+  ["Adhesives & Sealants","एडहेसिव और सीलेंट"],
+  ["Other","अन्य"]
+];
+for (const [english, hindi] of expectedCategoryLabels) {
+  assert.ok(listing.includes(JSON.stringify(english)), "missing English category label: " + english);
+  assert.ok(listing.includes(JSON.stringify(hindi)), "missing Hindi category label: " + hindi);
+}
+
 assert.match(listing, /product-placeholder\.svg/, "missing or invalid product images must use a neutral placeholder");
 
 assert.match(repository, /DEFAULT_IMAGE="images\/product-placeholder\.svg"/, "the data repository must use the neutral placeholder");
@@ -39,8 +66,8 @@ assert.match(detail, /product-placeholder\.svg/, "the detail page must use the n
 
 assert.match(productHtml, /js\/product\.js\?v=20261205-4/, "the detail page must load the current product script");
 assert.match(productHtml, /css\/pages\.css\?v=20261205-1/, "the detail page must load the current styles");
-assert.match(listingHtml, /js\/products\.js\?v=20261205-4/, "the catalogue page must load the current product script");
-assert.match(homeHtml, /js\/products\.js\?v=20261205-4/, "the home page must load the current product script");
+assert.match(listingHtml, /js\/products\.js\?v=20261205-5/, "the catalogue page must load the current product script");
+assert.match(homeHtml, /js\/products\.js\?v=20261205-5/, "the home page must load the current product script");
 assert.match(pagesCss, /\.product-specifications/, "technical specifications must have responsive presentation styles");
 assert.match(pagesCss, /availability-unavailable/, "unavailable status must be visually distinguishable");
 assert.match(placeholder, /<svg[\s>]/, "the placeholder asset must be a valid SVG document");
