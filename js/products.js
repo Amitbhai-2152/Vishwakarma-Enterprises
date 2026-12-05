@@ -16,7 +16,7 @@ const unitLabel=product=>{const key=Object.prototype.hasOwnProperty.call(unitLab
 
 
 const escapeHTML=value=>String(value??"").replace(/[&<>"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[char]));
-const availabilityCopy={hi:{available:"उपलब्ध",on_order:"ऑर्डर पर उपलब्ध",unavailable:"फिलहाल अनुपलब्ध"},en:{available:"Available",on_order:"Available on order",unavailable:"Currently unavailable"}};
+const availabilityCopy={hi:{confirm:"उपलब्धता की पुष्टि करें",available:"उपलब्ध",on_order:"ऑर्डर पर उपलब्ध",unavailable:"फिलहाल अनुपलब्ध"},en:{confirm:"Confirm availability",available:"Available",on_order:"Available on order",unavailable:"Currently unavailable"}};
 function safeProductImage(value){
   const fallback="images/product-placeholder.svg";
   if(typeof value!=="string"||!value.trim())return fallback;
@@ -36,7 +36,7 @@ function card(product){
   const brand=product.brand||"Vishwakarma";
   const category=product.category||"hardware";
   const image=safeProductImage(product.image);
-  const availabilityKey=["available","on_order","unavailable"].includes(product.availability)?product.availability:"available";
+  const availabilityKey=["confirm","available","on_order","unavailable"].includes(product.availability)?product.availability:"confirm";
   const availability=availabilityCopy[language()][availabilityKey];
   return '<article class="product-card"><div class="product-card-image-wrap"><img src="'+escapeHTML(image)+'" loading="lazy" decoding="async" alt="'+escapeHTML(name)+'" onerror="this.onerror=null;this.src=\'images/product-placeholder.svg\'"><span class="product-badge">'+(product.featured?"Popular":escapeHTML(brand))+'</span></div><div class="product-card-content"><span class="product-category">'+escapeHTML(category)+'</span><span class="product-availability availability-'+availabilityKey+'">'+escapeHTML(availability)+'</span><h3>'+escapeHTML(name)+'</h3>'+(mrp?'<div class="product-mrp"><span>'+unitLabel(product)+'</span><strong>'+mrp+'</strong></div>':"")+'<p>'+escapeHTML(description)+'</p><div class="product-actions"><a class="primary-btn" href="product.html?id='+encodeURIComponent(product.id)+'">'+copy.details+'</a><a class="product-enquiry" target="_blank" rel="noopener" href="https://wa.me/918709820193">'+copy.enquire+'</a></div></div></article>';
 }
