@@ -167,4 +167,4 @@ async function loadProducts(){
   }
 }
 document.addEventListener("DOMContentLoaded",()=>{document.querySelector(".hero-float")?.remove();loadProducts()});
-document.addEventListener("languageChanged",()=>{if(!productData.length)return;buildFilters();renderFeatured();renderCatalogue();renderSprint3()});
+document.addEventListener("languageChanged",()=>{buildFilters();renderFeatured();renderCatalogue();if(productData.length)renderSprint3()});
