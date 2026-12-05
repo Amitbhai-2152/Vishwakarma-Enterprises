@@ -33,6 +33,7 @@ assert.match(listing, /document\.getElementById\("categoryFilter"\)\?\.value\|\|
 assert.match(listingHtml, /<select id="categoryFilter" class="catalogue-select">/, "the catalogue page must provide a category dropdown");
 assert.match(listingHtml, /<select id="brandFilter" class="catalogue-select">/, "the existing brand filter must remain available as a dropdown");
 assert.match(listing, /categories\.value=selected/, "rebuilding localized filters must preserve the selected category");
+assert.match(listing, /languageChanged",\(\)=>\{buildFilters\(\)/, "category dropdown labels must update on language changes even when no products are loaded");
 assert.match(listing, /localizedCategory/, "catalogue search must also match localized category names");
 const expectedCategoryLabels = [
   ["Plumbing Pipes & Fittings","प्लंबिंग पाइप और फिटिंग्स"],
