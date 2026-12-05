@@ -8,3 +8,11 @@
 .product-availability.availability-on_order{background:#fff5dc;color:#805500}.product-availability.availability-unavailable{background:#fdecec;color:#9b2626}
 
 .product-availability.availability-confirm{background:#eef2f6;color:#475467}
+
+
+/* Compact, responsive catalogue dropdown filters. */
+.catalogue-select-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;width:min(100%,760px);margin:18px auto 0}
+.catalogue-select-field{display:flex;flex-direction:column;gap:8px;min-width:0;color:var(--dark);font-size:14px;font-weight:600}
+.catalogue-select{display:block;width:100%;min-width:0;min-height:48px;padding:11px 40px 11px 15px;border:1px solid #d0d5dd;border-radius:12px;background:#fff;color:var(--dark);font:500 14px 'Poppins',sans-serif;cursor:pointer}
+.catalogue-select:focus-visible{outline:3px solid rgba(190,35,35,.22);outline-offset:2px;border-color:var(--primary)}
+@media(max-width:600px){.catalogue-select-row{grid-template-columns:minmax(0,1fr);gap:12px}.catalogue-select{min-height:46px}}
