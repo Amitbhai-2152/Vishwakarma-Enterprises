@@ -4,3 +4,5 @@
 /* Product availability and bilingual technical specifications. */
 .product-availability{display:inline-flex;align-items:center;width:max-content;max-width:100%;padding:5px 10px;margin:0 0 12px;border-radius:999px;background:#eef4f1;color:#245c3b;font-size:13px;font-weight:600;line-height:1.45;overflow-wrap:anywhere}.product-specifications{display:grid;gap:0;margin:0 0 22px;border:1px solid #e5e9ef;border-radius:12px;overflow:hidden}.product-specifications>div{display:grid;grid-template-columns:minmax(110px,.8fr) minmax(0,1.2fr);gap:14px;padding:11px 14px;background:#fff}.product-specifications>div+div{border-top:1px solid #e5e9ef}.product-specifications dt{font-weight:600;color:#475467}.product-specifications dd{margin:0;color:#344054;overflow-wrap:anywhere}
 @media(max-width:600px){.product-specifications>div{grid-template-columns:1fr;gap:3px}.product-availability{font-size:12px}}
+
+.product-availability.availability-on_order{background:#fff5dc;color:#805500}.product-availability.availability-unavailable{background:#fdecec;color:#9b2626}
