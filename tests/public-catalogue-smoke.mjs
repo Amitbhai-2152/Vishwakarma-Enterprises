@@ -28,7 +28,11 @@ assert.ok(categoryIdsMatch, "the public catalogue must declare its supported cat
 assert.deepEqual(JSON.parse(categoryIdsMatch[1]), expectedCategoryIds, "public filters must cover every admin category exactly once and in the agreed order");
 assert.match(listing, /categoryCopy\[language\(\)\]\[categoryId\]\|\|categoryId/, "product cards must display localized category labels with a safe fallback for unknown categories");
 assert.match(listing, /categoryIds\.map\(id=>\(\{id,label:categoryCopy\[language\(\)\]\[id\]\}\)\)/, "category filters must use localized labels for every supported category");
-assert.match(listing, /aria-pressed=/, "category filter buttons must expose their selected state accessibly");
+assert.match(listing, /categories\.addEventListener\("change",renderCatalogue\)/, "category dropdown changes must update the catalogue");
+assert.match(listing, /document\.getElementById\("categoryFilter"\)\?\.value\|\|"all"/, "catalogue filtering must read the selected category dropdown value");
+assert.match(listingHtml, /<select id="categoryFilter" class="catalogue-select">/, "the catalogue page must provide a category dropdown");
+assert.match(listingHtml, /<select id="brandFilter" class="catalogue-select">/, "the existing brand filter must remain available as a dropdown");
+assert.match(listing, /categories\.value=selected/, "rebuilding localized filters must preserve the selected category");
 assert.match(listing, /localizedCategory/, "catalogue search must also match localized category names");
 const expectedCategoryLabels = [
   ["Plumbing Pipes & Fittings","प्लंबिंग पाइप और फिटिंग्स"],
@@ -68,6 +72,9 @@ assert.match(productHtml, /js\/product\.js\?v=20261205-4/, "the detail page must
 assert.match(productHtml, /css\/pages\.css\?v=20261205-1/, "the detail page must load the current styles");
 assert.match(listingHtml, /js\/products\.js\?v=20261205-5/, "the catalogue page must load the current product script");
 assert.match(homeHtml, /js\/products\.js\?v=20261205-5/, "the home page must load the current product script");
+assert.match(pagesCss, /\.catalogue-select-row/, "catalogue dropdown filters must have a dedicated layout");
+assert.match(pagesCss, /\.catalogue-select:focus-visible/, "catalogue dropdowns must have a visible keyboard focus style");
+assert.match(pagesCss, /@media\(max-width:600px\)\{\.catalogue-select-row/, "catalogue dropdowns must stack on narrow screens");
 assert.match(pagesCss, /\.product-specifications/, "technical specifications must have responsive presentation styles");
 assert.match(pagesCss, /availability-unavailable/, "unavailable status must be visually distinguishable");
 assert.match(placeholder, /<svg[\s>]/, "the placeholder asset must be a valid SVG document");
