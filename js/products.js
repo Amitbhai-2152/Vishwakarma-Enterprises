@@ -3,8 +3,9 @@ let productData=[];
 // Ten ready-to-edit catalogue cards. Replace the image files and text below with your real products.
 // The first four are marked featured so they appear in the Home page's Popular Products section.
 let catalogueLoadFailed=false;
+let catalogueLoading=true;
 
-const productCopy={hi:{all:"सभी उत्पाद",plumbing:"प्लंबिंग",water:"पानी भंडारण",pumps:"पंप और मोटर",hardware:"हार्डवेयर और पार्ट्स",brand:"ब्रांड",details:"विवरण देखें",enquire:"WhatsApp पर पूछें",empty:"कोई उत्पाद नहीं मिला।",catalogueUnavailable:"उत्पाद सूची अभी उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें या WhatsApp पर संपर्क करें।",mrp:"एमआरपी"},en:{all:"All Products",plumbing:"Plumbing",water:"Water Storage",pumps:"Pumps & Motors",hardware:"Hardware & Parts",brand:"Brand",details:"View Details",enquire:"WhatsApp Enquiry",empty:"No products found.",catalogueUnavailable:"The product catalogue is temporarily unavailable. Please try again or contact us on WhatsApp.",mrp:"MRP"}};
+const productCopy={hi:{all:"सभी उत्पाद",plumbing:"प्लंबिंग",water:"पानी भंडारण",pumps:"पंप और मोटर",hardware:"हार्डवेयर और पार्ट्स",brand:"ब्रांड",details:"विवरण देखें",enquire:"WhatsApp पर पूछें",empty:"कोई उत्पाद नहीं मिला।",loading:"उत्पाद सूची लोड हो रही है…",catalogueUnavailable:"उत्पाद सूची अभी उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें या WhatsApp पर संपर्क करें।",mrp:"एमआरपी"},en:{all:"All Products",plumbing:"Plumbing",water:"Water Storage",pumps:"Pumps & Motors",hardware:"Hardware & Parts",brand:"Brand",details:"View Details",enquire:"WhatsApp Enquiry",empty:"No products found.",loading:"Loading product catalogue…",catalogueUnavailable:"The product catalogue is temporarily unavailable. Please try again or contact us on WhatsApp.",mrp:"MRP"}};
 const homeCopy={hi:{reviews:"ग्राहकों की राय",reviewsTitle:"हमारे ग्राहकों का भरोसा",rating:"औसत रेटिंग",gallery:"हमारी दुकान की झलक",galleryTitle:"देखें हमारी दुकान",map:"हम तक पहुँचें",mapTitle:"दुकान का स्थान",directions:"दिशा-निर्देश पाएँ",openMap:"Google Maps में खोलें",contact:"संपर्क करें",contactTitle:"आज ही बात करें",hours:"व्यावसायिक समय",hoursText:"सोमवार–शनिवार: सुबह 6:00 – शाम 8:00",call:"कॉल करें",whatsapp:"WhatsApp करें",email:"ईमेल करें",review1:"सही सामान और बहुत अच्छा व्यवहार।",review2:"पाइप और पंप की अच्छी रेंज मिली।",review3:"उचित कीमत और जल्दी सेवा।",customer1:"राहुल कुमार",customer2:"संजय सिंह",customer3:"पूजा देवी"},en:{reviews:"Customer Reviews",reviewsTitle:"Trusted by Our Customers",rating:"Average Rating",gallery:"Our Store",galleryTitle:"A Look Inside Our Shop",map:"Find Us",mapTitle:"Visit Our Store",directions:"Get Directions",openMap:"Open in Google Maps",contact:"Contact Us",contactTitle:"Talk to Us Today",hours:"Business Hours",hoursText:"Monday–Saturday: 6:00 AM – 8:00 PM",call:"Call Now",whatsapp:"WhatsApp Us",email:"Email Us",review1:"The right materials and very helpful service.",review2:"Found a good range of pipes and pumps.",review3:"Fair prices and quick service.",customer1:"Rahul Kumar",customer2:"Sanjay Singh",customer3:"Pooja Devi"}};
 const language=()=>document.documentElement.lang==="en"?"en":"hi";
 homeCopy.hi.hoursText="रविवार–शनिवार: सुबह 6:00 – शाम 8:00";
@@ -42,7 +43,7 @@ function renderFeatured(){
   const target=document.getElementById("featured-products");
   if(!target)return;
   if(!productData.length){
-    const message=catalogueLoadFailed?productCopy[language()].catalogueUnavailable:productCopy[language()].empty;
+    const message=catalogueLoadFailed?productCopy[language()].catalogueUnavailable:catalogueLoading?productCopy[language()].loading:productCopy[language()].empty;
     target.innerHTML='<p class="empty-state">'+escapeHTML(message)+'</p>';
     return;
   }
@@ -53,7 +54,7 @@ function renderCatalogue(){
   const target=document.getElementById("products-grid");
   if(!target)return;
   if(!productData.length){
-    const message=catalogueLoadFailed?productCopy[language()].catalogueUnavailable:productCopy[language()].empty;
+    const message=catalogueLoadFailed?productCopy[language()].catalogueUnavailable:catalogueLoading?productCopy[language()].loading:productCopy[language()].empty;
     target.innerHTML='<p class="empty-state">'+escapeHTML(message)+'</p>';
     return;
   }
@@ -75,6 +76,7 @@ function openGalleryLightbox(src,alt){let box=document.getElementById("gallery-l
 
 async function loadProducts(){
   catalogueLoadFailed=false;
+  catalogueLoading=true;
   productData=[];
   buildFilters();
   renderFeatured();
@@ -84,11 +86,13 @@ async function loadProducts(){
     const remoteProducts=await import("./product-repository.js?v=20261205-4").then(({getProducts})=>getProducts());
     if(!Array.isArray(remoteProducts))throw new Error("The live catalogue response is invalid.");
     productData=remoteProducts;
+    catalogueLoading=false;
     buildFilters();
     renderFeatured();
     renderCatalogue();
   }catch(error){
     catalogueLoadFailed=true;
+    catalogueLoading=false;
     productData=[];
     buildFilters();
     renderFeatured();
