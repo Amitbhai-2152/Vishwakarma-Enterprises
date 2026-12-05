@@ -25,7 +25,9 @@ assert.match(listing, /product-placeholder\.svg/, "missing or invalid product im
 
 assert.match(repository, /DEFAULT_IMAGE="images\/product-placeholder\.svg"/, "the data repository must use the neutral placeholder");
 assert.match(repository, /gallery:\[image\]/, "the public data model must expose at most one product image");
-assert.match(repository, /availability=\["available","on_order","unavailable"\]/, "legacy products must receive a safe default availability");
+assert.match(repository, /availability=\["confirm","available","on_order","unavailable"\]/, "legacy products must default to confirmation instead of claiming stock");
+assert.match(listing, /confirm:"Confirm availability"/, "product cards must show confirmation for unverified stock");
+assert.match(detail, /confirm:"Confirm availability"/, "product detail must show confirmation for unverified stock");
 assert.match(repository, /specifications/, "the repository must preserve product specifications");
 
 assert.match(detail, /function safeImage\(value\)/, "the detail page must validate product image URLs");
