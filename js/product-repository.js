@@ -13,7 +13,7 @@ function normalizeProduct(id,data){
   const image=sourceImage||DEFAULT_IMAGE;
   const sizes=normalizeSizes(data);
   const unit=VALID_UNITS.has(data.unit)?data.unit:"piece";
-  const availability=["available","on_order","unavailable"].includes(data.availability)?data.availability:"available";
+  const availability=["confirm","available","on_order","unavailable"].includes(data.availability)?data.availability:"confirm";
   const sourceSpecs=data.specifications&&typeof data.specifications==="object"&&!Array.isArray(data.specifications)?data.specifications:{};
   const specifications={...sourceSpecs,hi:sourceSpecs.hi&&typeof sourceSpecs.hi==="object"&&!Array.isArray(sourceSpecs.hi)?sourceSpecs.hi:{},en:sourceSpecs.en&&typeof sourceSpecs.en==="object"&&!Array.isArray(sourceSpecs.en)?sourceSpecs.en:{}};
   return{...data,id:String(data.id||id).trim(),image,gallery:[image],name:data.name||localizedValue(data.nameEn,data.nameHi),description:data.description||localizedValue(data.descriptionEn,data.descriptionHi),features:data.features||{hi:[],en:[]},specifications,sizes,mrp:Number(data.mrp)||0,unit,availability,featured:Boolean(data.featured),status:data.status==="hidden"?"hidden":"active"};
