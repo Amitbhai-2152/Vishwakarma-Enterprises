@@ -36,7 +36,8 @@ function card(product){
   const brand=product.brand||"Vishwakarma";
   const category=product.category||"hardware";
   const image=safeProductImage(product.image);
-  const availability=availabilityCopy[language()][product.availability]||availabilityCopy[language()].available;
+  const availabilityKey=["available","on_order","unavailable"].includes(product.availability)?product.availability:"available";
+  const availability=availabilityCopy[language()][availabilityKey];
   return '<article class="product-card"><div class="product-card-image-wrap"><img src="'+escapeHTML(image)+'" loading="lazy" decoding="async" alt="'+escapeHTML(name)+'" onerror="this.onerror=null;this.src=\'images/product-placeholder.svg\'"><span class="product-badge">'+(product.featured?"Popular":escapeHTML(brand))+'</span></div><div class="product-card-content"><span class="product-category">'+escapeHTML(category)+'</span><span class="product-availability">'+escapeHTML(availability)+'</span><h3>'+escapeHTML(name)+'</h3>'+(mrp?'<div class="product-mrp"><span>'+unitLabel(product)+'</span><strong>'+mrp+'</strong></div>':"")+'<p>'+escapeHTML(description)+'</p><div class="product-actions"><a class="primary-btn" href="product.html?id='+encodeURIComponent(product.id)+'">'+copy.details+'</a><a class="product-enquiry" target="_blank" rel="noopener" href="https://wa.me/918709820193">'+copy.enquire+'</a></div></div></article>';
 }
 function renderFeatured(){
