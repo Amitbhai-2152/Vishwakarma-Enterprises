@@ -81,8 +81,6 @@ assert.match(pagesCss, /\.product-specifications/, "technical specifications mus
 assert.match(pagesCss, /availability-unavailable/, "unavailable status must be visually distinguishable");
 assert.match(placeholder, /<svg[\s>]/, "the placeholder asset must be a valid SVG document");
 
-console.log("Public product catalogue smoke tests passed.");
-
 // Product-family public display safeguards.
 assert.match(repository, /const rawFamilyId=/, "the public data repository must normalize and preserve a valid Family ID");
 assert.match(listing, /function familyCard\(items\)/, "the catalogue must render one card for a multi-brand product family");
@@ -94,4 +92,5 @@ assert.match(detail, /familyMarkup/, "product details must provide brand switchi
 assert.match(detail, /!sameFamily\(item\)/, "other brands in the same family must not be shown as unrelated products");
 assert.match(detailCss, /\.product-family-switcher/, "brand choices on product details must have dedicated styling");
 assert.match(pagesCss, /\.family-brand-option/, "brand choices in catalogue cards must have visible interactive styling");
-assert.match(productHtml, /product-repository\.js\?v=20261206-1/, "product detail must load the current repository normalizer");
+assert.match(detail, /product-repository\.js\?v=20261206-1/, "product detail script must load the current repository normalizer");
+console.log("Public product catalogue smoke tests passed.");
