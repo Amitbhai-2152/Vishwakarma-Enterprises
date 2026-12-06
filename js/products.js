@@ -5,7 +5,7 @@ let productData=[];
 let catalogueLoadFailed=false;
 let catalogueLoading=true;
 
-const productCopy={hi:{all:"सभी उत्पाद",plumbing:"प्लंबिंग",water:"पानी भंडारण",pumps:"पंप और मोटर",hardware:"हार्डवेयर और पार्ट्स",brand:"ब्रांड",category:"श्रेणी",allBrands:"सभी ब्रांड",details:"विवरण देखें",enquire:"WhatsApp पर पूछें",empty:"कोई उत्पाद नहीं मिला।",loading:"उत्पाद सूची लोड हो रही है…",catalogueUnavailable:"उत्पाद सूची अभी उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें या WhatsApp पर संपर्क करें।",mrp:"एमआरपी"},en:{all:"All Products",plumbing:"Plumbing",water:"Water Storage",pumps:"Pumps & Motors",hardware:"Hardware & Parts",brand:"Brand",category:"Category",allBrands:"All brands",details:"View Details",enquire:"WhatsApp Enquiry",empty:"No products found.",loading:"Loading product catalogue…",catalogueUnavailable:"The product catalogue is temporarily unavailable. Please try again or contact us on WhatsApp.",mrp:"MRP"}};
+const productCopy={hi:{all:"सभी उत्पाद",plumbing:"प्लंबिंग",water:"पानी भंडारण",pumps:"पंप और मोटर",hardware:"हार्डवेयर और पार्ट्स",brand:"ब्रांड",category:"श्रेणी",allBrands:"सभी ब्रांड",availableBrands:"उपलब्ध ब्रांड",multipleBrands:"कई ब्रांड",details:"विवरण देखें",enquire:"WhatsApp पर पूछें",empty:"कोई उत्पाद नहीं मिला।",loading:"उत्पाद सूची लोड हो रही है…",catalogueUnavailable:"उत्पाद सूची अभी उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें या WhatsApp पर संपर्क करें।",mrp:"एमआरपी"},en:{all:"All Products",plumbing:"Plumbing",water:"Water Storage",pumps:"Pumps & Motors",hardware:"Hardware & Parts",brand:"Brand",category:"Category",allBrands:"All brands",availableBrands:"Available brands",multipleBrands:"Multiple brands",details:"View Details",enquire:"WhatsApp Enquiry",empty:"No products found.",loading:"Loading product catalogue…",catalogueUnavailable:"The product catalogue is temporarily unavailable. Please try again or contact us on WhatsApp.",mrp:"MRP"}};
 const homeCopy={hi:{reviews:"ग्राहकों की राय",reviewsTitle:"हमारे ग्राहकों का भरोसा",rating:"औसत रेटिंग",gallery:"हमारी दुकान की झलक",galleryTitle:"देखें हमारी दुकान",map:"हम तक पहुँचें",mapTitle:"दुकान का स्थान",directions:"दिशा-निर्देश पाएँ",openMap:"Google Maps में खोलें",contact:"संपर्क करें",contactTitle:"आज ही बात करें",hours:"व्यावसायिक समय",hoursText:"सोमवार–शनिवार: सुबह 6:00 – शाम 8:00",call:"कॉल करें",whatsapp:"WhatsApp करें",email:"ईमेल करें",review1:"सही सामान और बहुत अच्छा व्यवहार।",review2:"पाइप और पंप की अच्छी रेंज मिली।",review3:"उचित कीमत और जल्दी सेवा।",customer1:"राहुल कुमार",customer2:"संजय सिंह",customer3:"पूजा देवी"},en:{reviews:"Customer Reviews",reviewsTitle:"Trusted by Our Customers",rating:"Average Rating",gallery:"Our Store",galleryTitle:"A Look Inside Our Shop",map:"Find Us",mapTitle:"Visit Our Store",directions:"Get Directions",openMap:"Open in Google Maps",contact:"Contact Us",contactTitle:"Talk to Us Today",hours:"Business Hours",hoursText:"Monday–Saturday: 6:00 AM – 8:00 PM",call:"Call Now",whatsapp:"WhatsApp Us",email:"Email Us",review1:"The right materials and very helpful service.",review2:"Found a good range of pipes and pumps.",review3:"Fair prices and quick service.",customer1:"Rahul Kumar",customer2:"Sanjay Singh",customer3:"Pooja Devi"}};
 const language=()=>document.documentElement.lang==="en"?"en":"hi";
 const categoryCopy={
@@ -70,6 +70,30 @@ function card(product){
   const availability=availabilityCopy[language()][availabilityKey];
   return '<article class="product-card"><div class="product-card-image-wrap"><img src="'+escapeHTML(image)+'" loading="lazy" decoding="async" alt="'+escapeHTML(name)+'" onerror="this.onerror=null;this.src=\'images/product-placeholder.svg\'"><span class="product-badge">'+(product.featured?"Popular":escapeHTML(brand))+'</span></div><div class="product-card-content"><span class="product-category">'+escapeHTML(category)+'</span><span class="product-availability availability-'+availabilityKey+'">'+escapeHTML(availability)+'</span><h3>'+escapeHTML(name)+'</h3>'+(mrp?'<div class="product-mrp"><span>'+unitLabel(product)+'</span><strong>'+mrp+'</strong></div>':"")+'<p>'+escapeHTML(description)+'</p><div class="product-actions"><a class="primary-btn" href="product.html?id='+encodeURIComponent(product.id)+'">'+copy.details+'</a><a class="product-enquiry" target="_blank" rel="noopener" href="https://wa.me/918709820193">'+copy.enquire+'</a></div></div></article>';
 }
+function familyCard(items){
+  const product=items[0];
+  const copy=productCopy[language()];
+  const name=product.name?.[language()]||product.name?.en||"Product";
+  const description=product.description?.[language()]||product.description?.en||"";
+  const categoryId=product.category||"hardware";
+  const category=categoryCopy[language()][categoryId]||categoryId;
+  const brandOptions=items.map(item=>{
+    const label=String(item.brand||item.name?.[language()]||item.name?.en||item.id);
+    return '<a class="family-brand-option" href="product.html?id='+encodeURIComponent(item.id)+'">'+escapeHTML(label)+'</a>';
+  }).join("");
+  return '<article class="product-card family-product-card"><div class="product-card-image-wrap"><img src="'+escapeHTML(safeProductImage(product.image))+'" loading="lazy" decoding="async" alt="'+escapeHTML(name)+'" onerror="this.onerror=null;this.src=\'images/product-placeholder.svg\'"><span class="product-badge">'+copy.multipleBrands+'</span></div><div class="product-card-content"><span class="product-category">'+escapeHTML(category)+'</span><h3>'+escapeHTML(name)+'</h3><p>'+escapeHTML(description)+'</p><div class="family-brand-section"><span class="family-brand-label">'+copy.availableBrands+'</span><div class="family-brand-options">'+brandOptions+'</div></div></div></article>';
+}
+function renderProductCards(items){
+  const groups=new Map();
+  items.forEach(product=>{
+    const rawFamilyId=typeof product.familyId==="string"?product.familyId.trim().toUpperCase():"";
+    const familyId=/^F\d{3,}$/.test(rawFamilyId)?rawFamilyId:"";
+    const key=familyId?"family:"+familyId:"product:"+String(product.id);
+    if(!groups.has(key))groups.set(key,{familyId,items:[]});
+    groups.get(key).items.push(product);
+  });
+  return [...groups.values()].map(group=>group.familyId&&group.items.length>1?familyCard(group.items):card(group.items[0])).join("");
+}
 function renderFeatured(){
   const target=document.getElementById("featured-products");
   if(!target)return;
@@ -79,7 +103,8 @@ function renderFeatured(){
     return;
   }
   const featured=productData.filter(product=>product.featured);
-  target.innerHTML=(featured.length?featured:productData.slice(0,4)).map(card).join("");
+  const selected=featured.length?productData.filter(product=>featured.some(item=>item.id===product.id||(item.familyId&&item.familyId===product.familyId))):productData.slice(0,4);
+  target.innerHTML=renderProductCards(selected);
 }
 function renderCatalogue(){
   const target=document.getElementById("products-grid");
@@ -96,9 +121,9 @@ function renderCatalogue(){
     const localizedCategory=[categoryCopy.hi[product.category],categoryCopy.en[product.category],product.category].filter(Boolean).join(" ");
     return (category==="all"||product.category===category)&&
       (brand==="all"||product.brand===brand)&&
-      [product.name?.hi,product.name?.en,product.description?.hi,product.description?.en,localizedCategory].join(" ").toLowerCase().includes(query);
+      [product.name?.hi,product.name?.en,product.brand,product.description?.hi,product.description?.en,localizedCategory].join(" ").toLowerCase().includes(query);
   });
-  target.innerHTML=products.length?products.map(card).join(""):'<p class="empty-state">'+productCopy[language()].empty+'</p>';
+  target.innerHTML=products.length?renderProductCards(products):'<p class="empty-state">'+productCopy[language()].empty+'</p>';
 }
 function buildFilters(){
   const categories=document.getElementById("categoryFilter");
