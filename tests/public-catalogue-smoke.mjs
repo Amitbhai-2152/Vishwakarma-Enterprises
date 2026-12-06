@@ -9,6 +9,7 @@ const productHtml = read("product.html");
 const listingHtml = read("products.html");
 const homeHtml = read("index.html");
 const pagesCss = read("css/pages.css");
+const detailCss = read("css/product-detail.css");
 const placeholder = read("images/product-placeholder.svg");
 
 assert.doesNotMatch(listing, /starterProducts/, "the public website must not contain demo products as a live-catalogue fallback");
@@ -69,10 +70,10 @@ assert.match(detail, /escapeHTML\(row\.value\)/, "technical specification values
 assert.match(detail, /availabilityKey/, "the detail page must render product availability");
 assert.match(detail, /product-placeholder\.svg/, "the detail page must use the neutral image placeholder");
 
-assert.match(productHtml, /js\/product\.js\?v=20261205-4/, "the detail page must load the current product script");
-assert.match(productHtml, /css\/pages\.css\?v=20261205-1/, "the detail page must load the current styles");
-assert.match(listingHtml, /js\/products\.js\?v=20261205-6/, "the catalogue page must load the current product script");
-assert.match(homeHtml, /js\/products\.js\?v=20261205-6/, "the home page must load the current product script");
+assert.match(productHtml, /js\/product\.js\?v=20261206-1/, "the detail page must load the current product script");
+assert.match(productHtml, /css\/pages\.css\?v=20261206-1/, "the detail page must load the current styles");
+assert.match(listingHtml, /js\/products\.js\?v=20261206-1/, "the catalogue page must load the current product script");
+assert.match(homeHtml, /js\/products\.js\?v=20261206-1/, "the home page must load the current product script");
 assert.match(pagesCss, /\.catalogue-select-row/, "catalogue dropdown filters must have a dedicated layout");
 assert.match(pagesCss, /\.catalogue-select:focus-visible/, "catalogue dropdowns must have a visible keyboard focus style");
 assert.match(pagesCss, /@media\(max-width:600px\)\{\.catalogue-select-row/, "catalogue dropdowns must stack on narrow screens");
@@ -81,3 +82,16 @@ assert.match(pagesCss, /availability-unavailable/, "unavailable status must be v
 assert.match(placeholder, /<svg[\s>]/, "the placeholder asset must be a valid SVG document");
 
 console.log("Public product catalogue smoke tests passed.");
+
+// Product-family public display safeguards.
+assert.match(repository, /const rawFamilyId=/, "the public data repository must normalize and preserve a valid Family ID");
+assert.match(listing, /function familyCard\(items\)/, "the catalogue must render one card for a multi-brand product family");
+assert.match(listing, /function renderProductCards\(items\)/, "catalogue and featured products must use safe family grouping");
+assert.match(listing, /family-brand-option/, "family cards must link each brand to its own product record");
+assert.match(listing, /availableBrands:"Available brands"/, "the English catalogue must label family brand choices");
+assert.match(detail, /const familyProducts=/, "product details must find the other records in the same family");
+assert.match(detail, /familyMarkup/, "product details must provide brand switching within a family");
+assert.match(detail, /!sameFamily\(item\)/, "other brands in the same family must not be shown as unrelated products");
+assert.match(detailCss, /\.product-family-switcher/, "brand choices on product details must have dedicated styling");
+assert.match(pagesCss, /\.family-brand-option/, "brand choices in catalogue cards must have visible interactive styling");
+assert.match(productHtml, /product-repository\.js\?v=20261206-1/, "product detail must load the current repository normalizer");
