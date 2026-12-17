@@ -98,18 +98,18 @@ console.log("Public product catalogue smoke tests passed.");
 // The catalogue, detail page and receipt must load matching shopping-list assets.
 const cartHtml = read("cart.html");
 for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
-  assert.match(html, /src="js\/slip\.js\?v=20261217-6"/);
+  assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-7"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-10"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=20261217-5/);
-assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-5['"]\)/);
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-10/);
+assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-10['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
 assert.match(read("js/bill-pdf.js"), /application\/pdf/);
@@ -117,48 +117,86 @@ assert.match(billStyle, /prefers-reduced-motion:\s*reduce/);
 assert.match(billStyle, /prefers-reduced-motion:\s*no-preference/);
 console.log("Invoice export and motion assets passed.");
 
-// Test persistent estimate identity without a browser or external service.
-const { allocateReference, readReference, referenceKey, seriesKey } = await import(
+// Test opaque estimate identity without a browser or external service.
+const { allocateReference, readReference, referenceKey } = await import(
   "data:text/javascript;base64," + Buffer.from(read("js/estimate-reference.js")).toString("base64")
 );
-const memory = new Map();
-const storage = {
-  getItem: key => memory.get(key) ?? null,
-  setItem: (key,val) => memory.set(key,val),
-  removeItem: key => memory.delete(key)
-};
+function mockStorage(){
+  const memory=new Map();
+  return {getItem:key=>memory.get(key)??null,setItem:(key,val)=>memory.set(key,val),removeItem:key=>memory.delete(key)};
+}
+const storage=mockStorage();
 let calls=0;
 const random={getRandomValues(bytes){bytes.fill(calls++);return bytes;}};
 const justBefore=new Date("2026-12-17T18:29:59.000Z");
 const justAfter=new Date("2026-12-17T18:30:00.000Z");
 const first=allocateReference(storage,justBefore,random);
-assert.equal(first.number,"VE-000000-001");
-assert.deepEqual(allocateReference(storage,justAfter,random),first,
-  "same draft retains number and issue date across midnight");
-// Old cached checkout versions write the legacy reference key independently.
-storage.setItem('ve-estimate-reference-v1',JSON.stringify({number:'VE-261217-33KZFKNTXN',createdAt:justAfter.toISOString()}));
-assert.deepEqual(allocateReference(storage,justAfter,random),first,'legacy tab cannot replace the current reference');
-assert.match(read('js/slip.js'), new RegExp(referenceKey), 'all catalogue entry points must clear the current reference key');
+assert.equal(first.number,"VE-00000000");
+assert.deepEqual(allocateReference(storage,justAfter,random),first,"same draft retains number and date across midnight");
+storage.setItem('ve-estimate-reference-v2',JSON.stringify({number:'VE-ABCDEF-001',createdAt:justAfter.toISOString()}));
+assert.deepEqual(allocateReference(storage,justAfter,random),first,'old tab cannot replace current reference');
+assert.match(read('js/slip.js'), new RegExp(referenceKey), 'catalogue and checkout clear the same reference key');
+const other=allocateReference(mockStorage(),justAfter,random);
+assert.match(other.number,/^VE-[0-9A-HJKMNP-TV-Z]{8}$/);
+assert.notEqual(other.number,first.number,'independent browser receives a different opaque reference');
 storage.removeItem(referenceKey);
 const second=allocateReference(storage,justAfter,random);
-assert.equal(second.number,"VE-000000-002","sequence advances only for a new list");
-storage.removeItem(referenceKey);
-const third=allocateReference(storage,justAfter,random);
-assert.equal(third.number,"VE-000000-003");
+assert.notEqual(second.number,first.number,'new shopping list receives new reference');
+assert.notEqual(second.number,other.number);
 storage.setItem(referenceKey,JSON.stringify({...second,createdAt:"bad date"}));
-assert.equal(readReference(storage),null,"reject invalid date");
+assert.equal(readReference(storage),null);
 storage.setItem(referenceKey,"invalid JSON");
-assert.equal(readReference(storage),null,"reject malformed saved IDs");
-assert.equal(allocateReference(storage,justAfter,random).number,"VE-000000-004");
-storage.setItem(referenceKey,JSON.stringify({number:"VE-261217-33KZFKNTXN",createdAt:justAfter.toISOString()}));
-assert.equal(allocateReference(storage,justAfter,random).number,"VE-000000-005","migrate old long preview format");
-storage.removeItem(referenceKey);
-storage.removeItem(seriesKey);
-assert.equal(allocateReference(storage,justAfter,random).number,"VE-111111-001","new storage chooses a new series");
-assert.match(bill,/estimate-reference\.js\?v=20261217-6/);
+assert.equal(readReference(storage),null);
+storage.setItem(referenceKey,JSON.stringify({number:'VE-ABCDEF-001',createdAt:justAfter.toISOString()}));
+assert.equal(readReference(storage),null,'reject previous sequential format in new key');
+assert.match(bill,/estimate-reference\.js\?v=20261217-8/);
 assert.match(bill,/a\.download=data\.reference/);
 assert.doesNotMatch(read("js/translations.js")+bill,/काजपा/);
-console.log("Persistent estimate number, IST rollover, and renewal checks passed.");
+console.log("Opaque reference, persistent date, legacy isolation and new-draft tests passed.");
+
+const {mrpPaise,priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues}=await import(
+  "data:text/javascript;base64,"+Buffer.from(read("js/estimate-model.js")).toString("base64")
+);
+const row={id:"P001",brand:"Prince",size:"1 inch",occurrence:0,unit:"piece",qty:3,price:19.99,name:{en:"Pipe",hi:"पाइप"}};
+const product={...row,sizes:[{name:row.size,mrp:19.99}],availability:"available"};
+const verified=priceRow(row,[product],true);
+assert.equal(verified.rate,1999);
+assert.equal(verified.amount,5997);
+assert.equal(verified.changed,false);
+assert.equal(mrpPaise(0),null);
+assert.equal(mrpPaise(Infinity),null);
+assert.equal(mrpPaise(-2),null);
+const raised=priceRow(row,[{...product,sizes:[{name:row.size,mrp:20.50}]}],true);
+assert.equal(raised.previous,1999);
+assert.equal(raised.latest,2050);
+assert.equal(raised.changed,true);
+assert.equal(raised.amount,6150);
+const missing=priceRow({...row,price:0},[{...product,sizes:[{name:row.size,mrp:0}]}],true);
+assert.equal(missing.rate,null);
+assert.equal(missing.amount,null);
+const mixed=estimateTotals([verified,missing]);
+assert.equal(mixed.subtotalPaise,5997);
+assert.equal(mixed.missing,1);
+const offline=priceRow(row,[],false);
+assert.equal(offline.blocked,false,'offline saved items are not marked unavailable');
+assert.equal(offline.amount,5997);
+assert.equal(offline.changed,false);
+assert.equal(priceRow(row,[],true).blocked,true,'deleted catalogue item cannot be exported');
+assert.equal(priceRow(row,[{...product,availability:"unavailable"}],true).blocked,true);
+const overflow=estimateTotals([{...verified,amount:Number.MAX_SAFE_INTEGER},{...verified,amount:1}]);
+assert.equal(overflow.overflow,true);
+assert.equal(overflow.subtotalPaise,null);
+const record=estimateRecord(first,[verified,missing],"delivery");
+assert.equal(record.reference,first.number);
+assert.equal(record.knownSubtotalPaise,5997);
+assert.equal(record.delivery.feePaise,null);
+assert.equal(record.items[1].unitMrpPaise,null);
+assert.equal(estimateRecord(first,[verified],"pickup").delivery.feePaise,0);
+assert.equal(record.status,"unconfirmed");
+assert.equal(record.schemaVersion,2);
+assert.match(bill,/data-accept-prices/);
+assert.match(bill,/sessionStorage\.setItem/);
+console.log("Exact paise arithmetic, missing/updated prices, offline recovery, stock and private-register schema checks passed.");
 
 assert.match(bill,/Proprietor: Jitendra Kumar/);
 assert.match(bill,/प्रो: जितेंद्र कुमार/);
@@ -170,3 +208,81 @@ assert.match(bill,/After shop confirmation/);
 assert.doesNotMatch(bill,/\b(?:CGST|SGST|IGST|UTGST)\b/);
 assert.match(read("js/bill-pdf.js"),/b\.terms/);
 console.log("Business estimate terms and delivery breakdown checks passed.");
+
+
+// Phone numbers are validated locally and normalized to national format,
+// not used as the public reference or sent to an external verification service.
+for(const input of ['9876543210','+91 98765-43210','919876543210','09876543210','९८७६५४३२१०'])
+  assert.equal(normalizeMobile(input),'9876543210',input);
+for(const input of ['','  ','1234567890','987654321','98765432101','98765xyz10','+44 9876543210',null])
+  assert.equal(normalizeMobile(input),null,String(input));
+assert.deepEqual(contactIssues({name:'नाम',mobile:'9876543210',method:'pickup',address:''}),[]);
+assert.deepEqual(contactIssues({name:'   ',mobile:'',method:'pickup'}),['name','mobile']);
+assert.deepEqual(contactIssues({name:'नाम',mobile:'9876543210',method:'delivery',address:'  '}),['address']);
+assert.deepEqual(contactIssues({name:'नाम',mobile:'9876543210',method:'delivery',address:'गाँव, बिहार'}),[]);
+assert.deepEqual(contactIssues({name:'नाम',mobile:'9876543210',method:'unknown'}),['method']);
+assert.match(bill,/name="name"[^>]*required/);
+assert.match(bill,/type="tel"[^>]*name="mobile"[^>]*required/);
+assert.match(bill,/requireCompleteEstimate/);
+assert.match(bill,/canIssue\(\)/);
+assert.match(bill,/print-draft/);
+console.log("Mandatory name, mobile and conditional delivery address checks passed.");
+
+// Public offer rules are empty until approved and published by the shop.
+const {validateOffers,evaluateOffers,normalizeCode}=await import(
+  "data:text/javascript;base64,"+Buffer.from(read("js/offer-model.js")).toString("base64")
+);
+assert.deepEqual(validateOffers(JSON.parse(read("data/offers.json"))),[]);
+const rule={id:'AUTO',mode:'automatic',code:null,kind:'percent',value:500,active:true,minSubtotalPaise:100000,maxDiscountPaise:15000,startAt:null,endAt:null};
+const codeRule={...rule,id:'CODE',mode:'code',code:'SAVE10',value:1000,minSubtotalPaise:150000,maxDiscountPaise:30000};
+const fixed={...rule,id:'FIXED',mode:'code',code:'FLAT150',kind:'fixed',value:15000,maxDiscountPaise:null};
+const rules=validateOffers({schemaVersion:1,offers:[rule,codeRule,fixed]});
+const subtotal=(n,extra={})=>({subtotalPaise:n,missing:0,blocked:false,changed:false,overflow:false,...extra});
+assert.equal(normalizeCode(' save10 '),'SAVE10');
+assert.equal(normalizeCode('<img>'),'');
+assert.equal(evaluateOffers(rules,'',subtotal(200000),true).discountPaise,10000);
+const result=evaluateOffers(rules,'SAVE10',subtotal(200000),true);
+assert.equal(result.discountPaise,20000);
+assert.equal(result.netPaise,180000);
+assert.equal(result.selected.code,'SAVE10');
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(110000),true).status,'minimum');
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(110000),true).discountPaise,5500);
+assert.equal(evaluateOffers(rules,'FLAT150',subtotal(200000),true).discountPaise,15000);
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(500000),true).discountPaise,30000);
+assert.equal(evaluateOffers(rules,'FAKE',subtotal(200000),true).status,'invalid');
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(200000,{missing:1}),true).discountPaise,0);
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(200000,{changed:true}),true).discountPaise,0);
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(200000,{blocked:true}),true).discountPaise,0);
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(200000),false).discountPaise,0);
+assert.equal(evaluateOffers([{...rule,value:5000,minSubtotalPaise:0,maxDiscountPaise:null}],'',subtotal(1),true).netPaise,0);
+assert.equal(evaluateOffers([{...fixed,value:99999,minSubtotalPaise:0}],'FLAT150',subtotal(100),true).netPaise,0);
+assert.equal(evaluateOffers([{...rule,value:10000,minSubtotalPaise:0,maxDiscountPaise:null}],'',subtotal(Number.MAX_SAFE_INTEGER),true).discountPaise,Number.MAX_SAFE_INTEGER);
+assert.equal(evaluateOffers([{...codeRule,endAt:'2026-12-17T00:00:00Z'}],'SAVE10',subtotal(200000),true,Date.parse('2026-12-17T00:00:00Z')).status,'expired');
+assert.equal(evaluateOffers([{...codeRule,startAt:'2026-12-18T00:00:00Z'}],'SAVE10',subtotal(200000),true,Date.parse('2026-12-17T00:00:00Z')).status,'early');
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[rule,rule]}));
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[{...rule,value:10001}]}));
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[{...rule,minSubtotalPaise:-1}]}));
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[codeRule,{...codeRule,id:'OTHER'}]}));
+const fullPriceRow={...verified,amount:200000,rate:200000,qty:1};
+const discountedRecord=estimateRecord(first,[fullPriceRow],"pickup",result);
+assert.equal(discountedRecord.offer.code,'SAVE10');
+assert.equal(discountedRecord.netItemsPaise,180000);
+assert.equal(discountedRecord.discountPaise,20000);
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[{...rule,startAt:'2026-02-30T00:00:00Z'}]}));
+const {createDemoStorage,demoOffers}=await import(
+  "data:text/javascript;base64,"+Buffer.from(read("js/offer-demo.js")).toString("base64")
+);
+const normalStorage=mockStorage();
+normalStorage.setItem('list','REAL CART');
+normalStorage.setItem(referenceKey,'REAL REFERENCE');
+const isolated=createDemoStorage(normalStorage,referenceKey);
+assert.equal(isolated.read().length,2);
+isolated.write([]);
+assert.equal(normalStorage.getItem('list'),'REAL CART');
+assert.equal(normalStorage.getItem(referenceKey),'REAL REFERENCE');
+assert.equal(validateOffers(demoOffers).length,3);
+assert.match(bill,/ग्राहक का विवरण','Billed to/);
+assert.doesNotMatch(bill,/दुकान से लेंगे/);
+assert.match(bill,/if\(demo\|\|!requireCompleteEstimate\(\)\)return/);
+assert.match(read("js/bill-pdf.js"),/b\.discountValue/);
+console.log("Offer rules, exact discounts, caps, expiry, no stacking, invalid config and demo isolation passed.");

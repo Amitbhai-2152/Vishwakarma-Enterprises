@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const key = 've-shopping-list-v1';
-  const referenceKey = 've-estimate-reference-v2';
+  const referenceKey = 've-estimate-reference-v3';
   const hi = () => document.documentElement.lang !== 'en';
   function read() {
     const list = JSON.parse(localStorage.getItem(key) || '[]');
