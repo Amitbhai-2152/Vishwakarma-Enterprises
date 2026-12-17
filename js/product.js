@@ -18,8 +18,8 @@ function showState(target,text){target.innerHTML=`<p class="empty-state">${text}
 function updateLabels(){const text=copy[language()],links=document.querySelectorAll(".breadcrumb a");if(links[0])links[0].textContent=text.home;if(links[1])links[1].textContent=text.products;const rl=document.getElementById("related-label"),rt=document.getElementById("related-title");if(rl)rl.textContent=text.relatedLabel;if(rt)rt.textContent=text.relatedTitle}
 function dispatchProductLoaded(product){document.dispatchEvent(new CustomEvent("productLoaded",{detail:{product,url:location.href.split("#")[0]}}))}
 function dispatchProductVariantChanged(product,index){document.dispatchEvent(new CustomEvent("productVariantChanged",{detail:{product,sizeIndex:index}}))}
-function sizeName(size){return typeof size==="object"?String(size.name??size.size??""):String(size??"")}
-function sizeMrp(size,product){const value=typeof size==="object"?Number(size.mrp):Number(product?.mrp);return Number.isFinite(value)&&value>0?value:Number(product?.mrp)||0}
+function sizeName(size){return size&&typeof size==="object"?String(size.name??size.size??""):String(size??"")}
+function sizeMrp(size,product){const value=size&&typeof size==="object"?Number(size.mrp):Number(product?.mrp);return Number.isFinite(value)&&value>0?value:0}
 
 document.addEventListener("DOMContentLoaded",async()=>{
   const target=document.getElementById("product-detail");
@@ -37,13 +37,13 @@ document.addEventListener("DOMContentLoaded",async()=>{
 
     const allProducts=products;
     const sizes=Array.isArray(product.sizes)?product.sizes:[];
-    let selectedSizeIndex=0;
+    let selectedSizeIndex=sizes.length>1?-1:0;
     let selectedImage=0;
     let currentQuantity=1;
 
-    const selectedVariant=()=>sizes[selectedSizeIndex]||sizes[0]||null;
+    const selectedVariant=()=>sizes[selectedSizeIndex]||null;
     const selectedSizeText=()=>sizeName(selectedVariant())||"-";
-    const selectedMrp=()=>sizeMrp(selectedVariant(),product);
+    const selectedMrp=()=>selectedSizeIndex<0?0:sizeMrp(selectedVariant(),product);
     const productNameForLanguage=()=>product.name?.[language()]||product.name?.en||product.name?.hi||product.id||"Product";
     const selectedUnitText=()=>unitText(product.unit);
 
@@ -122,9 +122,16 @@ document.addEventListener("DOMContentLoaded",async()=>{
       }
       const specificationMarkup=specificationRows.length?'<h2 class="detail-heading">'+text.specifications+'</h2><dl class="product-specifications">'+specificationRows.map(row=>'<div><dt>'+escapeHTML(row.label)+'</dt><dd>'+escapeHTML(row.value)+'</dd></div>').join('')+'</dl>':'';
 
-      target.innerHTML=`<div class="product-detail-layout"><section class="product-gallery" aria-label="${escapeHTML(name)} gallery"><img class="product-main-image" id="main-product-image" src="${escapeHTML(mainImage)}" alt="${escapeHTML(name)}" tabindex="0" role="button" aria-label="Open ${escapeHTML(name)} image"><div class="thumbnail-list">${gallery.filter(Boolean).map((image,index)=>`<button type="button" class="thumbnail ${index===selectedImage?"active":""}" data-image-index="${index}" aria-pressed="${index===selectedImage}" aria-label="${escapeHTML(name)} image ${index+1}"><img src="${escapeHTML(safeImage(image))}" alt="" loading="lazy" decoding="async"></button>`).join("")}</div></section><section class="product-info-card"><span class="product-meta">${escapeHTML(product.brand||"")}</span><h1>${escapeHTML(name)}</h1>${familyMarkup}<span class="product-availability availability-${availabilityKey}">${escapeHTML(availability)}</span>${mrp?`<div class="product-detail-mrp"><span>${escapeHTML(selectedUnitText())} MRP</span><strong>${mrp}</strong></div>`:""}<p>${escapeHTML(product.description?.[language()]||product.description?.en||product.description?.hi||"")}</p>${sizes.length?`<h2 class="detail-heading">${text.selectSize}</h2><div class="size-options" role="group" aria-label="${escapeHTML(text.selectSize)}">${sizes.map((size,index)=>`<button type="button" class="size-option ${index===selectedSizeIndex?"active":""}" data-size-index="${index}" aria-pressed="${index===selectedSizeIndex}">${escapeHTML(sizeName(size))}${sizeMrp(size,product)>0?` <span class="size-option-mrp">(${formatMrp(sizeMrp(size,product))})</span>`:""}</button>`).join("")}</div>`:""}${specificationMarkup}<h2 class="detail-heading">${text.features}</h2><ul class="feature-list">${featureValues.map(feature=>`<li>${escapeHTML(feature)}</li>`).join("")}</ul><a class="secondary-btn detail-enquiry" id="product-enquiry" target="_blank" rel="noopener" href="#">${text.enquire}</a></section></div>`;
+      target.innerHTML=`<div class="product-detail-layout"><section class="product-gallery" aria-label="${escapeHTML(name)} gallery"><img class="product-main-image" id="main-product-image" src="${escapeHTML(mainImage)}" alt="${escapeHTML(name)}" tabindex="0" role="button" aria-label="Open ${escapeHTML(name)} image"><div class="thumbnail-list">${gallery.filter(Boolean).map((image,index)=>`<button type="button" class="thumbnail ${index===selectedImage?"active":""}" data-image-index="${index}" aria-pressed="${index===selectedImage}" aria-label="${escapeHTML(name)} image ${index+1}"><img src="${escapeHTML(safeImage(image))}" alt="" loading="lazy" decoding="async"></button>`).join("")}</div></section><section class="product-info-card"><span class="product-meta">${escapeHTML(product.brand||"")}</span><h1>${escapeHTML(name)}</h1>${familyMarkup}<span class="product-availability availability-${availabilityKey}">${escapeHTML(availability)}</span>${mrp?`<div class="product-detail-mrp"><span>${escapeHTML(selectedUnitText())} MRP</span><strong>${mrp}</strong></div>`:""}<p>${escapeHTML(product.description?.[language()]||product.description?.en||product.description?.hi||"")}</p>${sizes.length?`<h2 class="detail-heading">${text.selectSize}</h2><div class="size-options" role="group" aria-label="${escapeHTML(text.selectSize)}">${sizes.map((size,index)=>sizes.findIndex(other=>sizeName(other)===sizeName(size)&&sizeMrp(other,product)===sizeMrp(size,product))!==index?"":`<button type="button" class="size-option ${index===selectedSizeIndex?"active":""}" data-size-index="${index}" aria-pressed="${index===selectedSizeIndex}">${escapeHTML(sizeName(size))}${sizeMrp(size,product)>0?` <span class="size-option-mrp">(${formatMrp(sizeMrp(size,product))})</span>`:""}</button>`).join("")}</div>`:""}${specificationMarkup}${featureValues.length?`<h2 class="detail-heading">${text.features}</h2><ul class="feature-list">${featureValues.map(feature=>`<li>${escapeHTML(feature)}</li>`).join("")}</ul>`:""}<a class="secondary-btn detail-enquiry" id="product-enquiry" target="_blank" rel="noopener" href="#">${text.enquire}</a></section></div>`;
 
-      target.querySelectorAll(".thumbnail").forEach(button=>button.addEventListener("click",()=>{selectedImage=Math.max(0,Number(button.dataset.imageIndex)||0);render()}));
+      target.querySelectorAll(".thumbnail").forEach(button=>button.addEventListener("click",()=>{const next=Math.max(0,Number(button.dataset.imageIndex)||0);
+        if (next===selectedImage) return;
+        selectedImage=next;
+        target.querySelector("#main-product-image").src=safeImage(gallery[next]||gallery[0]);
+        target.querySelectorAll(".thumbnail").forEach(thumb=>{
+          thumb.classList.toggle("active",thumb===button);
+          thumb.setAttribute("aria-pressed",String(thumb===button));
+        })}));
       target.querySelectorAll(".thumbnail img").forEach(img=>img.addEventListener("error",()=>{img.src=fallbackImage;img.onerror=null},{once:true}));
       target.querySelectorAll(".size-option").forEach(button=>button.addEventListener("click",()=>{const nextIndex=Math.max(0,Number(button.dataset.sizeIndex)||0);selectedSizeIndex=nextIndex;render();dispatchProductVariantChanged(product,selectedSizeIndex)}));
       const main=target.querySelector("#main-product-image");
