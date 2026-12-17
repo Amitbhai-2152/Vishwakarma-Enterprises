@@ -17,6 +17,7 @@ const testWhatsApp=staging&&query.get('whatsapp-test')==='1';
 const registerDemo=demo&&query.get('register-demo')==='1';
 const registryEnabled=registerDemo||!demo&&REGISTER_ENDPOINT!=='';
 let registration=null;
+let orderInFlight=false;
 const attemptKey=staging?'ve-register-test-attempt-v1':'ve-register-attempt-v1';
 const demoAdapter=demo?createDemoStorage(sessionStorage,referenceKey):null;
 const {read,write,key}=demo?demoAdapter:window.veSlip;
@@ -225,7 +226,6 @@ function orderButton(){
   // The normal site retains its WhatsApp button when the register is disabled.
   // In the register demo, the same click simulates order preparation locally.
   if(demo&&!registerDemo)return '';
-  if(revisionNeeded())return `<div class="register-panel"><strong>${t('नई पर्ची नंबर चाहिए','A new reference is needed')}</strong><p>${t('पिछली पर्ची बदली है। नई पर्ची बनाएँ।','Your previous estimate changed. Create a new reference.')}</p><button class="primary" data-revise>${t('नया पर्ची नंबर बनाएँ','Create new reference')}</button></div>`;
   return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button>`;
 }
 function sampleRegistrationPanel(){
@@ -332,7 +332,7 @@ function options(info) {
     <p>${testWhatsApp?t('केवल टेस्ट। WhatsApp खुलेगा; मैसेज भेजना ज़रूरी नहीं।','TEST only. WhatsApp will open; you do not need to send the message.'):demo||staging?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
     ${orderButton()}
     ${sampleRegistrationPanel()}
-    ${!revisionNeeded()?printButton():''}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
+    ${printButton()}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
     ${registered()&&(!demo||registerDemo)?`<details id="message"><summary>${demo||staging?t('नमूना WhatsApp मैसेज देखें','View sample WhatsApp message'):t('मैसेज देखें या कॉपी करें','View or copy message')}</summary>
     <textarea rows="8" readonly aria-label="WhatsApp">${esc(message())}</textarea>${demo||staging&&!testWhatsApp?'':`<button class="plain" data-copy>${t('कॉपी करें','Copy')}</button>`}</details>`:''}${newButton()}`;
 }
@@ -553,7 +553,7 @@ function registerMessage(code){
   };
   return dictionary[code]||t('पर्ची दर्ज होने की पुष्टि नहीं मिली। फिर कोशिश करें; डुप्लिकेट नहीं बनना चाहिए।','Registration could not be confirmed. Retry the same request; it will not create a second record.');
 }
-async function registerCurrent(button){
+async function registerCurrent(button,autoRetryConflict=false){
   if(!registryEnabled||!requireCompleteEstimate()||revisionNeeded())return false;
   if(registered())return true;
   if(!registerDemo&&!validRegisterEndpoint(REGISTER_ENDPOINT)){notice(registerMessage('REGISTER_UNAVAILABLE'));return;}
@@ -584,20 +584,23 @@ async function registerCurrent(button){
     if(registration!==active||estimate?.number!==reference)return;
     if(matchingAck(response,payload)){active.ack=response;}
     else {code=response?.code||'RETRY';if(['REFERENCE_CONFLICT','REQUEST_CONFLICT'].includes(code))active.conflict=true;}
-  }catch(err){code=err?.code||err?.message||'RETRY';}
+  }catch(err){
+    code=err?.code||err?.message||'RETRY';
+    if(active&&['REFERENCE_CONFLICT','REQUEST_CONFLICT'].includes(code))active.conflict=true;
+  }
   finally{
     busy=false;done();
     if(estimate?.number===reference){
       show();
-      if(code)notice(registerMessage(code));else if(registration?.ack)notice(registerDemo?t('नमूना पर्ची सुरक्षित दर्ज हुई।','Sample estimate registered.'):t('पर्ची दुकान के रजिस्टर में सुरक्षित दर्ज हुई।','Estimate registered with the shop.'));
+      if(code&&!(autoRetryConflict&&registration?.conflict))notice(registerMessage(code));else if(registration?.ack)notice(registerDemo?t('नमूना पर्ची सुरक्षित दर्ज हुई।','Sample estimate registered.'):t('पर्ची दुकान के रजिस्टर में सुरक्षित दर्ज हुई।','Estimate registered with the shop.'));
     }
   }
   return registered()&&canIssue()&&readReference(refStorage)?.number===reference&&JSON.stringify(read())===JSON.stringify(list);
 }
-async function reviseReference(){
-  if(!registryEnabled||!canIssue()||!revisionNeeded())return;
-  if(readReference(refStorage)?.number!==estimate.number){await load();return;}
-  // New number only on explicit action after a changed/previously used request.
+async function reviseReference(button,label=t('पर्ची तैयार हो रही है…','Preparing estimate…')){
+  if(!registryEnabled||!canIssue()||!revisionNeeded())return false;
+  if(readReference(refStorage)?.number!==estimate.number){await load();return false;}
+  const done=button?waitingButton(button,label):()=>{};
   busy=true;
   try{
     const previous=estimate.number;
@@ -605,9 +608,33 @@ async function reviseReference(){
     // Delete only the abandoned attempt, not a newer attempt made by another tab.
     try{if(JSON.parse(refStorage.getItem(attemptKey))?.reference===previous)refStorage.removeItem(attemptKey);}catch{}
     registration=null;notice();show();
-  }catch{await load();notice(t('नया पर्ची नंबर नहीं बन पाया। फिर कोशिश करें।','Could not create a new reference. Try again.'));}
-  finally{busy=false;}
+    return canIssue()&&readReference(refStorage)?.number===estimate.number&&JSON.stringify(read())===JSON.stringify(list);
+  }catch{await load();notice(t('पर्ची फिर तैयार नहीं हो पाई। कोशिश करें।','Could not prepare a fresh estimate. Try again.'));return false;}
+  finally{busy=false;done();}
 }
+
+async function prepareExportReference(button){
+  if(!requireCompleteEstimate())return false;
+  if(!registryEnabled)return true;
+  if(!registration){
+    let previous;try{previous=JSON.parse(refStorage.getItem(attemptKey));}catch{}
+    // A freshly opened tab may recover an old attempt even without contact
+    // details in session storage. Never export different details under its ID.
+    if(previous?.reference===estimate.number&&/^[a-f0-9]{32}$/.test(previous.requestId)){
+      busy=true;
+      try{
+        const fingerprint=registrationFingerprint();
+        const same=await digest(previous.requestId+'|'+fingerprint)===previous.hash;
+        if(!same&&canIssue()&&estimate?.number===previous.reference)
+          registration={fingerprint,requestId:previous.requestId,ack:null,conflict:true};
+      }catch{notice(t('पर्ची की जाँच नहीं हो पाई। फिर कोशिश करें।','Could not check the estimate. Try again.'));return false;}
+      finally{busy=false;}
+    }
+  }
+  if(revisionNeeded())return reviseReference(button);
+  return canIssue();
+}
+
 document.addEventListener('input', ({target:f}) => {
   if (f.matches('[data-qty]')) {
     if(busy || !f.isConnected)return;
@@ -706,8 +733,7 @@ document.addEventListener('click',async e=>{
   if (!b || b.type==='submit' && b.form) return;
   const d = b.dataset;
   if (b.id==='jump') return reveal($('#actions'));
-  if (busy) return;
-  if ('revise' in d){await reviseReference();return;}
+  if (busy||orderInFlight) return;
   if ('removeOffer' in d && stage===0){requestedCode='';show();return;}
   if ('demoCode' in d && demo && stage===0){applyCode(d.demoCode);return;}
   if ('resetDemo' in d && demo){write([]);clearDetails();write(demoList());load();return;}
@@ -776,8 +802,9 @@ document.addEventListener('click',async e=>{
     return;
   }
   if ('pdf' in d) {
-    if (b.disabled || !requireCompleteEstimate() || revisionNeeded()) return;
-    const done=waitingButton(b,t('बन रहा है…','Preparing…'));
+    if (b.disabled || !await prepareExportReference(b)) return;
+    const button=$('[data-pdf]')||b;
+    const done=waitingButton(button,t('बन रहा है…','Preparing…'));
     try {
       if (!await refresh() || !canExport()) return;
       const data=billData(totals());
@@ -789,7 +816,7 @@ document.addEventListener('click',async e=>{
         priceText:r.rate?money(r.rate):'—',amountText:r.rate?money(r.amount):data.ask}));
       const {makePDF}=await import('./bill-pdf.js?v=20261217-10');
       const blob=await makePDF(data,logo);
-      if (!b.isConnected || !canExport() || offerFingerprint(totals())!==displayedOffer || JSON.stringify(list)!==snapshot ||
+      if (!button.isConnected || !canExport() || offerFingerprint(totals())!==displayedOffer || JSON.stringify(list)!==snapshot ||
           readReference(refStorage)?.number!==data.reference || JSON.stringify(read())!==snapshot) return;
       notice();
       const a=document.createElement('a');
@@ -808,8 +835,8 @@ document.addEventListener('click',async e=>{
     return;
   }
   if ('print' in d) {
-    if(!requireCompleteEstimate()||revisionNeeded())return;
-    const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));
+    if(!await prepareExportReference(b))return;
+    const done=waitingButton($('[data-print]')||b,t('जाँच रहे हैं…','Checking…'));
     const ready = await refresh();
     done();
     if (ready && canExport()) {notice();show();window.print();}
@@ -823,15 +850,28 @@ document.addEventListener('click',async e=>{
     catch {b.textContent=t('चुना हुआ मैसेज कॉपी करें','Copy the selected text');}
   }
   if ('send' in d) {
-    if((demo&&!registerDemo)||!requireCompleteEstimate()||revisionNeeded())return;
-    if(registryEnabled&&!registered()){
-      if(!await registerCurrent(b))return;
-    }else{
-      const done=waitingButton(b,t('ऑर्डर तैयार हो रहा है…','Preparing order…'));
-      const ready=await refresh();
-      done();
-      if(!ready||!canIssue())return;
-    }
+    if((demo&&!registerDemo)||!requireCompleteEstimate())return;
+    orderInFlight=true;
+    try{
+      // Explicit order click authorizes a new public reference if this estimate
+      // was previously used or edited. No extra action required from the buyer.
+      if(revisionNeeded()&&!await reviseReference(b))return;
+      if(registryEnabled&&!registered()){
+        let acknowledged=await registerCurrent($('[data-send]')||b,true);
+        // Only a definite reference/request conflict permits one automatic
+        // renewal and retry. Timeouts, unavailable data and other failures
+        // retain the exact reference and idempotency key to prevent duplicates.
+        if(!acknowledged&&registration?.conflict&&canIssue()){
+          if(!await reviseReference($('[data-send]')||b))return;
+          acknowledged=await registerCurrent($('[data-send]')||b,false);
+        }
+        if(!acknowledged)return;
+      }else{
+        const done=waitingButton($('[data-send]')||b,t('ऑर्डर तैयार हो रहा है…','Preparing order…'));
+        const ready=await refresh();
+        done();
+        if(!ready||!canIssue())return;
+      }
     if(!registered()||!canIssue()||revisionNeeded()||readReference(refStorage)?.number!==estimate?.number||JSON.stringify(read())!==JSON.stringify(list))return;
     if(demo||staging&&!testWhatsApp){
       notice(t('टेस्ट पर्ची दर्ज हुई। WhatsApp मैसेज नीचे देखें।','Test estimate registered. Preview the WhatsApp message below.'));
@@ -847,6 +887,7 @@ document.addEventListener('click',async e=>{
       $('#message summary').textContent = t('मैसेज कॉपी करके WhatsApp में पेस्ट करें।','Copy and paste the message in WhatsApp.');
       $('#message').scrollIntoView();
     } else location.assign(url);
+    }finally{orderInFlight=false;}
   }
 });
 try {document.documentElement.lang = localStorage.getItem('ve-language') === 'en'?'en':'hi';} catch {}
