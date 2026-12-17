@@ -20,3 +20,16 @@
  .product-info-card .quantity-control{grid-template-columns:1fr;justify-items:center}
  .product-info-card .quantity-stepper,.product-info-card .quantity-unit{grid-column:1;justify-self:center;text-align:center}
 }
+
+/* Large, consistent actions for both touch and mouse. */
+#ve-add,#ve-view{min-height:52px;line-height:1.45;border:1px solid #3771cb;background:linear-gradient(105deg,#164bb0,#205fce);box-shadow:0 5px 16px #153d8b24}
+#ve-view{box-shadow:0 8px 28px #102e6345}
+#ve-add:disabled{background:#697689;border-color:#697689}
+#ve-add.added{background:#11754f;border-color:#11754f}
+#ve-add:focus-visible,#ve-view:focus-visible{outline:3px solid #d69b39;outline-offset:4px}
+@media(prefers-reduced-motion:no-preference){
+ #ve-add,#ve-view{transition:background-color .18s,box-shadow .18s,filter .18s}
+ #ve-add:active:enabled,#ve-view:active{filter:brightness(.87)}
+ #ve-add.added{animation:ve-added .28s ease-out}
+ @keyframes ve-added{from{transform:scale(.98)}to{transform:scale(1)}}
+}
