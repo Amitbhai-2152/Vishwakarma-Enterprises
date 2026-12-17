@@ -1,6 +1,6 @@
 import {refreshProducts} from './product-repository.js?v=20261206-1';
 
-import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-8';
+import {ensureReference, readReference, referenceKey, renewReference} from './estimate-reference.js?v=20261217-13';
 import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=20261217-11';
 import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20261217-11';
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-10';
@@ -590,9 +590,10 @@ async function reviseReference(){
   // New number only on explicit action after a changed/previously used request.
   busy=true;
   try{
-    refStorage.removeItem(referenceKey);
-    estimate=await ensureReference(refStorage);
-    refStorage.removeItem(attemptKey);
+    const previous=estimate.number;
+    estimate=await renewReference(refStorage,previous);
+    // Delete only the abandoned attempt, not a newer attempt made by another tab.
+    try{if(JSON.parse(refStorage.getItem(attemptKey))?.reference===previous)refStorage.removeItem(attemptKey);}catch{}
     registration=null;notice();show();
   }catch{await load();notice(t('नया पर्ची नंबर नहीं बन पाया। फिर कोशिश करें।','Could not create a new reference. Try again.'));}
   finally{busy=false;}
