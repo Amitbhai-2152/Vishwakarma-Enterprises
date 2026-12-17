@@ -1,12 +1,19 @@
 import {refreshProducts} from './product-repository.js?v=20261206-1';
 
 import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-8';
-import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=20261217-10';
-import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20261217-10';
+import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=20261217-11';
+import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20261217-11';
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-10';
+import {REGISTER_ENDPOINT} from './register-config.js?v=20261217-11';
+import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=20261217-11';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
 const $ = selector => document.querySelector(selector);
-const demo=new URLSearchParams(location.search).get('offer-demo')==='1';
+const query=new URLSearchParams(location.search);
+const demo=query.get('offer-demo')==='1';
+const registerDemo=demo&&query.get('register-demo')==='1';
+const registryEnabled=registerDemo||!demo&&REGISTER_ENDPOINT!=='';
+let registration=null;
+const attemptKey='ve-register-attempt-v1';
 const demoAdapter=demo?createDemoStorage(sessionStorage,referenceKey):null;
 const {read,write,key}=demo?demoAdapter:window.veSlip;
 const refStorage=demo?demoAdapter.storage:localStorage;
@@ -69,12 +76,12 @@ function totals() {
 }
 const canProceed=info=>catalogueVerified&&!info.blocked&&!info.changed&&!info.overflow;
 const canIssue=()=>list.length>0&&stage===2&&contactIssues(details).length===0&&canProceed(totals());
-const clearDetails=()=>{requestedCode='';Object.assign(details,{method:'pickup',name:'',mobile:'',address:'',note:''});};
+const clearDetails=()=>{requestedCode='';registration=null;Object.assign(details,{method:'pickup',name:'',mobile:'',address:'',note:''});};
 function rememberSession() {
   try {
     if(!estimate || !list.length){sessionStorage.removeItem(sessionKey);return;}
     sessionStorage.setItem(sessionKey,JSON.stringify({reference:estimate.number,
-      list:JSON.stringify(list),stage,details:{...details},requestedCode,offerFingerprint:displayedOffer}));
+      list:JSON.stringify(list),stage,details:{...details},requestedCode,offerFingerprint:displayedOffer,registration}));
   } catch {} // Private-mode browsers can still use the saved shopping list.
 }
 function restoreSession() {
@@ -82,6 +89,7 @@ function restoreSession() {
     const saved=JSON.parse(sessionStorage.getItem(sessionKey));
     if(saved?.reference!==estimate?.number){clearDetails();return;}
     requestedCode=normalizeCode(saved.requestedCode);
+    registration=registryEnabled&&saved.registration&&typeof saved.registration==='object'?saved.registration:null;
     const d=saved.details;
     if(d&&typeof d==='object'){
       details.method=d.method==='delivery'?'delivery':'pickup';
@@ -136,7 +144,7 @@ function billData(info) {
     proprietor:t('प्रो: जितेंद्र कुमार','Proprietor: Jitendra Kumar'),
     addressLines:[t('शिव मंदिर के पास, कजपा, जाखिम','Near Shiv Temple, Kajpa, Jakhim'),t('रफीगंज, औरंगाबाद, बिहार','Rafiganj, Aurangabad, Bihar')],
     phone:'+91 90060 73802', title:demo?t('नमूना अनुमानित बिल','Sample price estimate'):t('अनुमानित बिल','Price estimate'),
-    status:demo?t('केवल नमूना — असली ऑफर नहीं','DEMO — not a real offer'):!catalogueVerified?t('दाम सत्यापित नहीं','Prices not verified'):t('पुष्टि बाकी','Awaiting confirmation'),
+    status:demo?t('केवल नमूना — असली ऑफर नहीं','DEMO — not a real offer'):!catalogueVerified?t('दाम सत्यापित नहीं','Prices not verified'):registryEnabled&&stage===2&&registered()?t('दर्ज · पुष्टि बाकी','Registered · awaiting confirmation'):t('पुष्टि बाकी','Awaiting confirmation'),
     countText:t(`${info.rows.length} तरह के सामान`,`${info.rows.length} ${info.rows.length===1?'item':'items'}`),
     buyer:stage===2 ? deliveryLines() : [],
     columns:['#',t('सामान','Item'),t('प्रति यूनिट MRP','Unit MRP'),t('मात्रा','Qty'),t('राशि','Amount')],
@@ -179,7 +187,7 @@ function receipt(info) {
     ${!catalogueVerified?`<div class="paper-notice" role="note">${t('ये पिछली बार सेव हुए दाम हैं। नए दाम जाँचने के लिए इंटरनेट चाहिए।','These are the saved prices. Connect to the internet to verify current prices.')}</div>`:''}
     ${info.changed?`<div class="paper-notice" role="note">${t('कुछ दाम बदले हैं। पहले और नए दाम देखकर स्वीकार करें।','Some prices have changed. Review the previous and new prices before accepting.')}</div>`:''}
     ${info.overflow?`<div class="paper-notice" role="note">${t('राशि की सुरक्षित गणना नहीं हो पाई। मात्रा जाँचें या दुकान से पूछें।','The amount could not be calculated safely. Check quantities or ask the shop.')}</div>`:''}
-    ${stage!==2?`<p class="print-draft">${t('अधूरी पर्ची — ग्राहक का विवरण भरकर ही अंतिम अनुमानित बिल बनाएँ।','Incomplete estimate — complete customer details before generating the final estimate.')}</p>`:''}
+    ${stage!==2||!registered()?`<p class="print-draft">${t('अधूरी पर्ची — ज़रूरी जानकारी और दर्ज करने की प्रक्रिया पूरी करें।','Incomplete estimate — complete details and any required registration before exporting.')}</p>`:''}
     ${b.buyer.length ? `<section class="buyer">${icon('person')}<div><b>${esc(b.buyer[0])}</b>
       ${b.buyer.length>1?`<p>${b.buyer.slice(1).map(esc).join('<br>')}</p>`:''}</div></section>` : ''}
     <div class="line heads">${b.columns.map(x=>'<span>'+x+'</span>').join('')}</div>
@@ -193,6 +201,29 @@ function receipt(info) {
 function offerFingerprint(info) {
   return JSON.stringify(info.offer);
 }
+function registrationPayload(id=''){
+  const info=totals();
+  return {version:1,requestId:id,estimate:estimateRecord(estimate,info.rows,details.method,info.offer),
+    contact:{name:details.name.trim(),mobile:normalizeMobile(details.mobile),address:delivery()?details.address.trim():'',note:details.note.trim()},requestedCode};
+}
+function registrationFingerprint(){
+  return estimate?JSON.stringify(registrationPayload()):'';
+}
+function registered(){
+  if(!registryEnabled)return true;
+  return !!registration?.ack&&registration.fingerprint===registrationFingerprint()&&matchingAck(registration.ack,registrationPayload(registration.requestId));
+}
+function revisionNeeded(){
+  return !!registration&&(registration.conflict===true||registration.fingerprint!==registrationFingerprint());
+}
+function canExport(){return canIssue()&&registered();}
+function registerPanel(){
+  if(!registryEnabled)return '';
+  if(registered())return `<div class="register-panel registered"><div class="register-heading">${icon('check')}<strong>${registerDemo?t('नमूना पर्ची दर्ज हो गई','Sample registered'):t('पर्ची दुकान में दर्ज हो गई','Estimate registered with shop')}</strong></div><p>${t('आप PDF सेव या प्रिंट कर सकते हैं। ऑर्डर अभी पक्का नहीं है।','You can save or print your estimate. The order is not confirmed.')}</p>${registerDemo?`<a class="plain" href="register-demo.html">${t('दुकान का नमूना रजिस्टर देखें','View sample owner register')}</a>`:''}</div>`;
+  if(revisionNeeded())return `<div class="register-panel"><div class="register-heading">${icon('edit')}<strong>${t('नई पर्ची नंबर चाहिए','A new reference is needed')}</strong></div><p>${t('पिछली पर्ची बदली है या दर्ज हो चुकी है। नई पर्ची बनाएँ; पुराना रिकॉर्ड सुरक्षित रहेगा।','This reference was used or changed. Create a new reference; the old record is kept.')}</p><button class="primary" data-revise>${t('नया पर्ची नंबर बनाएँ','Create new reference')}</button></div>`;
+  return `<div class="register-panel"><div class="register-heading">${icon('ticket')}<strong>${t('पर्ची दुकान में दर्ज करें','Register estimate with shop')}</strong></div><p>${registerDemo?t('यह केवल नमूना रजिस्टर है। कोई असली जानकारी नहीं भेजी जाएगी।','Sample register only. No data is sent to Google.'):t('दर्ज करने पर आपका नाम, मोबाइल, ज़रूरी पता और सामान की जानकारी दुकान के निजी रजिस्टर में जाएगी।','Registering sends your name, mobile number, required address and items to the shop’s private register.')}</p><button class="primary register-button" data-register>${icon('check')}${registration?t('फिर कोशिश करें','Retry registration'):t('पर्ची दर्ज करें','Register estimate')}</button><small>${t('इससे ऑर्डर या भुगतान पक्का नहीं होगा।','This does not confirm an order or payment.')}</small></div>`;
+}
+
 function offerLabel(o) {
   if(!o.selected)return '';
   const value=o.selected.kind==='percent'?(o.selected.value/100)+'%':money(o.selected.value);
@@ -285,15 +316,16 @@ function options(info) {
     </div>
     <label>${t('समय या खास बात (ज़रूरी नहीं)','Time or instructions (optional)')}
       <textarea name="note" rows="2" maxlength="180" placeholder="${t('जैसे, दोपहर बाद','For example, after 2 pm')}">${esc(details.note)}</textarea></label>
-    <p class="form-privacy">${demo?t('नमूने के लिए काल्पनिक नाम और नंबर डालें।','Use fictional details for this sample.'):t('आपकी जानकारी इसी टैब में रहती है और बिल व WhatsApp मैसेज में दिखती है।','Your details stay in this tab and appear in the estimate and WhatsApp message.')}</p>
+    <p class="form-privacy">${demo?t('नमूने के लिए काल्पनिक नाम और नंबर डालें।','Use fictional details for this sample.'):registryEnabled?t('पर्ची दर्ज करने से पहले आपकी जानकारी इसी टैब में रहती है।','Your details stay in this tab until you register the estimate.'):t('आपकी जानकारी इसी टैब में रहती है और बिल व WhatsApp मैसेज में दिखती है।','Your details stay in this tab and appear in the estimate and WhatsApp message.')}</p>
     <button type="submit" class="primary">${t('बिल जाँचें','Review estimate')}${icon('next')}</button>
     </form>${edit}`;
   return `${head(3,t('बिल जाँच लें','Review your estimate'))}
-    <p>${demo?t('यह नमूना है। असली ऑर्डर नहीं भेजा जाएगा।','This is a sample. No real order can be sent.'):t('WhatsApp खुलेगा। वहाँ भेजने का बटन दबाएँ। दुकान से जवाब मिलने पर ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order still needs confirmation from the shop.')}</p>
-    ${demo?'':`<button class="primary send" data-send>${icon('chat')}${t('WhatsApp खोलें','Open WhatsApp')}</button>`}
-    ${printButton()}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
-    ${demo?'':`<details id="message"><summary>${t('मैसेज देखें या कॉपी करें','View or copy message')}</summary>
-    <textarea rows="8" readonly aria-label="WhatsApp">${esc(message())}</textarea><button class="plain" data-copy>${t('कॉपी करें','Copy')}</button></details>`}${newButton()}`;
+    <p>${demo?t('यह नमूना है। असली ऑर्डर नहीं भेजा जाएगा।','This is a sample. No real order can be sent.'):registryEnabled&&!registered()?t('दाम और जानकारी जाँच लें। फिर पर्ची दर्ज करें।','Review the prices and details, then register the estimate.'):t('WhatsApp खुलेगा। वहाँ भेजने का बटन दबाएँ। दुकान से जवाब मिलने पर ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order still needs confirmation from the shop.')}</p>
+    ${registerPanel()}
+    ${registered()&&!demo?`<button class="primary send" data-send>${icon('chat')}${t('WhatsApp खोलें','Open WhatsApp')}</button>`:''}
+    ${registered()?printButton():''}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
+    ${registered()&&!demo?`<details id="message"><summary>${t('मैसेज देखें या कॉपी करें','View or copy message')}</summary>
+    <textarea rows="8" readonly aria-label="WhatsApp">${esc(message())}</textarea><button class="plain" data-copy>${t('कॉपी करें','Copy')}</button></details>`:''}${newButton()}`;
 }
 function message() {
   const {rows,label,total,offer} = totals();
@@ -494,6 +526,76 @@ function requireCompleteEstimate(){
   }
   return false;
 }
+function requireRegistered(){
+  if(!requireCompleteEstimate())return false;
+  if(!registered()){notice(t('पहले पर्ची दर्ज करें।','Register your estimate first.'));return false;}
+  return true;
+}
+function registerMessage(code){
+  const dictionary={
+    PRICE_CHANGED:t('दाम, सामान या ऑफर बदले हैं। फिर जाँचें।','Prices, items or offers changed. Review them again.'),
+    REQUEST_CONFLICT:t('पुरानी पर्ची से जानकारी मेल नहीं खाती। नया नंबर बनाएँ।','The earlier request differs. Create a new reference.'),
+    REFERENCE_CONFLICT:t('यह पर्ची नंबर पहले से दर्ज है। नया नंबर बनाएँ।','This reference is already registered. Create a new reference.'),
+    RATE_LIMIT:t('अभी बहुत सारी पर्चियाँ दर्ज हुई हैं। कुछ देर बाद कोशिश करें।','Too many estimates were registered. Try again later.'),
+    BAD_REQUEST:t('पर्ची की जानकारी जाँचें।','Check the estimate details.'),
+    BAD_CONTACT:t('नाम, मोबाइल और पता जाँचें।','Check your contact details.'),
+    DATA_UNAVAILABLE:t('दुकान के दाम या ऑफर अभी नहीं जाँच पाए।','Shop prices or offers could not be verified.'),
+    REGISTER_UNAVAILABLE:t('दुकान का रजिस्टर अभी उपलब्ध नहीं है।','The shop register is temporarily unavailable.')
+  };
+  return dictionary[code]||t('पर्ची दर्ज होने की पुष्टि नहीं मिली। फिर कोशिश करें; डुप्लिकेट नहीं बनना चाहिए।','Registration could not be confirmed. Retry the same request; it will not create a second record.');
+}
+async function registerCurrent(button){
+  if(!registryEnabled||!requireCompleteEstimate()||registered()||revisionNeeded())return;
+  if(!registerDemo&&!validRegisterEndpoint(REGISTER_ENDPOINT)){notice(registerMessage('REGISTER_UNAVAILABLE'));return;}
+  const done=waitingButton(button,t('दर्ज हो रहा है…','Registering…'));
+  if(!await refresh()||!canIssue()){done();return;}
+  if(revisionNeeded()){done();show();return;}
+  const fingerprint=registrationFingerprint(),reference=estimate.number;
+  busy=true;
+  let response,code,active;
+  try{
+    // Persist only the opaque key and a salted payload hash across tab closure,
+    // never the name, phone, or address. Re-entering exactly the same details
+    // after a lost connection recovers the same idempotency key.
+    if(!registration){
+      let previous=null;try{previous=JSON.parse(refStorage.getItem(attemptKey));}catch{}
+      if(previous?.reference===reference&&/^[a-f0-9]{32}$/.test(previous.requestId)){
+        const same=await digest(previous.requestId+'|'+fingerprint)===previous.hash;
+        registration={fingerprint,requestId:previous.requestId,ack:null,conflict:!same};
+        if(!same){code='REQUEST_CONFLICT';return;}
+      }else registration={fingerprint,requestId:requestId(),ack:null,conflict:false};
+    }
+    active=registration;
+    const payload=registrationPayload(active.requestId);
+    const hash=await digest(active.requestId+'|'+fingerprint);
+    refStorage.setItem(attemptKey,JSON.stringify({reference,requestId:active.requestId,hash}));
+    rememberSession();
+    response=registerDemo?await demoRegistration(payload,catalogue,rules):await sendRegistration(REGISTER_ENDPOINT,payload);
+    if(registration!==active||estimate?.number!==reference)return;
+    if(matchingAck(response,payload)){active.ack=response;}
+    else {code=response?.code||'RETRY';if(['REFERENCE_CONFLICT','REQUEST_CONFLICT'].includes(code))active.conflict=true;}
+  }catch(err){code=err?.code||err?.message||'RETRY';}
+  finally{
+    busy=false;done();
+    if(estimate?.number===reference){
+      show();
+      if(code)notice(registerMessage(code));else if(registration?.ack)notice(registerDemo?t('नमूना पर्ची सुरक्षित दर्ज हुई।','Sample estimate registered.'):t('पर्ची दुकान के रजिस्टर में सुरक्षित दर्ज हुई।','Estimate registered with the shop.'));
+    }
+  }
+}
+async function reviseReference(){
+  if(!registryEnabled||!canIssue()||!revisionNeeded())return;
+  if(readReference(refStorage)?.number!==estimate.number){await load();return;}
+  // New number only on explicit action after a changed/previously used request.
+  busy=true;
+  try{
+    refStorage.removeItem(referenceKey);
+    estimate=await ensureReference(refStorage);
+    refStorage.removeItem(attemptKey);
+    registration=null;notice();show();
+  }catch{await load();notice(t('नया पर्ची नंबर नहीं बन पाया। फिर कोशिश करें।','Could not create a new reference. Try again.'));}
+  finally{busy=false;}
+}
 document.addEventListener('input', ({target:f}) => {
   if (f.matches('[data-qty]')) {
     if(busy || !f.isConnected)return;
@@ -593,6 +695,8 @@ document.addEventListener('click',async e=>{
   const d = b.dataset;
   if (b.id==='jump') return reveal($('#actions'));
   if (busy) return;
+  if ('register' in d){await registerCurrent(b);return;}
+  if ('revise' in d){await reviseReference();return;}
   if ('removeOffer' in d && stage===0){requestedCode='';show();return;}
   if ('demoCode' in d && demo && stage===0){applyCode(d.demoCode);return;}
   if ('resetDemo' in d && demo){write([]);clearDetails();write(demoList());load();return;}
@@ -661,10 +765,10 @@ document.addEventListener('click',async e=>{
     return;
   }
   if ('pdf' in d) {
-    if (b.disabled || !requireCompleteEstimate()) return;
+    if (b.disabled || !requireRegistered()) return;
     const done=waitingButton(b,t('बन रहा है…','Preparing…'));
     try {
-      if (!await refresh() || !canIssue()) return;
+      if (!await refresh() || !canExport()) return;
       const data=billData(totals());
       // Keep short A4 estimates compact while wrapping long names naturally.
       data.buyer=deliveryLines(true);
@@ -674,7 +778,7 @@ document.addEventListener('click',async e=>{
         priceText:r.rate?money(r.rate):'—',amountText:r.rate?money(r.amount):data.ask}));
       const {makePDF}=await import('./bill-pdf.js?v=20261217-10');
       const blob=await makePDF(data,logo);
-      if (!b.isConnected || !canIssue() || offerFingerprint(totals())!==displayedOffer || JSON.stringify(list)!==snapshot ||
+      if (!b.isConnected || !canExport() || offerFingerprint(totals())!==displayedOffer || JSON.stringify(list)!==snapshot ||
           readReference(refStorage)?.number!==data.reference || JSON.stringify(read())!==snapshot) return;
       notice();
       const a=document.createElement('a');
@@ -693,26 +797,26 @@ document.addEventListener('click',async e=>{
     return;
   }
   if ('print' in d) {
-    if(!requireCompleteEstimate())return;
+    if(!requireRegistered())return;
     const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));
     const ready = await refresh();
     done();
-    if (ready && canIssue()) {notice();show();window.print();}
+    if (ready && canExport()) {notice();show();window.print();}
   }
   if ('copy' in d) {
-    if(demo||!requireCompleteEstimate())return;
-    if(!await refresh()||!canIssue())return;
+    if(demo||!requireRegistered())return;
+    if(!await refresh()||!canExport())return;
     const f = $('#message textarea');
     f.select();
     try {await navigator.clipboard.writeText(f.value);b.textContent=t('कॉपी हो गया','Copied');}
     catch {b.textContent=t('चुना हुआ मैसेज कॉपी करें','Copy the selected text');}
   }
   if ('send' in d) {
-    if(demo||!requireCompleteEstimate())return;
+    if(demo||!requireRegistered())return;
     const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));
     const ready = await refresh();
     done();
-    if (!ready || !canIssue()) return;
+    if (!ready || !canExport()) return;
     notice();
     const url = 'https://wa.me/918709820193?text='+encodeURIComponent(message());
     if(url.length>7500) {

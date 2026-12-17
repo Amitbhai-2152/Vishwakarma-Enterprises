@@ -41,7 +41,7 @@ export function evaluateOffers(rules,requestedCode,summary,verified,now=Date.now
   }
   function discount(o){
     // Exact half-up rounding on paise, even close to MAX_SAFE_INTEGER.
-    const raw=o.kind==='fixed'?o.value:Number((BigInt(subtotal)*BigInt(o.value)+5000n)/10000n);
+    const raw=o.kind==='fixed'?o.value:Math.floor(subtotal/10000)*o.value+Math.floor(((subtotal%10000)*o.value+5000)/10000);
     return Math.min(raw,subtotal,o.maxDiscountPaise??subtotal);
   }
   const auto=rules.filter(o=>o.mode==='automatic'&&eligibility(o)==='ok')
