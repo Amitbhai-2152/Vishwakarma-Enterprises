@@ -442,3 +442,12 @@ textarea,#delivery input:not([type=radio]){display:block;width:100%;border:1px s
 .register-button{background:#175d8e}
 .register-button:hover{background:#11476e}
 @media screen and (max-width:570px){.register-panel{padding:13px}.register-heading{font-size:15px}}
+
+/* One clear primary action; keep all Hindi words legible on narrow phones. */
+#actions .send{min-height:58px;display:flex;align-items:center;justify-content:center;gap:10px;
+  text-align:center;font-weight:750;line-height:1.4;padding:14px 12px;box-shadow:0 4px 12px #08704826;
+  background:#087048;color:white}
+#actions .send:hover:not(:disabled){background:#07593b}
+#actions .send:focus-visible{outline:3px solid #146b3d;outline-offset:3px}
+#actions .send:disabled{opacity:.8;cursor:wait}
+#actions .send svg{flex:none}
