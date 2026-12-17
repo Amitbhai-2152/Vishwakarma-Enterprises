@@ -1,5 +1,6 @@
 import {refreshProducts} from './product-repository.js?v=20261206-1';
 
+import {illustration, storefront} from './bill-art.js?v=20261217-3';
 const $ = selector => document.querySelector(selector);
 const {read,write,key} = window.veSlip;
 let list = [], catalogue = [], stage = 0, undo, reference, busy = false;
@@ -13,6 +14,8 @@ const today = () => new Date().toLocaleDateString(t('hi-IN','en-IN'),{
   day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'
 });
 const paths = {
+  download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+  down:'M12 4v16m-7-7 7 7 7-7',
   print:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
   truck:'M3 17V5h11v12H8m6-9h4l3 5v4h-2M3 17h1m10 0h1M6 15a2 2 0 1 0 .01 0M17 15a2 2 0 1 0 .01 0',
   store:'M4 11v10h16V11M2 9l3-6h14l3 6q-2 5-5 1-2 4-5 0-3 4-5 0-3 4-5-1M9 21v-6h6v6',
@@ -69,31 +72,71 @@ function line(r,i) {
       </div></div>` : ''}
     </div>`;
 }
-function receipt({rows,label,total}) {
+function billData(info) {
+  const waiting = info.rows.filter(r=>!r.rate && !r.blocked).length;
   const shipping = stage===2 && delivery();
-  return `<div class="mast">
-    <img alt="" width="65" height="56" src="images/logo.png">
-    <div><h1>${t('विश्वकर्मा एंटरप्राइजेज','Vishwakarma Enterprises')}</h1>
-      <p>${t('शिव मंदिर के पास, काजपा, बिहार','Near Shiv Temple, Kajpa, Bihar')}</p>
-      <a href="tel:9006073802">+91 90060 73802</a></div>
-    </div>
-    <div class="meta"><h2>${t('अनुमानित बिल','Pro forma invoice')}</h2>
-      <div><b>${esc(reference)}</b><br>${today()}</div></div>
-    ${stage===2 ? `<div class="buyer"><b>${t('सामान कैसे मिलेगा','Collection details')}</b><p>${deliveryLines().map(esc).join('<br>')}</p></div>` : ''}
-    <div class="line heads"><span>#</span><span>${t('सामान','Item')}</span><span>MRP</span><span>${t('मात्रा','Qty')}</span><span>${t('राशि','Amount')}</span></div>
-    ${rows.map(line).join('')}
-    <div class="summary">
-    ${shipping?`<div class="fee"><span>${t('डिलीवरी खर्च','Delivery fee')}</span><b>${t('दुकान बताएगी','To be confirmed')}</b></div>`:''}
-    <div class="sum"><b>${label}</b><strong>${total}</strong></div>
-    <p>${t('सही दाम और उपलब्धता दुकान बताएगी। डिलीवरी का खर्च इसमें शामिल नहीं है।','The shop will confirm prices and stock. Delivery charges are excluded.')}</p>
-    <div class="stamp">${t('यह टैक्स इनवॉइस या भुगतान की रसीद नहीं है।','Estimate only. Not a tax invoice or proof of payment.')}</div></div>`;
+  return {
+    ...info, reference, date:today(), shipping, waiting,
+    shop:t('विश्वकर्मा एंटरप्राइजेज','Vishwakarma Enterprises'),
+    address:t('शिव मंदिर के पास, काजपा, बिहार','Near Shiv Temple, Kajpa, Bihar'),
+    phone:'+91 90060 73802', title:t('अनुमानित बिल','Pro forma invoice'),
+    countText:t(`${info.rows.length} तरह के सामान`,`${info.rows.length} ${info.rows.length===1?'item':'items'}`),
+    buyer:stage===2 ? deliveryLines() : [],
+    columns:['#',t('सामान','Item'),t('प्रति यूनिट','Unit MRP'),t('मात्रा','Qty'),t('राशि','Amount')],
+    pending:waiting ? t(`${waiting} सामान के दाम दुकान से पूछें।`,`Ask the shop for ${waiting} missing ${waiting===1?'price':'prices'}.`) : '',
+    freight:shipping ? t('डिलीवरी खर्च अलग से तय होगा।','Delivery charges will be confirmed separately.') : '',
+    note:t('दुकान से दाम और उपलब्धता की पुष्टि कर लें।','Please confirm final prices and stock with the shop.'),
+    legal:t('यह टैक्स इनवॉइस या भुगतान की रसीद नहीं है।','Estimate only. Not a tax invoice or proof of payment.'),
+    thanks:t('धन्यवाद','Thank you'),
+    ask:t('दाम पूछें','Ask shop')
+  };
 }
-const printButton = () => `<button class="plain" data-print>${icon('print')}${t('प्रिंट / PDF सेव करें','Print / Save PDF')}</button>`;
+function receipt(info) {
+  const b=billData(info);
+  return `<div class="mast">
+    ${storefront}
+    <div class="brand"><img crossorigin="anonymous" alt="" width="72" height="64" src="images/logo.png">
+      <div><h1>${b.shop}</h1><p>${b.address}</p>
+      <a href="tel:9006073802">${icon('phone')}${b.phone}</a></div></div>
+    </div>
+    <div class="meta">
+      <div><h2>${b.title}</h2><span>${b.countText}</span></div>
+      <div class="number"><b>${esc(b.reference)}</b><span>${b.date}</span></div>
+    </div>
+    ${b.buyer.length ? `<section class="buyer">${icon(delivery()?'truck':'store')}<div><b>${esc(b.buyer[0])}</b>
+      ${b.buyer.length>1?`<p>${b.buyer.slice(1).map(esc).join('<br>')}</p>`:''}</div></section>` : ''}
+    <div class="line heads">${b.columns.map(x=>'<span>'+x+'</span>').join('')}</div>
+    ${b.rows.map(line).join('')}
+    <div class="summary">
+      ${b.freight?`<div class="fee">${icon('truck')}${b.freight}</div>`:''}
+      <div class="sum"><b>${b.label}</b><strong>${b.total}</strong></div>
+      ${b.pending?`<p class="pending">${b.pending}</p>`:''}
+      <p>${b.note}</p>
+      <div class="stamp"><span>${b.legal}</span><b>${b.thanks}</b></div>
+    </div>`;
+}
+const printButton = () => `<div class="exports">
+  <button class="plain" data-pdf>${icon('download')}${t('PDF डाउनलोड','Save PDF')}</button>
+  <button class="plain" data-print>${icon('print')}${t('प्रिंट','Print')}</button>
+</div>`;
+function highlight(index) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const field=$(`[data-qty="${index}"]`);
+  if (!field) return;
+  const line=field.closest('.line');
+  const target=line.querySelector('.rate').dataset.price==='true' ? line.querySelector('.amount') : line.querySelector('.count');
+  for(const el of [target,$('.sum strong')]) {
+    if (el!==target && target.classList.contains('count')) continue;
+    el.classList.remove('updated');
+    void el.offsetWidth;
+    el.classList.add('updated');
+  }
+}
 function options(blocked) {
-  const head = (i,title) => `<span class="kicker">${t('चरण','Step')} ${i} / 3</span><h2 id="heading" tabindex="-1">${title}</h2>`;
+  const head = (i,title) => `<div class="intro"><div><span class="kicker">${t('चरण','Step')} ${i} / 3</span><h2 id="heading" tabindex="-1">${title}</h2></div>${illustration(stage)}</div>`;
   const edit = `<button class="plain" data-stage="0">${icon('edit')}${t('पर्ची बदलें','Edit list')}</button>`;
   if (stage===0) return `${head(1,t('मेरी पर्ची','My list'))}
-    <p>${blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):t('साइज़ और गिनती देख लें। अगला कदम है सामान लेने का तरीका चुनना।','Check sizes and quantities, then choose how to get your items.')}</p>
+    <p>${blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):t('साइज़ और गिनती देख लें। फिर चुनें कि सामान कैसे लेंगे।','Check sizes and quantities, then choose how to get your items.')}</p>
     <button class="primary" data-stage="1" ${blocked?'disabled':''}>${t('डिलीवरी चुनें','Choose delivery')}${icon('next')}</button>
     <a class="plain" href="products.html">＋ ${t('और सामान जोड़ें','Add more items')}</a>${blocked ? '' : printButton()}`;
   if (stage===1) return `${head(2,t('सामान कैसे लेंगे?','How will you get it?'))}
@@ -127,13 +170,20 @@ function notice(msg='') {
   if(msg && !$('#desk').hidden) $('#alerts').scrollIntoView({block:'nearest'});
 }
 function show() {
+  $('#desk').classList.remove('enter');
   $('#back').innerHTML = icon('back')+t('सामान देखें','Browse products');
   $('#locale').textContent = t('English','हिन्दी');
   document.title = t('मेरी पर्ची','My list')+' · Vishwakarma Enterprises';
   $('#steps').innerHTML = list.length ? [t('पर्ची','My list'),t('डिलीवरी','Delivery'),t('बिल','Review')].map((s,i)=>
     `<div ${i===stage?'aria-current="step"':''} class="${i<=stage?'on':''}"><span>${i<stage?icon('check'):i+1}</span>${s}</div>`).join('') : '';
+  $('#steps').setAttribute('aria-label',t('आपका चरण','Progress'));
   $('#desk').hidden = !list.length;
+  $('#jump').hidden = !list.length || stage===1;
+  $('#jump').innerHTML = (stage===0?t('डिलीवरी के विकल्प','Delivery options'):t('बिल सेव करें या भेजें','Save or send'))+icon('down');
+  document.body.dataset.stage=String(stage);
+  $('#steps').classList.remove('progress');
   if(!list.length) {
+    document.body.classList.remove('below');
     $('#steps').innerHTML = `<div class="empty">${t('पर्ची अभी खाली है','Your list is empty')}<a class="primary" href="products.html">${t('सामान जोड़ें','Add items')}</a></div>`;
     $('#paper').replaceChildren();
     $('#actions').replaceChildren();
@@ -144,15 +194,39 @@ function show() {
   $('#actions').innerHTML = `<section>${options(info.blocked)}</section>
     <a class="help" href="tel:9006073802">${icon('phone')}${t('दुकान पर कॉल करें','Call the shop')}</a>`;
 }
+// The mobile shortcut only moves focus. It never opens WhatsApp or submits a form.
+const actions = $('#actions');
+const actionObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+  const entry = entries[entries.length-1];
+  if (entry.isIntersecting) actions.classList.remove('waiting');
+  document.body.classList.toggle('below', !entry.isIntersecting && entry.boundingClientRect.top>0);
+}) : null;
+function reveal(target) {
+  target.tabIndex=-1;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+}
+function animateStep() {
+  const root=$('#desk');
+  root.classList.remove('enter');
+  if (actionObserver) {
+    // Start the illustration when it first comes into view on a small phone.
+    actionObserver.disconnect();
+    actions.classList.add('waiting');
+    actionObserver.observe(actions);
+  }
+  // Apply animations only to deliberate stage changes, never to a quantity re-render.
+  void root.offsetWidth;
+  root.classList.add('enter');
+}
 function move(next) {
   stage = next;
   undo = null;
   notice();
   show();
-  const target = stage===1 ? $('#actions') : $('#steps');
-  target.tabIndex = -1;
-  target.focus({preventScroll:true});
-  target.scrollIntoView({block:'start'});
+  animateStep();
+  $('#steps').classList.add('progress');
+  reveal(stage===1 && matchMedia('(max-width:930px)').matches ? $('#actions') : $('#steps'));
 }
 function save(next) {
   try {
@@ -175,7 +249,7 @@ function update(index,qty) {
   }
   const next = list.slice();
   next[index] = {...next[index],qty};
-  save(next);
+  if (save(next)) highlight(index);
 }
 async function refresh() {
   if (busy) return false;
@@ -207,6 +281,7 @@ async function load() {
     reference = 'VE-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6,'0');
     notice();
     show();
+    animateStep();
   } catch {
     $('#desk').hidden = true;
     notice(t('पर्ची नहीं खुली। इंटरनेट और ब्राउज़र स्टोरेज जाँचें।','Unable to open your list. Check your connection and browser storage.'));
@@ -228,6 +303,7 @@ document.addEventListener('input', ({target:f}) => {
       f.closest('.line').querySelector('[data-minus]').disabled = row.qty===1;
       f.closest('.line').querySelector('[data-plus]').disabled = row.qty===9999;
       $('.sum strong').textContent = info.total;
+      highlight(n);
     }
     return;
   }
@@ -271,6 +347,7 @@ document.addEventListener('click',async e=>{
   const b = e.target.closest('button');
   if (!b || b.type==='submit' && b.form) return;
   const d = b.dataset;
+  if (b.id==='jump') return reveal($('#actions'));
   if ('retry' in d) return location.reload();
   if (busy) return;
   if ('send' in d || 'print' in d) b.disabled = true;
@@ -295,6 +372,38 @@ document.addEventListener('click',async e=>{
     }
   }
   if ('undo' in d && undo) {save(undo);undo=null;}
+  if ('pdf' in d) {
+    if (b.disabled) return;
+    const previous=b.innerHTML;
+    b.disabled=true;
+    b.textContent=t('बन रहा है…','Preparing…');
+    try {
+      if (!await refresh() || stage===1) return;
+      const data=billData(totals());
+      const snapshot=JSON.stringify(list);
+      const logo=$('.brand img');
+      data.rows=data.rows.map(r=>({...r,qtyText:r.qty+' '+unit(r.unit),
+        priceText:r.rate?money(r.rate):'—',amountText:r.rate?money(r.amount):data.ask}));
+      const {makePDF}=await import('./bill-pdf.js?v=20261217-3');
+      const blob=await makePDF(data,logo);
+      if (!b.isConnected || JSON.stringify(list)!==snapshot) return;
+      notice();
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);
+      a.download=data.reference+'.pdf';
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    } catch (error) {
+      console.warn('Estimate PDF export failed', error.name, error.message);
+      notice(t('PDF नहीं बना। प्रिंट से सेव करने की कोशिश करें।','PDF unavailable. Try saving through Print.'));
+    } finally {
+      b.disabled=false;
+      b.innerHTML=previous;
+    }
+    return;
+  }
   if ('print' in d) {
     const ready = await refresh();
     b.disabled = false;
