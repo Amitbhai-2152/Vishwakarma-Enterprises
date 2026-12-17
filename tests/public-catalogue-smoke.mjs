@@ -101,7 +101,7 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-12"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-13"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
@@ -118,7 +118,7 @@ assert.match(billStyle, /prefers-reduced-motion:\s*no-preference/);
 console.log("Invoice export and motion assets passed.");
 
 // Test opaque estimate identity without a browser or external service.
-const { allocateReference, readReference, referenceKey } = await import(
+const { allocateReference, replaceReference, readReference, referenceKey } = await import(
   "data:text/javascript;base64," + Buffer.from(read("js/estimate-reference.js")).toString("base64")
 );
 function mockStorage(){
@@ -143,13 +143,26 @@ storage.removeItem(referenceKey);
 const second=allocateReference(storage,justAfter,random);
 assert.notEqual(second.number,first.number,'new shopping list receives new reference');
 assert.notEqual(second.number,other.number);
+// A second tab reacts to reference changes immediately. Renewal must not
+// delete the old value as an intermediate operation.
+const shared=mockStorage();
+const sharedFirst=allocateReference(shared,justBefore,random);
+let writes=0;const set=shared.setItem;
+shared.setItem=(key,val)=>{set(key,val);writes++;assert.notEqual(readReference(shared),null);};
+shared.removeItem=()=>{throw Error('No transient deletion during reference rotation');};
+const revised=replaceReference(shared,sharedFirst.number,justAfter,random);
+assert.equal(writes,1);
+assert.notEqual(revised.number,sharedFirst.number);
+assert.throws(()=>replaceReference(shared,sharedFirst.number,justAfter,random),/changed/);
+assert.deepEqual(allocateReference(shared,justAfter,random),revised);
+assert.match(bill,/await renewReference\(refStorage,previous\)/);
 storage.setItem(referenceKey,JSON.stringify({...second,createdAt:"bad date"}));
 assert.equal(readReference(storage),null);
 storage.setItem(referenceKey,"invalid JSON");
 assert.equal(readReference(storage),null);
 storage.setItem(referenceKey,JSON.stringify({number:'VE-ABCDEF-001',createdAt:justAfter.toISOString()}));
 assert.equal(readReference(storage),null,'reject previous sequential format in new key');
-assert.match(bill,/estimate-reference\.js\?v=20261217-8/);
+assert.match(bill,/estimate-reference\.js\?v=20261217-13/);
 assert.match(bill,/a\.download=data\.reference/);
 assert.doesNotMatch(read("js/translations.js")+bill,/काजपा/);
 console.log("Opaque reference, persistent date, legacy isolation and new-draft tests passed.");
