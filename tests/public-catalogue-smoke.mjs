@@ -101,7 +101,7 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-11"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-12"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
@@ -283,7 +283,7 @@ assert.equal(normalStorage.getItem(referenceKey),'REAL REFERENCE');
 assert.equal(validateOffers(demoOffers).length,3);
 assert.match(bill,/ग्राहक का विवरण','Billed to/);
 assert.doesNotMatch(bill,/दुकान से लेंगे/);
-assert.match(bill,/if\(demo\|\|!requireRegistered\(\)\)return/);
+assert.match(bill,/if\(demo\|\|staging\|\|!requireRegistered\(\)\)return/);
 assert.match(read("js/bill-pdf.js"),/b\.discountValue/);
 console.log("Offer rules, exact discounts, caps, expiry, no stacking, invalid config and demo isolation passed.");
 
