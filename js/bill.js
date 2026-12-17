@@ -1,6 +1,6 @@
 import {refreshProducts} from './product-repository.js?v=20261206-1';
 
-import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-5';
+import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-6';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
 const $ = selector => document.querySelector(selector);
 const {read,write,key} = window.veSlip;

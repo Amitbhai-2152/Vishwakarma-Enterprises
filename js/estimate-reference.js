@@ -1,8 +1,10 @@
 // Each browser keeps a random 30-bit series code and a persistent counter.
 // The issue date is stored separately and displayed in Asia/Kolkata.
 // These are estimate references, not a shop-wide tax-invoice sequence.
-export const referenceKey = 've-estimate-reference-v1';
-export const seriesKey = 've-estimate-series-v2';
+// Use a new key for the short-reference format so older cached preview tabs
+// cannot repeatedly replace a reference they do not recognize.
+export const referenceKey = 've-estimate-reference-v2';
+export const seriesKey = 've-estimate-series-v3';
 const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const codePattern = /^[0-9A-HJKMNP-TV-Z]{6}$/;
 const numberPattern = /^VE-([0-9A-HJKMNP-TV-Z]{6})-(\d{3,9})$/;
@@ -54,7 +56,7 @@ export function allocateReference(storage, now = new Date(), random = crypto) {
 function indexedLock(task) {
   return new Promise((resolve,reject)=>{
     if (!globalThis.indexedDB) {reject(new Error('Estimate storage unavailable'));return;}
-    const request=indexedDB.open('ve-estimate-lock-v2',1);
+    const request=indexedDB.open('ve-estimate-lock-v3',1);
     let finished=false;
     const fail=error=>{if(!finished){finished=true;clearTimeout(timer);reject(error);}};
     const timer=setTimeout(()=>fail(new Error('Estimate storage timed out')),5000);
@@ -82,6 +84,6 @@ export async function ensureReference(storage) {
   if(existing) return existing;
   const allocate=()=>allocateReference(storage);
   if(globalThis.navigator?.locks?.request)
-    return navigator.locks.request('ve-estimate-sequence-v2',allocate);
+    return navigator.locks.request('ve-estimate-sequence-v3',allocate);
   return indexedLock(allocate);
 }

@@ -98,10 +98,10 @@ console.log("Public product catalogue smoke tests passed.");
 // The catalogue, detail page and receipt must load matching shopping-list assets.
 const cartHtml = read("cart.html");
 for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
-  assert.match(html, /src="js\/slip\.js\?v=20261217-4"/);
+  assert.match(html, /src="js\/slip\.js\?v=20261217-6"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-5"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-6"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
@@ -135,6 +135,10 @@ const first=allocateReference(storage,justBefore,random);
 assert.equal(first.number,"VE-000000-001");
 assert.deepEqual(allocateReference(storage,justAfter,random),first,
   "same draft retains number and issue date across midnight");
+// Old cached checkout versions write the legacy reference key independently.
+storage.setItem('ve-estimate-reference-v1',JSON.stringify({number:'VE-261217-33KZFKNTXN',createdAt:justAfter.toISOString()}));
+assert.deepEqual(allocateReference(storage,justAfter,random),first,'legacy tab cannot replace the current reference');
+assert.match(read('js/slip.js'), new RegExp(referenceKey), 'all catalogue entry points must clear the current reference key');
 storage.removeItem(referenceKey);
 const second=allocateReference(storage,justAfter,random);
 assert.equal(second.number,"VE-000000-002","sequence advances only for a new list");
@@ -151,7 +155,7 @@ assert.equal(allocateReference(storage,justAfter,random).number,"VE-000000-005",
 storage.removeItem(referenceKey);
 storage.removeItem(seriesKey);
 assert.equal(allocateReference(storage,justAfter,random).number,"VE-111111-001","new storage chooses a new series");
-assert.match(bill,/estimate-reference\.js\?v=20261217-5/);
+assert.match(bill,/estimate-reference\.js\?v=20261217-6/);
 assert.match(bill,/a\.download=data\.reference/);
 assert.doesNotMatch(read("js/translations.js")+bill,/काजपा/);
 console.log("Persistent estimate number, IST rollover, and renewal checks passed.");
