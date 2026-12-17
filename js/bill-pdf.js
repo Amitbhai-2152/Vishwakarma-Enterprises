@@ -51,6 +51,20 @@ export async function makePDF(b, logo) {
   scene.src='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(
     storefront.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="278" height="154" ').replace(/currentColor/g,'#96cafa'));
   await Promise.all([logo,scene].map(img=>img.decode?.().catch(()=>{})));
+  // Preview hosts can redirect image requests to a CDN. Only draw artwork that
+  // the browser permits us to export, so a missing logo never blocks the bill.
+  function printable(image) {
+    if (!image.naturalWidth) return false;
+    const probe=document.createElement('canvas');
+    probe.width=probe.height=1;
+    try {
+      const test=probe.getContext('2d');
+      test.drawImage(image,0,0,1,1);
+      test.getImageData(0,0,1,1);
+      return true;
+    } catch { return false; }
+  }
+  const useScene=printable(scene), useLogo=printable(logo);
   const sheets=[];
   let y;
   function font(size,bold=false) {
@@ -91,9 +105,9 @@ export async function makePDF(b, logo) {
     box(0,0,W,H,'white');
     box(0,0,W,155,ink);
     box(0,155,W,5,gold);
-    if(scene.naturalWidth) ctx.drawImage(scene,W-252,24,226,126);
+    if(useScene) ctx.drawImage(scene,W-252,24,226,126);
     let x=PAD;
-    if (logo.naturalWidth) {
+    if (useLogo) {
       box(PAD,38,88,80,'white');
       ctx.drawImage(logo,PAD+4,44,80,68);
       x+=107;

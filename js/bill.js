@@ -95,7 +95,7 @@ function receipt(info) {
   const b=billData(info);
   return `<div class="mast">
     ${storefront}
-    <div class="brand"><img alt="" width="72" height="64" src="images/logo.png">
+    <div class="brand"><img crossorigin="anonymous" alt="" width="72" height="64" src="images/logo.png">
       <div><h1>${b.shop}</h1><p>${b.address}</p>
       <a href="tel:9006073802">${icon('phone')}${b.phone}</a></div></div>
     </div>
@@ -387,6 +387,7 @@ document.addEventListener('click',async e=>{
       const {makePDF}=await import('./bill-pdf.js?v=20261217-3');
       const blob=await makePDF(data,logo);
       if (!b.isConnected || JSON.stringify(list)!==snapshot) return;
+      notice();
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
       a.download=data.reference+'.pdf';
@@ -394,7 +395,8 @@ document.addEventListener('click',async e=>{
       a.click();
       a.remove();
       setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-    } catch {
+    } catch (error) {
+      console.warn('Estimate PDF export failed', error.name, error.message);
       notice(t('PDF नहीं बना। प्रिंट से सेव करने की कोशिश करें।','PDF unavailable. Try saving through Print.'));
     } finally {
       b.disabled=false;
