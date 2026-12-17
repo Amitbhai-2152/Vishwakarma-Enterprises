@@ -130,7 +130,7 @@ export async function makePDF(b, logo) {
     text(b.phone,x,190,18,ink,true);
     box(PAD,213,RIGHT-PAD,1,rule);
     text(b.title,PAD,244,27,ink,true);
-    text(b.status,PAD,275,17,'#975312',true);
+    text(b.status,PAD,275,17,'#975312',true,false,430);
     text(b.countText,PAD,301,17,gray);
     text(b.numberLabel,RIGHT,232,15,gray,false,true);
     text(b.reference,RIGHT,260,25,blue,true,true,330);
@@ -157,9 +157,10 @@ export async function makePDF(b, logo) {
     if(!image || image.type!=='image/jpeg') throw Error('Image encoding failed');
     sheets.push(image);
   }
-  const extraRows = (b.freight ? [[b.freight,b.freightValue]] : []).concat(
-    b.freight || b.pending ? [[b.finalLabel,b.finalValue]] : []);
-  const summaryHeight=125+extraRows.length*38+(b.pending?32:0);
+  const extraRows = (b.discount ? [[b.discount,b.discountValue,'discount'],[b.netLabel,b.netValue,'net']] : []).concat(
+    b.freight ? [[b.freight,b.freightValue,'freight']] : [],
+    b.freight || b.pending ? [[b.finalLabel,b.finalValue,'final']] : []);
+  const summaryHeight=(b.discount?100:125)+extraRows.length*38+(b.pending?32:0);
   const termRows=b.terms.map(term=>wrap(term,RIGHT-PAD-42,17));
   const termsHeight=45+termRows.reduce((h,lines)=>h+lines.length*22+8,0);
   let rowsOnPage=0;
@@ -189,16 +190,17 @@ export async function makePDF(b, logo) {
   }
   await space(summaryHeight);
   y+=20;
-  box(PAD,y,RIGHT-PAD,68,wash);
-  box(PAD,y,5,68,blue);
-  text(b.label,PAD+22,y+35,22,ink,true,false,400);
-  text(b.total,RIGHT-20,y+35,29,blue,true,true,330);
-  y+=82;
-  extraRows.forEach(([label,value],i)=>{
-    const final=i===extraRows.length-1;
-    box(PAD,y,RIGHT-PAD,33,final?'#fff5e3':'#f4f7fa');
-    text(label,PAD+14,y+17,18,gray,final,false,345);
-    text(value,RIGHT-14,y+17,18,final?'#864411':ink,true,true,430);
+  const mrpHeight=b.discount?43:68;
+  box(PAD,y,RIGHT-PAD,mrpHeight,wash);
+  box(PAD,y,5,mrpHeight,blue);
+  text(b.label,PAD+22,y+mrpHeight/2,b.discount?19:22,ink,true,false,400);
+  text(b.total,RIGHT-20,y+mrpHeight/2,b.discount?21:29,blue,true,true,330);
+  y+=mrpHeight+14;
+  extraRows.forEach(([label,value,type])=>{
+    const final=type==='final',saving=type==='discount'||type==='net';
+    box(PAD,y,RIGHT-PAD,33,saving?mint:final?'#fff5e3':'#f4f7fa');
+    text(label,PAD+14,y+17,18,saving?'#104c47':gray,final||type==='net',false,430);
+    text(value,RIGHT-14,y+17,type==='net'?22:18,saving?'#104c47':final?'#864411':ink,true,true,290);
     y+=38;
   });
   if(b.pending){text(b.pending,PAD,y+13,18,'#8a4914',true);y+=32;}

@@ -101,15 +101,15 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-9"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-10"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=20261217-9/);
-assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-8['"]\)/);
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-10/);
+assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-10['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
 assert.match(read("js/bill-pdf.js"), /application\/pdf/);
@@ -193,7 +193,7 @@ assert.equal(record.delivery.feePaise,null);
 assert.equal(record.items[1].unitMrpPaise,null);
 assert.equal(estimateRecord(first,[verified],"pickup").delivery.feePaise,0);
 assert.equal(record.status,"unconfirmed");
-assert.equal(record.schemaVersion,1);
+assert.equal(record.schemaVersion,2);
 assert.match(bill,/data-accept-prices/);
 assert.match(bill,/sessionStorage\.setItem/);
 console.log("Exact paise arithmetic, missing/updated prices, offline recovery, stock and private-register schema checks passed.");
@@ -227,3 +227,62 @@ assert.match(bill,/requireCompleteEstimate/);
 assert.match(bill,/canIssue\(\)/);
 assert.match(bill,/print-draft/);
 console.log("Mandatory name, mobile and conditional delivery address checks passed.");
+
+// Public offer rules are empty until approved and published by the shop.
+const {validateOffers,evaluateOffers,normalizeCode}=await import(
+  "data:text/javascript;base64,"+Buffer.from(read("js/offer-model.js")).toString("base64")
+);
+assert.deepEqual(validateOffers(JSON.parse(read("data/offers.json"))),[]);
+const rule={id:'AUTO',mode:'automatic',code:null,kind:'percent',value:500,active:true,minSubtotalPaise:100000,maxDiscountPaise:15000,startAt:null,endAt:null};
+const codeRule={...rule,id:'CODE',mode:'code',code:'SAVE10',value:1000,minSubtotalPaise:150000,maxDiscountPaise:30000};
+const fixed={...rule,id:'FIXED',mode:'code',code:'FLAT150',kind:'fixed',value:15000,maxDiscountPaise:null};
+const rules=validateOffers({schemaVersion:1,offers:[rule,codeRule,fixed]});
+const subtotal=(n,extra={})=>({subtotalPaise:n,missing:0,blocked:false,changed:false,overflow:false,...extra});
+assert.equal(normalizeCode(' save10 '),'SAVE10');
+assert.equal(normalizeCode('<img>'),'');
+assert.equal(evaluateOffers(rules,'',subtotal(200000),true).discountPaise,10000);
+const result=evaluateOffers(rules,'SAVE10',subtotal(200000),true);
+assert.equal(result.discountPaise,20000);
+assert.equal(result.netPaise,180000);
+assert.equal(result.selected.code,'SAVE10');
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(110000),true).status,'minimum');
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(110000),true).discountPaise,5500);
+assert.equal(evaluateOffers(rules,'FLAT150',subtotal(200000),true).discountPaise,15000);
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(500000),true).discountPaise,30000);
+assert.equal(evaluateOffers(rules,'FAKE',subtotal(200000),true).status,'invalid');
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(200000,{missing:1}),true).discountPaise,0);
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(200000,{changed:true}),true).discountPaise,0);
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(200000,{blocked:true}),true).discountPaise,0);
+assert.equal(evaluateOffers(rules,'SAVE10',subtotal(200000),false).discountPaise,0);
+assert.equal(evaluateOffers([{...rule,value:5000,minSubtotalPaise:0,maxDiscountPaise:null}],'',subtotal(1),true).netPaise,0);
+assert.equal(evaluateOffers([{...fixed,value:99999,minSubtotalPaise:0}],'FLAT150',subtotal(100),true).netPaise,0);
+assert.equal(evaluateOffers([{...rule,value:10000,minSubtotalPaise:0,maxDiscountPaise:null}],'',subtotal(Number.MAX_SAFE_INTEGER),true).discountPaise,Number.MAX_SAFE_INTEGER);
+assert.equal(evaluateOffers([{...codeRule,endAt:'2026-12-17T00:00:00Z'}],'SAVE10',subtotal(200000),true,Date.parse('2026-12-17T00:00:00Z')).status,'expired');
+assert.equal(evaluateOffers([{...codeRule,startAt:'2026-12-18T00:00:00Z'}],'SAVE10',subtotal(200000),true,Date.parse('2026-12-17T00:00:00Z')).status,'early');
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[rule,rule]}));
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[{...rule,value:10001}]}));
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[{...rule,minSubtotalPaise:-1}]}));
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[codeRule,{...codeRule,id:'OTHER'}]}));
+const fullPriceRow={...verified,amount:200000,rate:200000,qty:1};
+const discountedRecord=estimateRecord(first,[fullPriceRow],"pickup",result);
+assert.equal(discountedRecord.offer.code,'SAVE10');
+assert.equal(discountedRecord.netItemsPaise,180000);
+assert.equal(discountedRecord.discountPaise,20000);
+assert.throws(()=>validateOffers({schemaVersion:1,offers:[{...rule,startAt:'2026-02-30T00:00:00Z'}]}));
+const {createDemoStorage,demoOffers}=await import(
+  "data:text/javascript;base64,"+Buffer.from(read("js/offer-demo.js")).toString("base64")
+);
+const normalStorage=mockStorage();
+normalStorage.setItem('list','REAL CART');
+normalStorage.setItem(referenceKey,'REAL REFERENCE');
+const isolated=createDemoStorage(normalStorage,referenceKey);
+assert.equal(isolated.read().length,2);
+isolated.write([]);
+assert.equal(normalStorage.getItem('list'),'REAL CART');
+assert.equal(normalStorage.getItem(referenceKey),'REAL REFERENCE');
+assert.equal(validateOffers(demoOffers).length,3);
+assert.match(bill,/ग्राहक का विवरण','Billed to/);
+assert.doesNotMatch(bill,/दुकान से लेंगे/);
+assert.match(bill,/if\(demo\|\|!requireCompleteEstimate\(\)\)return/);
+assert.match(read("js/bill-pdf.js"),/b\.discountValue/);
+console.log("Offer rules, exact discounts, caps, expiry, no stacking, invalid config and demo isolation passed.");

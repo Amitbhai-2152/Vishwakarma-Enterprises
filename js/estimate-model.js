@@ -31,12 +31,14 @@ export function estimateTotals(rows) {
 
 // Canonical, language-neutral record for a future server-side register.
 // No private customer details are placed in this record or transmitted now.
-export function estimateRecord(reference,rows,method) {
+export function estimateRecord(reference,rows,method,offer) {
   const summary=estimateTotals(rows);
-  return {schemaVersion:1,reference:reference.number,createdAt:reference.createdAt,currency:'INR',
+  return {schemaVersion:2,reference:reference.number,createdAt:reference.createdAt,currency:'INR',
     items:rows.map(r=>({productId:r.id,brand:r.brand,size:r.size,occurrence:r.occurrence??0,
       unit:r.unit,quantity:r.qty,unitMrpPaise:r.rate,amountPaise:r.amount})),
     knownSubtotalPaise:summary.subtotalPaise,unpricedItems:summary.missing,
+    discountPaise:offer?.discountPaise??0,netItemsPaise:offer?.netPaise??summary.subtotalPaise,
+    offer:offer?.selected??null,
     delivery:{method,feePaise:method==='pickup'?0:null},status:'unconfirmed'};
 }
 

@@ -388,3 +388,44 @@ textarea,#delivery input:not([type=radio]){display:block;width:100%;border:1px s
 @media print{
  .print-draft{display:block;border:1px solid #546580;padding:8px;margin:0 0 10px;font-weight:700;font-size:11pt}
 }
+
+/* Optional offers: one simple input, prominent net price, and quiet feedback. */
+.offer-panel{margin:16px 0;padding:15px;border:1px solid #c9ded5;border-radius:15px;background:#f5faf7;min-width:0}
+.offer-title{display:flex;align-items:center;gap:10px;color:#135b48;margin-bottom:12px}
+.offer-title>svg{width:27px;height:27px;padding:4px;box-sizing:content-box;border-radius:10px;background:#e0f0e7}
+.offer-title h3{margin:0;font-size:17px;line-height:1.3}
+.offer-title small{display:block;margin-top:3px;font-size:13px;color:#526b61}
+.offer-input{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;align-items:stretch}
+.offer-input input{width:100%;min-width:0;border:1px solid #bdcfc7;border-radius:10px;background:white;padding:10px;font-size:16px;font-weight:700;text-transform:uppercase;min-height:48px}
+.offer-input input::placeholder{text-transform:none;font-weight:400;color:#667b70}
+.offer-input button{background:#166750;color:white;border-radius:10px;min-height:48px;padding:8px 13px;font-size:15px;font-weight:700}
+.offer-input button:hover{background:#104f3d}
+.offer-input button:active{transform:scale(.97)}
+.offer-feedback{font-size:13px;line-height:1.55;color:#526b61;margin-top:9px;overflow-wrap:anywhere}
+.offer-feedback.has-saving{color:#126149;font-weight:650}
+.offer-remove{color:#9b382c;font-size:13px;text-decoration:underline;font-weight:700;min-height:44px}
+#actions .demo-codes{font-size:12px;line-height:1.4;margin:9px 0 0;color:#846127}
+.demo-codes button{border:1px dashed #b49964;padding:4px 6px;min-height:40px;border-radius:6px;font:700 13px monospace;background:white;color:#6a4a1e}
+#paper .mrp-before{background:#f4f7fa;border-color:#dce5ed;margin-bottom:7px;padding:10px 12px;font-size:15px}
+#paper .mrp-before strong{font-size:19px;color:#465c73;letter-spacing:0}
+.discount-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;margin:0 0 7px;background:#f1f8f4;border:1px solid #d1e9db;border-radius:9px;font-size:15px;color:#135f47}
+.discount-row>span{display:flex;align-items:center;gap:7px;min-width:0}
+.discount-row b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.net-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 13px;margin:0 0 10px;background:#e1f1e9;border:1px solid #b9dcca;border-radius:12px;color:#10513d}
+.net-row span{font-size:16px;font-weight:750;line-height:1.4;display:block}
+.net-row small{display:block;color:#24634f;font-size:13px;margin-top:3px;font-weight:650}
+.net-row strong{font-size:clamp(23px,3vw,30px);line-height:1.15;letter-spacing:-.5px;text-align:right;overflow-wrap:anywhere;min-width:0}
+.demo-banner{background:#fff0cf;border:1px solid #efd19a;border-radius:9px;font-size:14px;line-height:1.5;font-weight:750;color:#85561a;padding:9px 12px;margin:13px 0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+@media screen and (max-width:570px){
+ .offer-panel{padding:13px}
+ .discount-row{font-size:14px;padding:9px}
+ .net-row{padding:12px 10px}
+ .net-row span{font-size:15px}
+}
+@media print{
+ .discount-row,.net-row,.demo-banner{break-inside:avoid}
+ .demo-banner{border:2px solid #555;text-align:center}
+ .net-row{border:1px solid #879b94}
+ .net-row strong{font-size:17pt}
+}
