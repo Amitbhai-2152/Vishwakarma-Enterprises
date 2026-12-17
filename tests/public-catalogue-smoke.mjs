@@ -101,7 +101,7 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-16"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-17"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
@@ -307,6 +307,17 @@ assert.match(bill,/function canExport\(\)\{return canIssue\(\)&&!revisionNeeded\
 assert.match(bill,/if\(demo\|\|staging\)\{/);
 assert.match(read("js/bill-pdf.js"),/b\.discountValue/);
 console.log("Offer rules, exact discounts, caps, expiry, no stacking, invalid config and demo isolation passed.");
+
+// Production register is intentionally reachable only from the live checkout UI.
+const config=await import("data:text/javascript;base64,"+Buffer.from(read("js/register-config.js")).toString("base64"));
+assert.match(config.REGISTER_ENDPOINT,/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/);
+assert.equal(config.isProductionRegisterPage(new URL("https://amitbhai-2152.github.io/Vishwakarma-Enterprises/cart.html")),true);
+assert.equal(config.isProductionRegisterPage(new URL("https://amitbhai-2152.github.io/Vishwakarma-Enterprises/cart.html?x=1")),true);
+for(const url of ["https://raw.githack.com/Amitbhai-2152/Vishwakarma-Enterprises/preview/cart.html","https://rawcdn.githack.com/Amitbhai-2152/Vishwakarma-Enterprises/abc/cart.html","http://localhost:8361/cart.html","https://example.com/Vishwakarma-Enterprises/cart.html","https://amitbhai-2152.github.io/other/cart.html"]){assert.equal(config.isProductionRegisterPage(new URL(url)),false,url);}
+assert.match(bill,/const staging=!demo&&!isProductionRegisterPage\(location\)/);
+assert.match(bill,/const registryEnabled=registerDemo\|\|!demo&&!staging&&REGISTER_ENDPOINT/);
+assert.match(bill,/if\s*\(staging\)\{notice\(t\(/);
+console.log("Production-only checkout, preview isolation and demo configuration passed.");
 
 // Register backend is generated from the same catalogue and price models.
 await import('./register-smoke.mjs');
