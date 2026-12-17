@@ -11,6 +11,9 @@ const $ = selector => document.querySelector(selector);
 const query=new URLSearchParams(location.search);
 const demo=query.get('offer-demo')==='1';
 const staging=REGISTER_TEST&&!demo;
+// Explicit opt-in: this TEST route opens WhatsApp with a marked fictional quote.
+// Normal sandbox demonstrations keep all messages local.
+const testWhatsApp=staging&&query.get('whatsapp-test')==='1';
 const registerDemo=demo&&query.get('register-demo')==='1';
 const registryEnabled=registerDemo||!demo&&REGISTER_ENDPOINT!=='';
 let registration=null;
@@ -326,16 +329,16 @@ function options(info) {
     <button type="submit" class="primary">${t('बिल जाँचें','Review estimate')}${icon('next')}</button>
     </form>${edit}`;
   return `${head(3,t('बिल जाँच लें','Review your estimate'))}
-    <p>${demo||staging?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
+    <p>${testWhatsApp?t('केवल टेस्ट। WhatsApp खुलेगा; मैसेज भेजना ज़रूरी नहीं।','TEST only. WhatsApp will open; you do not need to send the message.'):demo||staging?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
     ${orderButton()}
     ${sampleRegistrationPanel()}
     ${!revisionNeeded()?printButton():''}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
     ${registered()&&(!demo||registerDemo)?`<details id="message"><summary>${demo||staging?t('नमूना WhatsApp मैसेज देखें','View sample WhatsApp message'):t('मैसेज देखें या कॉपी करें','View or copy message')}</summary>
-    <textarea rows="8" readonly aria-label="WhatsApp">${esc(message())}</textarea>${demo||staging?'':`<button class="plain" data-copy>${t('कॉपी करें','Copy')}</button>`}</details>`:''}${newButton()}`;
+    <textarea rows="8" readonly aria-label="WhatsApp">${esc(message())}</textarea>${demo||staging&&!testWhatsApp?'':`<button class="plain" data-copy>${t('कॉपी करें','Copy')}</button>`}</details>`:''}${newButton()}`;
 }
 function message() {
   const {rows,label,total,offer} = totals();
-  return [t('नमस्ते, कृपया दाम और उपलब्धता बताएं।','Please confirm prices and stock.'),
+  return [...(staging?['TEST ONLY — DO NOT PROCESS','']:[]),t('नमस्ते, कृपया दाम और उपलब्धता बताएं।','Please confirm prices and stock.'),
     'Vishwakarma Enterprises · '+estimate.number+' · '+issueDate(),'',
     ...rows.map((r,i) => (i+1)+'. '+[r.title,r.brand,r.size,r.id].filter(Boolean).join(' · ')+' — '+r.qty+' '+unit(r.unit)+(r.rate ? ' × '+money(r.rate)+' = '+money(r.amount) : t(' · दाम पूछें',' · Ask for price'))),
     '',label+' — '+total,
@@ -812,7 +815,7 @@ document.addEventListener('click',async e=>{
     if (ready && canExport()) {notice();show();window.print();}
   }
   if ('copy' in d) {
-    if(demo||staging||!requireRegistered())return;
+    if(demo||staging&&!testWhatsApp||!requireRegistered())return;
     if(!await refresh()||!canExport())return;
     const f = $('#message textarea');
     f.select();
@@ -830,7 +833,7 @@ document.addEventListener('click',async e=>{
       if(!ready||!canIssue())return;
     }
     if(!registered()||!canIssue()||revisionNeeded()||readReference(refStorage)?.number!==estimate?.number||JSON.stringify(read())!==JSON.stringify(list))return;
-    if(demo||staging){
+    if(demo||staging&&!testWhatsApp){
       notice(t('टेस्ट पर्ची दर्ज हुई। WhatsApp मैसेज नीचे देखें।','Test estimate registered. Preview the WhatsApp message below.'));
       const preview=$('#message');if(preview){preview.open=true;preview.scrollIntoView({block:'nearest'});}
       return;
