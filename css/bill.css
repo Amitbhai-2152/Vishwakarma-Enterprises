@@ -320,3 +320,53 @@ textarea,#delivery input:not([type=radio]){display:block;width:100%;border:1px s
  .mast .proprietor,.mast .shop-address{font-size:11pt}
  .estimate-terms ol{font-size:10pt}
 }
+
+/* Final estimate polish: independent public reference, price review and mobile actions. */
+:root{--ink:#10294b;--muted:#526581}
+.shell{width:min(1180px,94%)}
+#desk{grid-template-columns:minmax(0,1fr) minmax(300px,338px);gap:28px}
+#paper .meta h2{letter-spacing:-.025em}
+.number b{font-size:clamp(16px,2vw,21px);letter-spacing:.035em;white-space:nowrap}
+.item strong{line-height:1.35;display:block}
+.item small{margin-top:4px;line-height:1.45}
+.item .price-change{display:block;margin-top:6px;color:#854514;font-weight:650;background:#fff2d8;padding:5px 8px;border-radius:5px;width:fit-content}
+.paper-notice{background:#fff5dc;border:1px solid #efd39a;border-radius:10px;color:#794a0d;padding:12px 14px;margin:0 0 14px;font-size:15px;font-weight:650}
+.accept-price{background:#086d54}
+.accept-price:hover{background:#07523f}
+.accept-price+.primary:disabled{display:none}
+#actions .form-privacy{font-size:13px;line-height:1.5;margin:16px 0 4px;color:var(--muted)}
+#delivery input:not([type=radio]),#delivery textarea{min-height:48px;background:#fff}
+#delivery input:focus-visible,#delivery textarea:focus-visible{outline:2px solid #3b73cf;outline-offset:2px}
+#paper .sum{background:#eaf2ff;border-color:#d5e2f8}
+#paper .sum strong{font-variant-numeric:tabular-nums}
+#paper .line .serial{align-self:start;padding-top:3px}
+.estimate-terms ol{line-height:1.65}
+#actions .plain,#actions .primary{gap:6px}
+@media screen and (min-width:931px){
+ .line:not(.heads){padding-block:16px}
+ .number{max-width:52%}
+ .mast .brand{max-width:76%}
+ .storefront{width:27%;opacity:.75}
+}
+@media screen and (max-width:930px){
+ #desk{grid-template-columns:minmax(0,1fr);gap:20px}
+}
+@media screen and (max-width:570px){
+ .meta .number b{font-size:18px;letter-spacing:.035em}
+ #paper .line:not(.heads){grid-template-columns:minmax(0,max-content) minmax(0,1fr) auto;row-gap:8px;padding-block:16px}
+ .item small{font-size:13px}
+ .item .price-change{font-size:13px}
+ #paper .line .amount{align-self:start;line-height:1.4;max-width:100px}
+ .paper-notice{font-size:14px;padding:10px 11px}
+ #paper .sum{gap:9px;padding:12px 10px}
+ #paper .sum b{font-size:15px}
+ #paper .adjust>button{min-height:48px}
+ .stamp{font-size:13px}
+ #actions .primary,#actions .plain{min-height:54px}
+}
+@media print{
+ #desk,.shell,#paper{display:block;width:100%;max-width:none}
+ .paper-notice{display:none!important}
+ .number b{font-size:13pt}
+ .item small{font-size:10pt}
+}

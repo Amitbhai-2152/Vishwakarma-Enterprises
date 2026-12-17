@@ -1,52 +1,33 @@
-// Each browser keeps a random 30-bit series code and a persistent counter.
-// The issue date is stored separately and displayed in Asia/Kolkata.
-// These are estimate references, not a shop-wide tax-invoice sequence.
-// Use a new key for the short-reference format so older cached preview tabs
-// cannot repeatedly replace a reference they do not recognize.
-export const referenceKey = 've-estimate-reference-v2';
-export const seriesKey = 've-estimate-series-v3';
+// Opaque public estimate references contain no customer or shop-volume data.
+// A future private register will verify uniqueness globally. Until then the
+// 40-bit random reference is browser-local and is NOT a tax invoice number.
+export const referenceKey = 've-estimate-reference-v3';
 const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const codePattern = /^[0-9A-HJKMNP-TV-Z]{6}$/;
-const numberPattern = /^VE-([0-9A-HJKMNP-TV-Z]{6})-(\d{3,9})$/;
-const MAX = 999999999;
+const numberPattern = /^VE-[0-9A-HJKMNP-TV-Z]{8}$/;
 
 export function readReference(storage) {
   try {
     const record=JSON.parse(storage.getItem(referenceKey));
-    const match=typeof record?.number==='string' && numberPattern.exec(record.number);
-    if (!match || Number(match[2])<1 || typeof record.createdAt!=='string') return null;
+    if (typeof record?.number!=='string' || !numberPattern.test(record.number) ||
+        typeof record.createdAt!=='string') return null;
     const date=new Date(record.createdAt);
     if (!Number.isFinite(date.getTime())) return null;
     return {number:record.number,createdAt:date.toISOString()};
   } catch { return null; }
 }
 
-function readSeries(storage) {
-  try {
-    const state=JSON.parse(storage.getItem(seriesKey));
-    if (state && typeof state.code==='string' && codePattern.test(state.code) && Number.isSafeInteger(state.last) &&
-        state.last>=0 && state.last<MAX) return state;
-  } catch {}
-  return null;
-}
-
-function createSeries(random) {
-  const bytes=random.getRandomValues(new Uint8Array(6));
-  return {code:Array.from(bytes,b=>alphabet[b&31]).join(''),last:0};
-}
-
-// Called under an exclusive browser-origin lock. Write the counter before
-// the reference; interrupted allocations may skip a number but never reuse it.
+// Preserve the same reference/date for the active list across refreshes.
+// Older preview versions use different keys and cannot replace this value.
 export function allocateReference(storage, now = new Date(), random = crypto) {
   const existing=readReference(storage);
   if(existing) return existing;
-  const state=readSeries(storage) || createSeries(random);
-  state.last+=1;
-  const record={
-    number:'VE-'+state.code+'-'+String(state.last).padStart(3,'0'),
-    createdAt:now.toISOString()
-  };
-  storage.setItem(seriesKey,JSON.stringify(state));
+  const bytes=random.getRandomValues(new Uint8Array(5));
+  let bits=0, value=0, code='';
+  for(const byte of bytes){
+    value=(value<<8)|byte;bits+=8;
+    while(bits>=5){bits-=5;code+=alphabet[(value>>>bits)&31];}
+  }
+  const record={number:'VE-'+code,createdAt:now.toISOString()};
   storage.setItem(referenceKey,JSON.stringify(record));
   return record;
 }
@@ -56,7 +37,7 @@ export function allocateReference(storage, now = new Date(), random = crypto) {
 function indexedLock(task) {
   return new Promise((resolve,reject)=>{
     if (!globalThis.indexedDB) {reject(new Error('Estimate storage unavailable'));return;}
-    const request=indexedDB.open('ve-estimate-lock-v3',1);
+    const request=indexedDB.open('ve-estimate-lock-v4',1);
     let finished=false;
     const fail=error=>{if(!finished){finished=true;clearTimeout(timer);reject(error);}};
     const timer=setTimeout(()=>fail(new Error('Estimate storage timed out')),5000);
@@ -84,6 +65,6 @@ export async function ensureReference(storage) {
   if(existing) return existing;
   const allocate=()=>allocateReference(storage);
   if(globalThis.navigator?.locks?.request)
-    return navigator.locks.request('ve-estimate-sequence-v3',allocate);
+    return navigator.locks.request('ve-estimate-reference-lock-v4',allocate);
   return indexedLock(allocate);
 }

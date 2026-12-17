@@ -1,6 +1,6 @@
 // Render one A4 sheet at a time. Browser text shaping keeps Hindi glyphs together
 // without sending customer information to a PDF service or downloading fonts.
-import {storefront} from './bill-art.js?v=20261217-3';
+
 
 const W = 900, H = 1273, PAD = 54, RIGHT = W-PAD;
 const ink = '#102c50', blue = '#174d9c', gray = '#506782', gold = '#edb357';
@@ -47,14 +47,11 @@ export async function makePDF(b, logo) {
   const ctx=canvas.getContext('2d',{alpha:false});
   if(!ctx) throw Error('Canvas unavailable');
   ctx.scale(2,2);
-  const scene=new Image();
-  scene.src='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(
-    storefront.replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="278" height="154" ').replace(/currentColor/g,'#96cafa'));
-  await Promise.all([logo,scene].map(img=>img.decode?.().catch(()=>{})));
+  await logo?.decode?.().catch(()=>{});
   // Preview hosts can redirect image requests to a CDN. Only draw artwork that
   // the browser permits us to export, so a missing logo never blocks the bill.
   function printable(image) {
-    if (!image.naturalWidth) return false;
+    if (!image?.naturalWidth) return false;
     const probe=document.createElement('canvas');
     probe.width=probe.height=1;
     try {
@@ -64,7 +61,7 @@ export async function makePDF(b, logo) {
       return true;
     } catch { return false; }
   }
-  const useScene=printable(scene), useLogo=printable(logo);
+  const useLogo=printable(logo);
   const sheets=[];
   let y;
   function font(size,bold=false) {
@@ -101,52 +98,50 @@ export async function makePDF(b, logo) {
     if(current) result.push(current);
     return result;
   }
+  function drawLogo(x,y,w,h) {
+    if(!useLogo)return;
+    const scale=Math.min(w/logo.naturalWidth,h/logo.naturalHeight);
+    const dw=logo.naturalWidth*scale,dh=logo.naturalHeight*scale;
+    ctx.drawImage(logo,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
+  }
   function begin() {
     box(0,0,W,H,'white');
+    // Keep the downloadable PDF ink-friendly with a restrained letterhead.
+    box(PAD,40,RIGHT-PAD,5,ink);
+    box(PAD,45,105,3,gold);
     if(sheets.length){
-      // Compact continuation header, leaving more space for long item lists.
-      box(0,0,W,100,ink);
-      box(0,100,W,4,gold);
-      let x=PAD;
-      if(useLogo){
-        box(PAD,20,64,60,'white');
-        ctx.drawImage(logo,PAD+4,24,56,52);
-        x+=80;
-      }
-      text(b.shop,x,36,24,'white',true,false,430);
-      text(b.phone,x,70,17,'#dbeaff',true);
-      text(b.reference,RIGHT,36,21,'white',true,true,290);
-      text(b.dateLabel+' · '+b.date,RIGHT,70,16,'#dbeaff',false,true,290);
-      text(b.title,PAD,134,22,ink,true);
-      text(b.countText,RIGHT,134,16,gray,false,true);
-      y=165;
+      drawLogo(PAD,60,60,54);
+      const x=PAD+(useLogo?77:0);
+      text(b.shop,x,76,23,ink,true,false,440);
+      text(b.phone,x,105,16,gray,true);
+      text(b.reference,RIGHT,76,21,blue,true,true,252);
+      text(b.dateLabel+' · '+b.date,RIGHT,105,16,gray,false,true,250);
+      box(PAD,126,RIGHT-PAD,1,rule);
+      text(b.title,PAD,150,21,ink,true);
+      text(b.countText,RIGHT,150,16,gray,false,true);
+      y=179;
       return;
     }
-    box(0,0,W,182,ink);
-    box(0,182,W,5,gold);
-    if(useScene) ctx.drawImage(scene,W-252,40,226,126);
-    let x=PAD;
-    if (useLogo) {
-      box(PAD,47,88,80,'white');
-      ctx.drawImage(logo,PAD+4,53,80,68);
-      x+=107;
-    }
-    text(b.shop,x,39,30,'white',true,false,470);
-    text(b.proprietor,x,73,18,'#dbeaff',true,false,440);
-    b.addressLines.forEach((line,i)=>text(line,x,104+i*24,18,'#dbeaff',false,false,440));
-    text(b.phone,x,155,18,'white',true);
-    text(b.title,PAD,229,27,ink,true);
-    text(b.status,PAD,260,17,'#975312',true);
-    text(b.countText,PAD,286,17,gray);
-    text(b.numberLabel,RIGHT,212,15,gray,false,true);
-    text(b.reference,RIGHT,239,23,blue,true,true,330);
-    text(b.dateLabel+' · '+b.date,RIGHT,268,17,gray,false,true,330);
-    y=306;
-    if (!sheets.length && b.buyer.length) {
-      const lines=b.buyer.flatMap(v=>wrap(v,RIGHT-PAD-40,19,true));
-      box(PAD,y,RIGHT-PAD,lines.length*26+22,mint);
+    drawLogo(PAD,68,105,96);
+    const x=PAD+(useLogo?125:0);
+    text(b.shop,x,76,30,ink,true,false,RIGHT-x);
+    text(b.proprietor,x,111,20,blue,true,false,RIGHT-x);
+    b.addressLines.forEach((line,i)=>text(line,x,140+i*23,18,gray,false,false,RIGHT-x));
+    text(b.phone,x,190,18,ink,true);
+    box(PAD,213,RIGHT-PAD,1,rule);
+    text(b.title,PAD,244,27,ink,true);
+    text(b.status,PAD,275,17,'#975312',true);
+    text(b.countText,PAD,301,17,gray);
+    text(b.numberLabel,RIGHT,232,15,gray,false,true);
+    text(b.reference,RIGHT,260,25,blue,true,true,330);
+    text(b.dateLabel+' · '+b.date,RIGHT,290,17,gray,false,true,330);
+    y=323;
+    if(b.buyer.length) {
+      const lines=b.buyer.flatMap(v=>wrap(v,RIGHT-PAD-40,19,false));
+      const height=lines.length*26+22;
+      box(PAD,y,RIGHT-PAD,height,mint);
       lines.forEach((v,i)=>text(v,PAD+20,y+25+i*26,19,'#104c47',i===0));
-      y+=lines.length*26+39;
+      y+=height+17;
     }
   }
   function columns() {
@@ -169,6 +164,7 @@ export async function makePDF(b, logo) {
   const termsHeight=45+termRows.reduce((h,lines)=>h+lines.length*22+8,0);
   let rowsOnPage=0;
   begin();
+  if(y+135>H-109){await end();begin();}
   columns();
   for(const [i,r] of b.rows.entries()) {
     const lines=wrap(r.title,295,21,true);

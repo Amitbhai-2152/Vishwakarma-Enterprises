@@ -1,19 +1,21 @@
 import {refreshProducts} from './product-repository.js?v=20261206-1';
 
-import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-6';
+import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-8';
+import {priceRow,estimateTotals,estimateRecord} from './estimate-model.js?v=20261217-8';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
 const $ = selector => document.querySelector(selector);
 const {read,write,key} = window.veSlip;
 let list = [], catalogue = [], stage = 0, undo, estimate, busy = false;
-let confirmingNew = false, loadSequence=0;
+let confirmingNew = false, loadSequence=0, catalogueVerified=false;
+const sessionKey='ve-estimate-form-v1';
 const details = {method:'pickup', name:'', address:'', note:''};
 const lang = () => document.documentElement.lang;
 const t = (hi,en) => lang() === 'en' ? en : hi;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
   ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money = paise => '₹' + (paise/100).toLocaleString('en-IN',{maximumFractionDigits:2});
-const issueDate = () => new Date(estimate.createdAt).toLocaleDateString(t('hi-IN','en-IN'),{
-  day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'
+const money = paise => '₹' + (paise/100).toLocaleString('en-IN',{minimumFractionDigits:paise%100===0?0:2,maximumFractionDigits:2});
+const issueDate = () => new Date(estimate.createdAt).toLocaleDateString('en-IN',{
+  day:'2-digit',month:'2-digit',year:'numeric',timeZone:'Asia/Kolkata'
 });
 const paths = {
   download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
@@ -34,22 +36,43 @@ const delivery = () => details.method === 'delivery';
 const methodLabel = () => delivery() ? t('घर पर डिलीवरी','Home delivery') : t('दुकान से लेंगे','Store pickup');
 
 function priced(row) {
-  const product = catalogue.find(p => p.id === row.id && String(p.brand||'') === row.brand);
-  const size = product?.sizes.filter(s => s.name === row.size)[row.occurrence];
-  const blocked = !product || product.availability === 'unavailable' || product.unit !== row.unit ||
-    (row.size ? !size : product.sizes.length !== 0);
-  const current = blocked ? 0 : (size ? size.mrp : product.mrp);
-  const rate = current > 0 && Number.isSafeInteger(Math.round(current*100)*row.qty) ? Math.round(current*100) : 0;
-  return {...row, title:productName(product?.name || row.name) || row.id,
-    blocked, rate, amount:rate*row.qty, changed:!blocked && current !== row.price};
+  const r=priceRow(row,catalogue,catalogueVerified);
+  return {...r,title:productName(r.name)||row.id};
 }
 function totals() {
-  const rows = list.map(priced);
-  const sum = rows.reduce((n,r) => n+r.amount,0);
-  const missing = rows.some(r=>!r.rate);
-  const label = !sum ? t('दाम','Prices') : missing ? t('उपलब्ध दामों का जोड़','Priced items only') : t('कुल MRP','Total MRP');
-  const total = sum ? money(sum) : t('दुकान से पूछें','Ask shop');
-  return {rows,label,total,blocked:rows.some(r=>r.blocked)};
+  const rows=list.map(priced);
+  const info=estimateTotals(rows);
+  const label=!catalogueVerified?t('सेव किए दामों का जोड़','Saved-price subtotal'):
+    info.missing || info.blocked?t('उपलब्ध दामों का जोड़','Priced items only'):t('सामान की कुल MRP','Items total MRP');
+  const total=info.overflow?t('दुकान से पूछें','Ask shop'):info.subtotalPaise>0?money(info.subtotalPaise):
+    t('दुकान से पूछें','Ask shop');
+  return {rows,...info,label,total};
+}
+const canProceed=info=>catalogueVerified&&!info.blocked&&!info.changed&&!info.overflow;
+const clearDetails=()=>Object.assign(details,{method:'pickup',name:'',address:'',note:''});
+function rememberSession() {
+  try {
+    if(!estimate || !list.length){sessionStorage.removeItem(sessionKey);return;}
+    sessionStorage.setItem(sessionKey,JSON.stringify({reference:estimate.number,
+      list:JSON.stringify(list),stage,details:{...details}}));
+  } catch {} // Private-mode browsers can still use the saved shopping list.
+}
+function restoreSession() {
+  try {
+    const saved=JSON.parse(sessionStorage.getItem(sessionKey));
+    if(saved?.reference!==estimate?.number){clearDetails();return;}
+    const d=saved.details;
+    if(d&&typeof d==='object'){
+      details.method=d.method==='delivery'?'delivery':'pickup';
+      for(const [key,limit] of [['name',72],['address',280],['note',180]])
+        details[key]=typeof d[key]==='string'?d[key].slice(0,limit):'';
+      if(!delivery())details.address='';
+    }
+    if(saved.list===JSON.stringify(list)&&canProceed(totals())){
+      if(saved.stage===1)stage=1;
+      if(saved.stage===2&&(!delivery()||details.address.trim()))stage=2;
+    }
+  } catch {clearDetails();}
 }
 function deliveryLines() {
   return [methodLabel(),details.name.trim() && t('नाम – ','Name – ')+details.name.trim(),
@@ -57,12 +80,14 @@ function deliveryLines() {
           details.note.trim() && t('खास बात – ','Note – ')+details.note.trim()].filter(Boolean);
 }
 function line(r,i) {
-  const unknown = r.blocked ? t('उपलब्ध नहीं','Unavailable') : t('दाम पूछें','Ask shop');
-  const extra = [r.brand,r.size].filter(Boolean).join(' · ');
+  const unknown = r.blocked ? t('उपलब्ध नहीं','Unavailable') : r.invalidAmount?t('राशि जाँचें','Check amount'):t('दाम पूछें','Ask shop');
+  const extra = [r.brand,r.size,r.id].filter(Boolean).join(' · ');
+  const previous=r.previous===null?t('दाम उपलब्ध नहीं','No price'):money(r.previous);
+  const latest=r.latest===null?t('दाम पूछें','Ask shop'):money(r.latest);
   return `<div class="line">
     <span class="serial">${String(i+1).padStart(2,'0')}</span>
     <div class="item"><strong>${esc(r.title)}</strong><small>${esc(extra)}</small>
-    ${r.changed ? '<small class="warning">'+t('दाम बदल गया है','Price changed')+'</small>' : ''}</div>
+    ${r.changed ? '<small class="price-change">'+t('पहले: ','Previously: ')+esc(previous)+' → '+t('अब: ','Now: ')+esc(latest)+'</small>' : ''}</div>
     <span class="rate" data-price="${!!r.rate}">${r.rate ? money(r.rate) : '—'}</span>
     <span class="count">${r.qty} ${unit(r.unit)}</span>
     <strong class="amount ${r.rate?'':'warning'}">${r.rate ? money(r.amount) : unknown}</strong>
@@ -76,16 +101,17 @@ function line(r,i) {
     </div>`;
 }
 function billData(info) {
-  const waiting = info.rows.filter(r=>!r.rate && !r.blocked).length;
-  const shipping = stage===2 && delivery();
+  const record=estimateRecord(estimate,info.rows,stage===2?details.method:'pickup');
+  const waiting=record.unpricedItems;
+  const shipping=record.delivery.method==='delivery';
   return {
-    ...info, reference:estimate.number, date:issueDate(), shipping, waiting,
+    ...info, reference:record.reference, date:issueDate(), shipping, waiting,
     numberLabel:t('पर्ची नंबर','Estimate no.'), dateLabel:t('दिनांक','Date'),
     shop:t('विश्वकर्मा एंटरप्राइजेज','Vishwakarma Enterprises'),
     proprietor:t('प्रो: जितेंद्र कुमार','Proprietor: Jitendra Kumar'),
     addressLines:[t('शिव मंदिर के पास, कजपा, जाखिम','Near Shiv Temple, Kajpa, Jakhim'),t('रफीगंज, औरंगाबाद, बिहार','Rafiganj, Aurangabad, Bihar')],
     phone:'+91 90060 73802', title:t('अनुमानित बिल','Price estimate'),
-    status:t('पुष्टि बाकी','Awaiting confirmation'),
+    status:!catalogueVerified?t('दाम सत्यापित नहीं','Prices not verified'):t('पुष्टि बाकी','Awaiting confirmation'),
     countText:t(`${info.rows.length} तरह के सामान`,`${info.rows.length} ${info.rows.length===1?'item':'items'}`),
     buyer:stage===2 ? deliveryLines() : [],
     columns:['#',t('सामान','Item'),t('प्रति यूनिट MRP','Unit MRP'),t('मात्रा','Qty'),t('राशि','Amount')],
@@ -121,6 +147,9 @@ function receipt(info) {
         <div class="id-row"><b id="estimate-number">${esc(b.reference)}</b><button type="button" class="copy-number" data-copy-number aria-label="${t('पर्ची नंबर कॉपी करें','Copy estimate number')}" title="${t('पर्ची नंबर कॉपी करें','Copy estimate number')}">${icon('copy')}</button></div>
         <span>${b.dateLabel} · ${b.date}</span></div>
     </div>
+    ${!catalogueVerified?`<div class="paper-notice" role="note">${t('ये पिछली बार सेव हुए दाम हैं। नए दाम जाँचने के लिए इंटरनेट चाहिए।','These are the saved prices. Connect to the internet to verify current prices.')}</div>`:''}
+    ${info.changed?`<div class="paper-notice" role="note">${t('कुछ दाम बदले हैं। पहले और नए दाम देखकर स्वीकार करें।','Some prices have changed. Review the previous and new prices before accepting.')}</div>`:''}
+    ${info.overflow?`<div class="paper-notice" role="note">${t('राशि की सुरक्षित गणना नहीं हो पाई। मात्रा जाँचें या दुकान से पूछें।','The amount could not be calculated safely. Check quantities or ask the shop.')}</div>`:''}
     ${b.buyer.length ? `<section class="buyer">${icon(delivery()?'truck':'store')}<div><b>${esc(b.buyer[0])}</b>
       ${b.buyer.length>1?`<p>${b.buyer.slice(1).map(esc).join('<br>')}</p>`:''}</div></section>` : ''}
     <div class="line heads">${b.columns.map(x=>'<span>'+x+'</span>').join('')}</div>
@@ -155,13 +184,17 @@ function highlight(index) {
     el.classList.add('updated');
   }
 }
-function options(blocked) {
+function options(info) {
+  const {blocked,changed,overflow}=info;
+  const ready=canProceed(info);
   const head = (i,title) => `<div class="intro"><div><span class="kicker">${t('चरण','Step')} ${i} / 3</span><h2 id="heading" tabindex="-1">${title}</h2></div>${illustration(stage)}</div>`;
   const edit = `<button class="plain" data-stage="0">${icon('edit')}${t('पर्ची बदलें','Edit list')}</button>`;
   if (stage===0) return `${head(1,t('मेरी पर्ची','My list'))}
-    <p>${blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):t('साइज़ और गिनती देख लें। फिर चुनें कि सामान कैसे लेंगे।','Check sizes and quantities, then choose how to get your items.')}</p>
-    <button class="primary" data-stage="1" ${blocked?'disabled':''}>${t('डिलीवरी चुनें','Choose delivery')}${icon('next')}</button>
-    <a class="plain" href="products.html">＋ ${t('और सामान जोड़ें','Add more items')}</a>${blocked ? '' : printButton()}${newButton()}`;
+    <p>${!catalogueVerified?t('पर्ची सुरक्षित है। इंटरनेट आने पर दाम फिर जाँचें।','Your saved list is safe. Recheck prices when connected.'):blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):overflow?t('मात्रा जाँचें या दुकान से पूछें।','Check quantities or contact the shop.'):changed?t('बदले हुए दाम देखें, फिर उन्हें स्वीकार करें।','Review and accept the updated prices.'):t('साइज़ और गिनती देख लें। फिर चुनें कि सामान कैसे लेंगे।','Check sizes and quantities, then choose how to get your items.')}</p>
+    ${!catalogueVerified?`<button class="primary" data-retry>${t('दाम फिर जाँचें','Retry price check')}${icon('next')}</button>`:''}
+    ${catalogueVerified&&changed?`<button class="primary accept-price" data-accept-prices>${icon('check')}${t('नए दाम स्वीकार करें','Accept updated prices')}</button>`:''}
+    <button class="primary" data-stage="1" ${ready?'':'disabled'}>${t('डिलीवरी चुनें','Choose delivery')}${icon('next')}</button>
+    <a class="plain" href="products.html">＋ ${t('और सामान जोड़ें','Add more items')}</a>${ready?printButton():''}${newButton()}`;
   if (stage===1) return `${head(2,t('सामान कैसे लेंगे?','How will you get it?'))}
     <form id="delivery">
     ${[['pickup','store',t('दुकान से लेंगे','Store pickup')],['delivery','truck',t('घर पर मँगाएँगे','Home delivery')]].map(([type,k,label])=>
@@ -171,9 +204,10 @@ function options(blocked) {
       <textarea name="address" maxlength="280" rows="3" autocomplete="street-address" ${delivery()?'required':'disabled'}>${esc(details.address)}</textarea></label>
     <label>${t('समय या खास बात (ज़रूरी नहीं)','Time or instructions (optional)')}
       <textarea name="note" rows="2" maxlength="180" placeholder="${t('जैसे, दोपहर बाद','For example, after 2 pm')}">${esc(details.note)}</textarea></label>
-    <button type="submit" class="primary">${t('बिल जाँचें','Review invoice')}${icon('next')}</button>
+    <p class="form-privacy">${t('नाम और पता इसी टैब में रहते हैं और आपके PDF व WhatsApp मैसेज में दिखेंगे।','Name and address stay in this tab and appear in your PDF and WhatsApp message.')}</p>
+    <button type="submit" class="primary">${t('बिल जाँचें','Review estimate')}${icon('next')}</button>
     </form>${edit}`;
-  return `${head(3,t('बिल जाँच लें','Review your invoice'))}
+  return `${head(3,t('बिल जाँच लें','Review your estimate'))}
     <p>${t('WhatsApp खुलेगा। वहाँ भेजने का बटन दबाएँ। दुकान से जवाब मिलने पर ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order still needs confirmation from the shop.')}</p>
     <button class="primary send" data-send>${icon('chat')}${t('WhatsApp खोलें','Open WhatsApp')}</button>
     ${printButton()}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
@@ -184,7 +218,7 @@ function message() {
   const {rows,label,total} = totals();
   return [t('नमस्ते, कृपया दाम और उपलब्धता बताएं।','Please confirm prices and stock.'),
     'Vishwakarma Enterprises · '+estimate.number+' · '+issueDate(),'',
-    ...rows.map((r,i) => (i+1)+'. '+[r.title,r.brand,r.size].filter(Boolean).join(' · ')+' — '+r.qty+' '+unit(r.unit)+(r.rate ? ' × '+money(r.rate)+' = '+money(r.amount) : t(' · दाम पूछें',' · Ask for price'))),
+    ...rows.map((r,i) => (i+1)+'. '+[r.title,r.brand,r.size,r.id].filter(Boolean).join(' · ')+' — '+r.qty+' '+unit(r.unit)+(r.rate ? ' × '+money(r.rate)+' = '+money(r.amount) : t(' · दाम पूछें',' · Ask for price'))),
     '',label+' — '+total, ...deliveryLines(),
     delivery()?t('डिलीवरी शुल्क व अंतिम राशि की पुष्टि करें।','Please confirm delivery charges and final amount.'):''].join('\n');
 }
@@ -194,6 +228,7 @@ function notice(msg='') {
 }
 function show() {
   $('#desk').classList.remove('enter');
+  rememberSession();
   $('#back').innerHTML = icon('back')+t('सामान देखें','Browse products');
   $('#locale').textContent = t('English','हिन्दी');
   document.title = t('मेरी पर्ची','My list')+' · Vishwakarma Enterprises';
@@ -214,7 +249,7 @@ function show() {
   }
   const info = totals();
   $('#paper').innerHTML = receipt(info);
-  $('#actions').innerHTML = `<section>${options(info.blocked)}</section>
+  $('#actions').innerHTML = `<section>${options(info)}</section>
     <a class="help" href="tel:9006073802">${icon('phone')}${t('दुकान पर कॉल करें','Call the shop')}</a>`;
 }
 // The mobile shortcut only moves focus. It never opens WhatsApp or submits a form.
@@ -280,54 +315,71 @@ function update(index,qty) {
 }
 async function refresh() {
   if (busy) return false;
-  busy = true;
-  const before = JSON.stringify(totals());
-  const old = JSON.stringify(list);
+  busy=true;
+  const before=JSON.stringify(totals()),old=JSON.stringify(list),prior=estimate?.number;
   try {
-    catalogue = await refreshProducts();
-    list = read();
-    const previousEstimate=estimate?.number;
-    estimate=list.length ? await ensureReference(localStorage) : null;
-    if (previousEstimate!==estimate?.number) Object.assign(details,{method:'pickup',name:'',address:'',note:''});
-    if (previousEstimate!==estimate?.number || old !== JSON.stringify(list) || before !== JSON.stringify(totals()) || totals().blocked) {
+    const products=await refreshProducts();
+    catalogue=products;catalogueVerified=true;list=read();
+    estimate=list.length?await ensureReference(localStorage):null;
+    if(prior!==estimate?.number)clearDetails();
+    const info=totals();
+    if(prior!==estimate?.number || old!==JSON.stringify(list) || before!==JSON.stringify(info) || !canProceed(info)){
       move(0);
-      notice(t('पर्ची बदली है। दाम और सामान फिर जाँचें।','Your list changed. Review items and prices again.'));
+      notice(t('पर्ची या दाम बदले हैं। सामान और नए दाम फिर जाँचें।','Your list or prices changed. Review them again.'));
       return false;
     }
     return true;
-  } catch {
-    notice(t('दाम नहीं जाँच पाए। इंटरनेट देखकर दोबारा कोशिश करें।','Could not verify prices. Check your connection and retry.'));
+  }catch{
+    catalogueVerified=false;
+    move(0);
+    notice(t('दाम नहीं जाँच पाए। पर्ची सुरक्षित है; फिर कोशिश करें।','Could not verify prices. Your list is saved; retry the price check.'));
     return false;
-  } finally {busy=false;}
+  }finally{busy=false;}
 }
 async function load() {
   const seq=++loadSequence;
-  try {
-    list = read();
-    if (list.length) {
+  try{
+    list=read();
+    if(list.length){
+      const prior=estimate?.number;
+      const nextEstimate=await ensureReference(localStorage);
+      if(seq!==loadSequence)return;
+      estimate=nextEstimate;
+      if(prior&&prior!==estimate.number)clearDetails();
       notice(t('दाम जाँच रहे हैं…','Checking prices…'));
-      const products=await refreshProducts();
-      if (seq!==loadSequence) return;
-      catalogue=products;
-      list = read();
-    }
-    const prior=estimate?.number;
-    const nextEstimate=list.length ? await ensureReference(localStorage) : null;
-    if(seq!==loadSequence) return;
-    estimate=nextEstimate;
-    if (prior && prior!==estimate?.number) Object.assign(details,{method:'pickup',name:'',address:'',note:''});
+      try{
+        const products=await refreshProducts();
+        if(seq!==loadSequence)return;
+        catalogue=products;catalogueVerified=true;
+      }catch{
+        if(seq!==loadSequence)return;
+        catalogueVerified=false;catalogue=[];
+      }
+      list=read();
+      if(!list.length)estimate=null;
+      else {
+        const current=await ensureReference(localStorage);
+        if(seq!==loadSequence)return;
+        estimate=current;
+      }
+    } else {estimate=null;catalogueVerified=false;clearDetails();}
+    stage=0;
+    if(estimate)restoreSession();
     notice();
     show();
+    if(list.length&&!catalogueVerified)
+      notice(t('दाम नहीं जाँच पाए। पर्ची सुरक्षित है।','Could not verify prices. Your list is saved.'));
     animateStep();
-  } catch {
-    if (seq!==loadSequence) return;
-    $('#desk').hidden = true;
-    notice(t('पर्ची नहीं खुली। इंटरनेट और ब्राउज़र स्टोरेज जाँचें।','Unable to open your list. Check your connection and browser storage.'));
-    $('#steps').innerHTML = '<button class="plain" data-retry>'+t('फिर कोशिश करें','Retry')+'</button>';
+  }catch{
+    if(seq!==loadSequence)return;
+    $('#desk').hidden=true;
+    notice(t('पर्ची नहीं खुली। ब्राउज़र स्टोरेज जाँचें।','Unable to open your list. Check browser storage.'));
+    $('#steps').innerHTML='<button class="plain" data-retry>'+t('फिर कोशिश करें','Retry')+'</button>';
   }
 }
 document.addEventListener('input', ({target:f}) => {
   if (f.matches('[data-qty]')) {
+    if(busy || !f.isConnected)return;
     const n = Number(f.dataset.qty);
     if (/^[1-9]\d{0,3}$/.test(f.value)) {
       const next = list.slice();
@@ -336,11 +388,15 @@ document.addEventListener('input', ({target:f}) => {
       list = next;
       const info = totals();
       const row = info.rows[n];
-      if(row.rate) f.closest('.line').querySelector('.amount').textContent = money(row.amount);
+      const amount=f.closest('.line').querySelector('.amount');
+      amount.textContent=row.rate?money(row.amount):row.blocked?t('उपलब्ध नहीं','Unavailable'):row.invalidAmount?t('राशि जाँचें','Check amount'):t('दाम पूछें','Ask shop');
+      amount.classList.toggle('warning',!row.rate);
       f.closest('.line').querySelector('.count').textContent = row.qty+' '+unit(row.unit);
       f.closest('.line').querySelector('[data-minus]').disabled = row.qty===1;
       f.closest('.line').querySelector('[data-plus]').disabled = row.qty===9999;
       $('.sum strong').textContent = info.total;
+      rememberSession();
+      if(info.overflow||f.closest('.line').querySelector('.rate').dataset.price!==String(!!row.rate))show();
       highlight(n);
     }
     return;
@@ -352,8 +408,10 @@ document.addEventListener('input', ({target:f}) => {
     const address = $('#place textarea');
     address.disabled = !delivery();
     address.required = delivery();
+    if(!delivery()){details.address='';address.value='';}
   }
   if(f.name==='address') f.setCustomValidity('');
+  rememberSession();
 });
 function waitingButton(button, label) {
   const previous=button.innerHTML;
@@ -368,7 +426,7 @@ function waitingButton(button, label) {
 }
 document.addEventListener('submit',async e=>{
   e.preventDefault();
-  if (busy) return;
+  if (busy || e.target.id!=='delivery' || stage!==1) return;
   const data = new FormData(e.target);
   for (const k of ['name','address','note','method']) {
     if (data.has(k)) details[k]=String(data.get(k));
@@ -378,6 +436,7 @@ document.addEventListener('submit',async e=>{
     field.setCustomValidity(t('कृपया पता लिखें।','Enter your address.'));
     return field.reportValidity();
   }
+  rememberSession();
   const form = e.target;
   const done=waitingButton(form.querySelector('[type=submit]'),t('जाँच रहे हैं…','Checking…'));
   const inputs = form.querySelectorAll(':enabled');
@@ -388,8 +447,9 @@ document.addEventListener('submit',async e=>{
   if(verified && stage===1) move(2);
 });
 document.addEventListener('change',({target:f})=>{
-  if (f.matches('[data-qty]')) {
+  if (f.matches('[data-qty]') && f.isConnected && !busy) {
     const n = Number(f.dataset.qty);
+    if (!list[n])return;
     if (+f.value !== list[n].qty) update(n, /^\d+$/.test(f.value)? Number(f.value):0);
     else f.value = list[n].qty;
   }
@@ -399,15 +459,21 @@ document.addEventListener('click',async e=>{
   if (!b || b.type==='submit' && b.form) return;
   const d = b.dataset;
   if (b.id==='jump') return reveal($('#actions'));
-  if ('retry' in d) return location.reload();
   if (busy) return;
+  if ('retry' in d) {const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));await load();done();return;}
+  if ('acceptPrices' in d) {
+    if(!catalogueVerified)return;
+    const next=list.map((row,i)=>{const pricedRow=priced(row);return pricedRow.changed?{...row,price:pricedRow.latest===null?0:pricedRow.latest/100}:row;});
+    if(save(next))notice(t('नए दाम सेव हो गए।','Updated prices saved.'));
+    return;
+  }
   if (b.id==='locale') {
     const language = t('en','hi');
     document.documentElement.lang = language;
     try {localStorage.setItem('ve-language', language);} catch {}
     if(estimate || !list.length){notice();show();} else location.reload();
   }
-  if ('stage' in d) move(Number(d.stage));
+  if ('stage' in d) {const next=Number(d.stage);if(next===0||next===1&&canProceed(totals()))move(next);}
   if ('plus' in d || 'minus' in d) {
     const i = Number(d.plus ?? d.minus);
     update(i,list[i].qty+('plus' in d?1:-1));
@@ -435,7 +501,7 @@ document.addEventListener('click',async e=>{
     confirmingNew=false;
     if (save([])) {
       stage=0;undo=null;
-      Object.assign(details,{method:'pickup',name:'',address:'',note:''});
+      clearDetails();
       show();
       notice(t('नई पर्ची तैयार है। सामान जोड़ें।','Your new list is ready. Add items.'));
       reveal($('#steps'));
@@ -467,10 +533,10 @@ document.addEventListener('click',async e=>{
       const logo=$('.brand img');
       data.rows=data.rows.map(r=>({...r,qtyText:r.qty+' '+unit(r.unit),
         priceText:r.rate?money(r.rate):'—',amountText:r.rate?money(r.amount):data.ask}));
-      const {makePDF}=await import('./bill-pdf.js?v=20261217-5');
+      const {makePDF}=await import('./bill-pdf.js?v=20261217-8');
       const blob=await makePDF(data,logo);
       if (!b.isConnected || JSON.stringify(list)!==snapshot ||
-          readReference(localStorage)?.number!==data.reference) return;
+          readReference(localStorage)?.number!==data.reference || JSON.stringify(read())!==snapshot) return;
       notice();
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob);

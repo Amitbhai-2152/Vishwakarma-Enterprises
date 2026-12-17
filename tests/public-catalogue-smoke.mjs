@@ -98,18 +98,18 @@ console.log("Public product catalogue smoke tests passed.");
 // The catalogue, detail page and receipt must load matching shopping-list assets.
 const cartHtml = read("cart.html");
 for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
-  assert.match(html, /src="js\/slip\.js\?v=20261217-6"/);
+  assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-7"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-8"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=20261217-5/);
-assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-5['"]\)/);
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-8/);
+assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-8['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
 assert.match(read("js/bill-pdf.js"), /application\/pdf/);
@@ -117,48 +117,86 @@ assert.match(billStyle, /prefers-reduced-motion:\s*reduce/);
 assert.match(billStyle, /prefers-reduced-motion:\s*no-preference/);
 console.log("Invoice export and motion assets passed.");
 
-// Test persistent estimate identity without a browser or external service.
-const { allocateReference, readReference, referenceKey, seriesKey } = await import(
+// Test opaque estimate identity without a browser or external service.
+const { allocateReference, readReference, referenceKey } = await import(
   "data:text/javascript;base64," + Buffer.from(read("js/estimate-reference.js")).toString("base64")
 );
-const memory = new Map();
-const storage = {
-  getItem: key => memory.get(key) ?? null,
-  setItem: (key,val) => memory.set(key,val),
-  removeItem: key => memory.delete(key)
-};
+function mockStorage(){
+  const memory=new Map();
+  return {getItem:key=>memory.get(key)??null,setItem:(key,val)=>memory.set(key,val),removeItem:key=>memory.delete(key)};
+}
+const storage=mockStorage();
 let calls=0;
 const random={getRandomValues(bytes){bytes.fill(calls++);return bytes;}};
 const justBefore=new Date("2026-12-17T18:29:59.000Z");
 const justAfter=new Date("2026-12-17T18:30:00.000Z");
 const first=allocateReference(storage,justBefore,random);
-assert.equal(first.number,"VE-000000-001");
-assert.deepEqual(allocateReference(storage,justAfter,random),first,
-  "same draft retains number and issue date across midnight");
-// Old cached checkout versions write the legacy reference key independently.
-storage.setItem('ve-estimate-reference-v1',JSON.stringify({number:'VE-261217-33KZFKNTXN',createdAt:justAfter.toISOString()}));
-assert.deepEqual(allocateReference(storage,justAfter,random),first,'legacy tab cannot replace the current reference');
-assert.match(read('js/slip.js'), new RegExp(referenceKey), 'all catalogue entry points must clear the current reference key');
+assert.equal(first.number,"VE-00000000");
+assert.deepEqual(allocateReference(storage,justAfter,random),first,"same draft retains number and date across midnight");
+storage.setItem('ve-estimate-reference-v2',JSON.stringify({number:'VE-ABCDEF-001',createdAt:justAfter.toISOString()}));
+assert.deepEqual(allocateReference(storage,justAfter,random),first,'old tab cannot replace current reference');
+assert.match(read('js/slip.js'), new RegExp(referenceKey), 'catalogue and checkout clear the same reference key');
+const other=allocateReference(mockStorage(),justAfter,random);
+assert.match(other.number,/^VE-[0-9A-HJKMNP-TV-Z]{8}$/);
+assert.notEqual(other.number,first.number,'independent browser receives a different opaque reference');
 storage.removeItem(referenceKey);
 const second=allocateReference(storage,justAfter,random);
-assert.equal(second.number,"VE-000000-002","sequence advances only for a new list");
-storage.removeItem(referenceKey);
-const third=allocateReference(storage,justAfter,random);
-assert.equal(third.number,"VE-000000-003");
+assert.notEqual(second.number,first.number,'new shopping list receives new reference');
+assert.notEqual(second.number,other.number);
 storage.setItem(referenceKey,JSON.stringify({...second,createdAt:"bad date"}));
-assert.equal(readReference(storage),null,"reject invalid date");
+assert.equal(readReference(storage),null);
 storage.setItem(referenceKey,"invalid JSON");
-assert.equal(readReference(storage),null,"reject malformed saved IDs");
-assert.equal(allocateReference(storage,justAfter,random).number,"VE-000000-004");
-storage.setItem(referenceKey,JSON.stringify({number:"VE-261217-33KZFKNTXN",createdAt:justAfter.toISOString()}));
-assert.equal(allocateReference(storage,justAfter,random).number,"VE-000000-005","migrate old long preview format");
-storage.removeItem(referenceKey);
-storage.removeItem(seriesKey);
-assert.equal(allocateReference(storage,justAfter,random).number,"VE-111111-001","new storage chooses a new series");
-assert.match(bill,/estimate-reference\.js\?v=20261217-6/);
+assert.equal(readReference(storage),null);
+storage.setItem(referenceKey,JSON.stringify({number:'VE-ABCDEF-001',createdAt:justAfter.toISOString()}));
+assert.equal(readReference(storage),null,'reject previous sequential format in new key');
+assert.match(bill,/estimate-reference\.js\?v=20261217-8/);
 assert.match(bill,/a\.download=data\.reference/);
 assert.doesNotMatch(read("js/translations.js")+bill,/काजपा/);
-console.log("Persistent estimate number, IST rollover, and renewal checks passed.");
+console.log("Opaque reference, persistent date, legacy isolation and new-draft tests passed.");
+
+const {mrpPaise,priceRow,estimateTotals,estimateRecord}=await import(
+  "data:text/javascript;base64,"+Buffer.from(read("js/estimate-model.js")).toString("base64")
+);
+const row={id:"P001",brand:"Prince",size:"1 inch",occurrence:0,unit:"piece",qty:3,price:19.99,name:{en:"Pipe",hi:"पाइप"}};
+const product={...row,sizes:[{name:row.size,mrp:19.99}],availability:"available"};
+const verified=priceRow(row,[product],true);
+assert.equal(verified.rate,1999);
+assert.equal(verified.amount,5997);
+assert.equal(verified.changed,false);
+assert.equal(mrpPaise(0),null);
+assert.equal(mrpPaise(Infinity),null);
+assert.equal(mrpPaise(-2),null);
+const raised=priceRow(row,[{...product,sizes:[{name:row.size,mrp:20.50}]}],true);
+assert.equal(raised.previous,1999);
+assert.equal(raised.latest,2050);
+assert.equal(raised.changed,true);
+assert.equal(raised.amount,6150);
+const missing=priceRow({...row,price:0},[{...product,sizes:[{name:row.size,mrp:0}]}],true);
+assert.equal(missing.rate,null);
+assert.equal(missing.amount,null);
+const mixed=estimateTotals([verified,missing]);
+assert.equal(mixed.subtotalPaise,5997);
+assert.equal(mixed.missing,1);
+const offline=priceRow(row,[],false);
+assert.equal(offline.blocked,false,'offline saved items are not marked unavailable');
+assert.equal(offline.amount,5997);
+assert.equal(offline.changed,false);
+assert.equal(priceRow(row,[],true).blocked,true,'deleted catalogue item cannot be exported');
+assert.equal(priceRow(row,[{...product,availability:"unavailable"}],true).blocked,true);
+const overflow=estimateTotals([{...verified,amount:Number.MAX_SAFE_INTEGER},{...verified,amount:1}]);
+assert.equal(overflow.overflow,true);
+assert.equal(overflow.subtotalPaise,null);
+const record=estimateRecord(first,[verified,missing],"delivery");
+assert.equal(record.reference,first.number);
+assert.equal(record.knownSubtotalPaise,5997);
+assert.equal(record.delivery.feePaise,null);
+assert.equal(record.items[1].unitMrpPaise,null);
+assert.equal(estimateRecord(first,[verified],"pickup").delivery.feePaise,0);
+assert.equal(record.status,"unconfirmed");
+assert.equal(record.schemaVersion,1);
+assert.match(bill,/data-accept-prices/);
+assert.match(bill,/sessionStorage\.setItem/);
+console.log("Exact paise arithmetic, missing/updated prices, offline recovery, stock and private-register schema checks passed.");
 
 assert.match(bill,/Proprietor: Jitendra Kumar/);
 assert.match(bill,/प्रो: जितेंद्र कुमार/);
