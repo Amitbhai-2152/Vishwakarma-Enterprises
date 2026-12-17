@@ -101,14 +101,14 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-13"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-14"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=20261217-11/);
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-14/);
 assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-10['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
@@ -297,6 +297,11 @@ assert.equal(validateOffers(demoOffers).length,3);
 assert.match(bill,/ग्राहक का विवरण','Billed to/);
 assert.doesNotMatch(bill,/दुकान से लेंगे/);
 assert.match(bill,/if\(demo\|\|staging\|\|!requireRegistered\(\)\)return/);
+assert.match(bill,/WhatsApp पर ऑर्डर भेजें/);
+assert.doesNotMatch(bill,/data-register(?:[\s=>])/);
+assert.match(bill,/if\(!await registerCurrent\(b\)\)return/);
+assert.match(bill,/function canExport\(\)\{return canIssue\(\)&&!revisionNeeded\(\);\}/);
+assert.match(bill,/if\(demo\|\|staging\)\{/);
 assert.match(read("js/bill-pdf.js"),/b\.discountValue/);
 console.log("Offer rules, exact discounts, caps, expiry, no stacking, invalid config and demo isolation passed.");
 
