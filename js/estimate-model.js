@@ -39,3 +39,23 @@ export function estimateRecord(reference,rows,method) {
     knownSubtotalPaise:summary.subtotalPaise,unpricedItems:summary.missing,
     delivery:{method,feePaise:method==='pickup'?0:null},status:'unconfirmed'};
 }
+
+
+// Customer details are validated locally; a valid-looking mobile number is
+// not proof of ownership (no OTP/account required).
+export function normalizeMobile(value) {
+  if(typeof value!=='string')return null;
+  const text=value.normalize('NFKC').trim()
+    .replace(/[०-९]/g,d=>String(d.charCodeAt(0)-0x0966))
+    .replace(/[\s()-]/g,'');
+  const national=text.replace(/^(?:\+91|91(?=\d{10}$)|0(?=\d{10}$))/,'');
+  return /^[6-9]\d{9}$/.test(national)?national:null;
+}
+export function contactIssues(details) {
+  const issues=[];
+  if(typeof details?.name!=='string'||!details.name.trim()||details.name.trim().length>72)issues.push('name');
+  if(!normalizeMobile(details?.mobile))issues.push('mobile');
+  if(details?.method!=='pickup'&&details?.method!=='delivery')issues.push('method');
+  if(details?.method==='delivery'&&(typeof details.address!=='string'||!details.address.trim()||details.address.trim().length>280))issues.push('address');
+  return issues;
+}

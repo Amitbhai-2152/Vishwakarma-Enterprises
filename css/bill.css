@@ -370,3 +370,21 @@ textarea,#delivery input:not([type=radio]){display:block;width:100%;border:1px s
  .number b{font-size:13pt}
  .item small{font-size:10pt}
 }
+
+/* Required customer details, with clear inline errors and touch targets. */
+.contact-fields{margin-top:22px;padding-top:17px;border-top:1px solid var(--edge)}
+.contact-fields h3{margin:0;color:var(--ink);font-size:17px;line-height:1.4}
+#actions .required-hint{font-size:13px;line-height:1.45;margin:4px 0 12px}
+.required-mark{color:#ad3224;font-weight:750}
+#delivery .contact-fields label{margin:15px 0 5px;font-size:15px;line-height:1.4}
+#delivery .contact-fields input,#delivery .contact-fields textarea{margin:0;min-height:50px;font-size:16px}
+#delivery .contact-fields input::placeholder,#delivery .contact-fields textarea::placeholder{color:#697d95;opacity:1;font-size:14px}
+#delivery .contact-fields [aria-invalid=true]{border-color:#b54632;background:#fff9f5}
+.field-hint,.field-error{display:block;font-size:13px;line-height:1.45;margin:5px 0 0}
+.field-hint{color:var(--muted)}
+.field-error{color:#a12e22;font-weight:650}
+#actions .draft-export-note{font-size:13px;line-height:1.5;margin:14px 0 0}
+.print-draft{display:none}
+@media print{
+ .print-draft{display:block;border:1px solid #546580;padding:8px;margin:0 0 10px;font-weight:700;font-size:11pt}
+}

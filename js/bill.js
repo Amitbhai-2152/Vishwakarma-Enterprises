@@ -1,14 +1,14 @@
 import {refreshProducts} from './product-repository.js?v=20261206-1';
 
 import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-8';
-import {priceRow,estimateTotals,estimateRecord} from './estimate-model.js?v=20261217-8';
+import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=20261217-9';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
 const $ = selector => document.querySelector(selector);
 const {read,write,key} = window.veSlip;
 let list = [], catalogue = [], stage = 0, undo, estimate, busy = false;
 let confirmingNew = false, loadSequence=0, catalogueVerified=false;
 const sessionKey='ve-estimate-form-v1';
-const details = {method:'pickup', name:'', address:'', note:''};
+const details = {method:'pickup', name:'', mobile:'', address:'', note:''};
 const lang = () => document.documentElement.lang;
 const t = (hi,en) => lang() === 'en' ? en : hi;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -49,7 +49,8 @@ function totals() {
   return {rows,...info,label,total};
 }
 const canProceed=info=>catalogueVerified&&!info.blocked&&!info.changed&&!info.overflow;
-const clearDetails=()=>Object.assign(details,{method:'pickup',name:'',address:'',note:''});
+const canIssue=()=>list.length>0&&stage===2&&contactIssues(details).length===0&&canProceed(totals());
+const clearDetails=()=>Object.assign(details,{method:'pickup',name:'',mobile:'',address:'',note:''});
 function rememberSession() {
   try {
     if(!estimate || !list.length){sessionStorage.removeItem(sessionKey);return;}
@@ -64,18 +65,22 @@ function restoreSession() {
     const d=saved.details;
     if(d&&typeof d==='object'){
       details.method=d.method==='delivery'?'delivery':'pickup';
-      for(const [key,limit] of [['name',72],['address',280],['note',180]])
+      for(const [key,limit] of [['name',72],['mobile',24],['address',280],['note',180]])
         details[key]=typeof d[key]==='string'?d[key].slice(0,limit):'';
       if(!delivery())details.address='';
     }
     if(saved.list===JSON.stringify(list)&&canProceed(totals())){
       if(saved.stage===1)stage=1;
-      if(saved.stage===2&&(!delivery()||details.address.trim()))stage=2;
+      if(saved.stage===2)stage=contactIssues(details).length===0?2:1;
     }
   } catch {clearDetails();}
 }
-function deliveryLines() {
-  return [methodLabel(),details.name.trim() && t('नाम – ','Name – ')+details.name.trim(),
+function deliveryLines(compact=false) {
+  const mobile=normalizeMobile(details.mobile);
+  const nameLine=details.name.trim() && t('नाम – ','Name – ')+details.name.trim();
+  const mobileLine=mobile && t('मोबाइल – ','Mobile – ')+'+91 '+mobile;
+  const contact=compact && nameLine && mobileLine ? [nameLine+'  |  '+mobileLine] : [nameLine,mobileLine];
+  return [methodLabel(),...contact,
           delivery() && t('पता – ','Address – ')+details.address.trim(),
           details.note.trim() && t('खास बात – ','Note – ')+details.note.trim()].filter(Boolean);
 }
@@ -150,6 +155,7 @@ function receipt(info) {
     ${!catalogueVerified?`<div class="paper-notice" role="note">${t('ये पिछली बार सेव हुए दाम हैं। नए दाम जाँचने के लिए इंटरनेट चाहिए।','These are the saved prices. Connect to the internet to verify current prices.')}</div>`:''}
     ${info.changed?`<div class="paper-notice" role="note">${t('कुछ दाम बदले हैं। पहले और नए दाम देखकर स्वीकार करें।','Some prices have changed. Review the previous and new prices before accepting.')}</div>`:''}
     ${info.overflow?`<div class="paper-notice" role="note">${t('राशि की सुरक्षित गणना नहीं हो पाई। मात्रा जाँचें या दुकान से पूछें।','The amount could not be calculated safely. Check quantities or ask the shop.')}</div>`:''}
+    ${stage!==2?`<p class="print-draft">${t('अधूरी पर्ची — ग्राहक का विवरण भरकर ही अंतिम अनुमानित बिल बनाएँ।','Incomplete estimate — complete customer details before generating the final estimate.')}</p>`:''}
     ${b.buyer.length ? `<section class="buyer">${icon(delivery()?'truck':'store')}<div><b>${esc(b.buyer[0])}</b>
       ${b.buyer.length>1?`<p>${b.buyer.slice(1).map(esc).join('<br>')}</p>`:''}</div></section>` : ''}
     <div class="line heads">${b.columns.map(x=>'<span>'+x+'</span>').join('')}</div>
@@ -194,17 +200,31 @@ function options(info) {
     ${!catalogueVerified?`<button class="primary" data-retry>${t('दाम फिर जाँचें','Retry price check')}${icon('next')}</button>`:''}
     ${catalogueVerified&&changed?`<button class="primary accept-price" data-accept-prices>${icon('check')}${t('नए दाम स्वीकार करें','Accept updated prices')}</button>`:''}
     <button class="primary" data-stage="1" ${ready?'':'disabled'}>${t('डिलीवरी चुनें','Choose delivery')}${icon('next')}</button>
-    <a class="plain" href="products.html">＋ ${t('और सामान जोड़ें','Add more items')}</a>${ready?printButton():''}${newButton()}`;
+    <a class="plain" href="products.html">＋ ${t('और सामान जोड़ें','Add more items')}</a>
+    ${ready?`<p class="draft-export-note">${t('नाम और मोबाइल भरकर बिल डाउनलोड या प्रिंट करें।','Complete your name and mobile number to download or print the estimate.')}</p>`:''}${newButton()}`;
   if (stage===1) return `${head(2,t('सामान कैसे लेंगे?','How will you get it?'))}
-    <form id="delivery">
+    <form id="delivery" novalidate>
     ${[['pickup','store',t('दुकान से लेंगे','Store pickup')],['delivery','truck',t('घर पर मँगाएँगे','Home delivery')]].map(([type,k,label])=>
       `<label class="choice">${icon(k)}${label}<input type="radio" name="method" value="${type}" ${details.method===type?'checked':''}></label>`).join('')}
-    <label>${t('नाम (ज़रूरी नहीं)','Name (optional)')}<input name="name" autocomplete="name" maxlength="72" value="${esc(details.name)}"></label>
-    <label id="place" ${delivery()?'':'hidden'}>${t('गाँव, पता और पास की पहचान','Village, address and landmark')}
-      <textarea name="address" maxlength="280" rows="3" autocomplete="street-address" ${delivery()?'required':'disabled'}>${esc(details.address)}</textarea></label>
+    <div class="contact-fields">
+      <h3>${t('आपकी जानकारी','Your details')}</h3>
+      <p class="required-hint">${t('* ज़रूरी जानकारी','* Required information')}</p>
+      <label for="customer-name">${t('पूरा नाम','Full name')} <span class="required-mark" aria-hidden="true">*</span></label>
+      <input id="customer-name" name="name" autocomplete="name" maxlength="72" required aria-describedby="name-error" placeholder="${t('अपना नाम लिखें','Enter your name')}" value="${esc(details.name)}">
+      <small class="field-error" id="name-error" hidden></small>
+      <label for="customer-mobile">${t('मोबाइल नंबर','Mobile number')} <span class="required-mark" aria-hidden="true">*</span></label>
+      <input id="customer-mobile" type="tel" inputmode="tel" name="mobile" autocomplete="tel" maxlength="24" required aria-describedby="mobile-error mobile-hint" placeholder="${t('10 अंकों का मोबाइल नंबर','10-digit mobile number')}" value="${esc(details.mobile)}">
+      <small class="field-hint" id="mobile-hint">${t('दुकान आपसे इसी नंबर पर संपर्क करेगी।','The shop will use this number to contact you.')}</small>
+      <small class="field-error" id="mobile-error" hidden></small>
+      <div id="place" ${delivery()?'':'hidden'}>
+        <label for="customer-address">${t('गाँव, पूरा पता और पास की पहचान','Village, full address and landmark')} <span class="required-mark" aria-hidden="true">*</span></label>
+        <textarea id="customer-address" name="address" maxlength="280" rows="3" autocomplete="street-address" aria-describedby="address-error" ${delivery()?'required':'disabled'} placeholder="${t('गाँव, मोहल्ला या पास का मंदिर','Village, locality or nearby landmark')}">${esc(details.address)}</textarea>
+        <small class="field-error" id="address-error" hidden></small>
+      </div>
+    </div>
     <label>${t('समय या खास बात (ज़रूरी नहीं)','Time or instructions (optional)')}
       <textarea name="note" rows="2" maxlength="180" placeholder="${t('जैसे, दोपहर बाद','For example, after 2 pm')}">${esc(details.note)}</textarea></label>
-    <p class="form-privacy">${t('नाम और पता इसी टैब में रहते हैं और आपके PDF व WhatsApp मैसेज में दिखेंगे।','Name and address stay in this tab and appear in your PDF and WhatsApp message.')}</p>
+    <p class="form-privacy">${t('आपकी जानकारी इसी टैब में रहती है और बिल व WhatsApp मैसेज में दिखती है।','Your details stay in this tab and appear in the estimate and WhatsApp message.')}</p>
     <button type="submit" class="primary">${t('बिल जाँचें','Review estimate')}${icon('next')}</button>
     </form>${edit}`;
   return `${head(3,t('बिल जाँच लें','Review your estimate'))}
@@ -377,6 +397,38 @@ async function load() {
     $('#steps').innerHTML='<button class="plain" data-retry>'+t('फिर कोशिश करें','Retry')+'</button>';
   }
 }
+function fieldError(field,message=''){
+  const input=$('#delivery [name="'+field+'"]');
+  const feedback=$('#'+field+'-error');
+  if(!input||!feedback)return;
+  feedback.textContent=message;
+  feedback.hidden=!message;
+  if(message){input.setAttribute('aria-invalid','true');}
+  else{input.removeAttribute('aria-invalid');}
+}
+function showContactErrors(){
+  const issues=contactIssues(details);
+  const messages={
+    name:t('कृपया अपना पूरा नाम लिखें।','Enter your full name.'),
+    mobile:t('कृपया सही 10 अंकों का भारतीय मोबाइल नंबर लिखें।','Enter a valid 10-digit Indian mobile number.'),
+    address:t('घर पर डिलीवरी के लिए अपना पूरा पता लिखें।','Enter your full address for home delivery.')
+  };
+  for(const field of ['name','mobile','address'])fieldError(field,issues.includes(field)?messages[field]:'');
+  if(issues.length){
+    const first=$('#delivery [name="'+issues[0]+'"]');
+    first?.focus();
+    return false;
+  }
+  return true;
+}
+function requireCompleteEstimate(){
+  if(canIssue())return true;
+  if(list.length && canProceed(totals()) && stage!==1){
+    move(1);
+    notice(t('बिल बनाने के लिए नाम, मोबाइल और ज़रूरी पता भरें।','Complete your name, mobile number and required address to generate the estimate.'));
+  }
+  return false;
+}
 document.addEventListener('input', ({target:f}) => {
   if (f.matches('[data-qty]')) {
     if(busy || !f.isConnected)return;
@@ -408,9 +460,9 @@ document.addEventListener('input', ({target:f}) => {
     const address = $('#place textarea');
     address.disabled = !delivery();
     address.required = delivery();
-    if(!delivery()){details.address='';address.value='';}
+    if(!delivery()){details.address='';address.value='';fieldError('address');}
   }
-  if(f.name==='address') f.setCustomValidity('');
+  if(['name','mobile','address'].includes(f.name))fieldError(f.name);
   rememberSession();
 });
 function waitingButton(button, label) {
@@ -428,14 +480,14 @@ document.addEventListener('submit',async e=>{
   e.preventDefault();
   if (busy || e.target.id!=='delivery' || stage!==1) return;
   const data = new FormData(e.target);
-  for (const k of ['name','address','note','method']) {
+  for (const k of ['name','mobile','address','note','method']) {
     if (data.has(k)) details[k]=String(data.get(k));
   }
-  const field = $('#place textarea');
-  if(delivery() && !details.address.trim()) {
-    field.setCustomValidity(t('कृपया पता लिखें।','Enter your address.'));
-    return field.reportValidity();
-  }
+  if(!delivery())details.address='';
+  if(!showContactErrors())return;
+  details.name=details.name.trim();
+  details.mobile=normalizeMobile(details.mobile);
+  details.address=details.address.trim();
   rememberSession();
   const form = e.target;
   const done=waitingButton(form.querySelector('[type=submit]'),t('जाँच रहे हैं…','Checking…'));
@@ -444,7 +496,7 @@ document.addEventListener('submit',async e=>{
   const verified = await refresh();
   inputs.forEach(f=>{ f.disabled=false; });
   done();
-  if(verified && stage===1) move(2);
+  if(verified && stage===1 && contactIssues(details).length===0) move(2);
 });
 document.addEventListener('change',({target:f})=>{
   if (f.matches('[data-qty]') && f.isConnected && !busy) {
@@ -524,18 +576,20 @@ document.addEventListener('click',async e=>{
     return;
   }
   if ('pdf' in d) {
-    if (b.disabled) return;
+    if (b.disabled || !requireCompleteEstimate()) return;
     const done=waitingButton(b,t('बन रहा है…','Preparing…'));
     try {
-      if (!await refresh() || stage===1) return;
+      if (!await refresh() || !canIssue()) return;
       const data=billData(totals());
+      // Keep short A4 estimates compact while wrapping long names naturally.
+      data.buyer=deliveryLines(true);
       const snapshot=JSON.stringify(list);
       const logo=$('.brand img');
       data.rows=data.rows.map(r=>({...r,qtyText:r.qty+' '+unit(r.unit),
         priceText:r.rate?money(r.rate):'—',amountText:r.rate?money(r.amount):data.ask}));
       const {makePDF}=await import('./bill-pdf.js?v=20261217-8');
       const blob=await makePDF(data,logo);
-      if (!b.isConnected || JSON.stringify(list)!==snapshot ||
+      if (!b.isConnected || !canIssue() || JSON.stringify(list)!==snapshot ||
           readReference(localStorage)?.number!==data.reference || JSON.stringify(read())!==snapshot) return;
       notice();
       const a=document.createElement('a');
@@ -554,22 +608,25 @@ document.addEventListener('click',async e=>{
     return;
   }
   if ('print' in d) {
+    if(!requireCompleteEstimate())return;
     const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));
     const ready = await refresh();
     done();
-    if (ready && stage !== 1) {notice();show();window.print();}
+    if (ready && canIssue()) {notice();show();window.print();}
   }
   if ('copy' in d) {
+    if(!requireCompleteEstimate())return;
     const f = $('#message textarea');
     f.select();
     try {await navigator.clipboard.writeText(f.value);b.textContent=t('कॉपी हो गया','Copied');}
     catch {b.textContent=t('चुना हुआ मैसेज कॉपी करें','Copy the selected text');}
   }
   if ('send' in d) {
+    if(!requireCompleteEstimate())return;
     const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));
     const ready = await refresh();
     done();
-    if (!ready || stage!==2) return;
+    if (!ready || !canIssue()) return;
     notice();
     const url = 'https://wa.me/918709820193?text='+encodeURIComponent(message());
     if(url.length>7500) {

@@ -101,14 +101,14 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-8"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-9"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=20261217-8/);
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-9/);
 assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-8['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
@@ -154,7 +154,7 @@ assert.match(bill,/a\.download=data\.reference/);
 assert.doesNotMatch(read("js/translations.js")+bill,/काजपा/);
 console.log("Opaque reference, persistent date, legacy isolation and new-draft tests passed.");
 
-const {mrpPaise,priceRow,estimateTotals,estimateRecord}=await import(
+const {mrpPaise,priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues}=await import(
   "data:text/javascript;base64,"+Buffer.from(read("js/estimate-model.js")).toString("base64")
 );
 const row={id:"P001",brand:"Prince",size:"1 inch",occurrence:0,unit:"piece",qty:3,price:19.99,name:{en:"Pipe",hi:"पाइप"}};
@@ -208,3 +208,22 @@ assert.match(bill,/After shop confirmation/);
 assert.doesNotMatch(bill,/\b(?:CGST|SGST|IGST|UTGST)\b/);
 assert.match(read("js/bill-pdf.js"),/b\.terms/);
 console.log("Business estimate terms and delivery breakdown checks passed.");
+
+
+// Phone numbers are validated locally and normalized to national format,
+// not used as the public reference or sent to an external verification service.
+for(const input of ['9876543210','+91 98765-43210','919876543210','09876543210','९८७६५४३२१०'])
+  assert.equal(normalizeMobile(input),'9876543210',input);
+for(const input of ['','  ','1234567890','987654321','98765432101','98765xyz10','+44 9876543210',null])
+  assert.equal(normalizeMobile(input),null,String(input));
+assert.deepEqual(contactIssues({name:'नाम',mobile:'9876543210',method:'pickup',address:''}),[]);
+assert.deepEqual(contactIssues({name:'   ',mobile:'',method:'pickup'}),['name','mobile']);
+assert.deepEqual(contactIssues({name:'नाम',mobile:'9876543210',method:'delivery',address:'  '}),['address']);
+assert.deepEqual(contactIssues({name:'नाम',mobile:'9876543210',method:'delivery',address:'गाँव, बिहार'}),[]);
+assert.deepEqual(contactIssues({name:'नाम',mobile:'9876543210',method:'unknown'}),['method']);
+assert.match(bill,/name="name"[^>]*required/);
+assert.match(bill,/type="tel"[^>]*name="mobile"[^>]*required/);
+assert.match(bill,/requireCompleteEstimate/);
+assert.match(bill,/canIssue\(\)/);
+assert.match(bill,/print-draft/);
+console.log("Mandatory name, mobile and conditional delivery address checks passed.");
