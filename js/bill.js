@@ -4,15 +4,15 @@ import {ensureReference, readReference, referenceKey, renewReference} from './es
 import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=20261217-11';
 import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20261217-11';
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-10';
-import {REGISTER_ENDPOINT} from './register-config.js?v=20261217-11';
+import {REGISTER_ENDPOINT,isProductionRegisterPage} from './register-config.js?v=20261217-17';
 import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=20261217-11';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
 const $ = selector => document.querySelector(selector);
 const query=new URLSearchParams(location.search);
 const demo=query.get('offer-demo')==='1';
-const staging=false;
+const staging=!demo&&!isProductionRegisterPage(location);
 const registerDemo=demo&&query.get('register-demo')==='1';
-const registryEnabled=registerDemo||!demo&&REGISTER_ENDPOINT!=='';
+const registryEnabled=registerDemo||!demo&&!staging&&REGISTER_ENDPOINT!=='';
 let registration=null;
 let orderInFlight=false;
 const attemptKey='ve-register-attempt-v1';
@@ -847,6 +847,7 @@ document.addEventListener('click',async e=>{
     catch {b.textContent=t('चुना हुआ मैसेज कॉपी करें','Copy the selected text');}
   }
   if ('send' in d) {
+    if(staging){notice(t('यह प्रीव्यू है। ऑर्डर के लिए दुकान की असली वेबसाइट खोलें।','This is a preview. Use the shop’s live website to place an order.'));return;}
     if((demo&&!registerDemo)||!requireCompleteEstimate())return;
     orderInFlight=true;
     try{
