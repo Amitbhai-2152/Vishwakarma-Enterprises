@@ -101,7 +101,7 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-6"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-6"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-7"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
@@ -161,6 +161,9 @@ assert.doesNotMatch(read("js/translations.js")+bill,/काजपा/);
 console.log("Persistent estimate number, IST rollover, and renewal checks passed.");
 
 assert.match(bill,/Proprietor: Jitendra Kumar/);
+assert.match(bill,/प्रो: जितेंद्र कुमार/);
+assert.doesNotMatch(bill,/मालिक:/);
+assert.match(read("js/bill-pdf.js"),/b\.proprietor/);
 assert.match(bill,/Terms & conditions/);
 assert.match(bill,/Delivery charge/);
 assert.match(bill,/After shop confirmation/);

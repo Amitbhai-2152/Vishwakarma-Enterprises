@@ -82,7 +82,7 @@ function billData(info) {
     ...info, reference:estimate.number, date:issueDate(), shipping, waiting,
     numberLabel:t('पर्ची नंबर','Estimate no.'), dateLabel:t('दिनांक','Date'),
     shop:t('विश्वकर्मा एंटरप्राइजेज','Vishwakarma Enterprises'),
-    proprietor:t('मालिक: जितेंद्र कुमार','Proprietor: Jitendra Kumar'),
+    proprietor:t('प्रो: जितेंद्र कुमार','Proprietor: Jitendra Kumar'),
     addressLines:[t('शिव मंदिर के पास, कजपा, जाखिम','Near Shiv Temple, Kajpa, Jakhim'),t('रफीगंज, औरंगाबाद, बिहार','Rafiganj, Aurangabad, Bihar')],
     phone:'+91 90060 73802', title:t('अनुमानित बिल','Price estimate'),
     status:t('पुष्टि बाकी','Awaiting confirmation'),
