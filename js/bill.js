@@ -217,12 +217,17 @@ function registered(){
 function revisionNeeded(){
   return !!registration&&(registration.conflict===true||registration.fingerprint!==registrationFingerprint());
 }
-function canExport(){return canIssue()&&registered();}
-function registerPanel(){
-  if(!registryEnabled)return '';
-  if(registered())return `<div class="register-panel registered"><div class="register-heading">${icon('check')}<strong>${registerDemo?t('नमूना पर्ची दर्ज हो गई','Sample registered'):t('पर्ची दुकान में दर्ज हो गई','Estimate registered with shop')}</strong></div><p>${t('आप PDF सेव या प्रिंट कर सकते हैं। ऑर्डर अभी पक्का नहीं है।','You can save or print your estimate. The order is not confirmed.')}</p>${registerDemo?`<a class="plain" href="register-demo.html">${t('दुकान का नमूना रजिस्टर देखें','View sample owner register')}</a>`:''}</div>`;
-  if(revisionNeeded())return `<div class="register-panel"><div class="register-heading">${icon('edit')}<strong>${t('नई पर्ची नंबर चाहिए','A new reference is needed')}</strong></div><p>${t('पिछली पर्ची बदली है या दर्ज हो चुकी है। नई पर्ची बनाएँ; पुराना रिकॉर्ड सुरक्षित रहेगा।','This reference was used or changed. Create a new reference; the old record is kept.')}</p><button class="primary" data-revise>${t('नया पर्ची नंबर बनाएँ','Create new reference')}</button></div>`;
-  return `<div class="register-panel"><div class="register-heading">${icon('ticket')}<strong>${t('पर्ची दुकान में दर्ज करें','Register estimate with shop')}</strong></div><p>${staging?t('केवल काल्पनिक जानकारी भरें। दर्ज करने पर टेस्ट Google Sheet में डेटा जाएगा।','Fictional details only. Registration writes to the TEST Google Sheet.'):registerDemo?t('यह केवल नमूना रजिस्टर है। कोई असली जानकारी नहीं भेजी जाएगी।','Sample register only. No data is sent to Google.'):t('दर्ज करने पर आपका नाम, मोबाइल, ज़रूरी पता और सामान की जानकारी दुकान के निजी रजिस्टर में जाएगी।','Registering sends your name, mobile number, required address and items to the shop’s private register.')}</p><button class="primary register-button" data-register>${icon('check')}${registration?t('फिर कोशिश करें','Retry registration'):t('पर्ची दर्ज करें','Register estimate')}</button><small>${t('इससे ऑर्डर या भुगतान पक्का नहीं होगा।','This does not confirm an order or payment.')}</small></div>`;
+function canExport(){return canIssue()&&!revisionNeeded();}
+function orderButton(){
+  // The normal site retains its WhatsApp button when the register is disabled.
+  // In the register demo, the same click simulates order preparation locally.
+  if(demo&&!registerDemo)return '';
+  if(revisionNeeded())return `<div class="register-panel"><strong>${t('नई पर्ची नंबर चाहिए','A new reference is needed')}</strong><p>${t('पिछली पर्ची बदली है। नई पर्ची बनाएँ।','Your previous estimate changed. Create a new reference.')}</p><button class="primary" data-revise>${t('नया पर्ची नंबर बनाएँ','Create new reference')}</button></div>`;
+  return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button>`;
+}
+function sampleRegistrationPanel(){
+  if(!registerDemo||!registered())return '';
+  return `<div class="register-panel registered"><div class="register-heading">${icon('check')}<strong>${t('नमूना पर्ची दर्ज हो गई','Sample registered')}</strong></div><a class="plain" href="register-demo.html">${t('दुकान का नमूना रजिस्टर देखें','View sample owner register')}</a></div>`;
 }
 
 function offerLabel(o) {
@@ -317,16 +322,16 @@ function options(info) {
     </div>
     <label>${t('समय या खास बात (ज़रूरी नहीं)','Time or instructions (optional)')}
       <textarea name="note" rows="2" maxlength="180" placeholder="${t('जैसे, दोपहर बाद','For example, after 2 pm')}">${esc(details.note)}</textarea></label>
-    <p class="form-privacy">${staging?t('केवल परीक्षण के लिए काल्पनिक नाम और नंबर डालें।','Use fictional customer details for TEST only.'):demo?t('नमूने के लिए काल्पनिक नाम और नंबर डालें।','Use fictional details for this sample.'):registryEnabled?t('पर्ची दर्ज करने से पहले आपकी जानकारी इसी टैब में रहती है।','Your details stay in this tab until you register the estimate.'):t('आपकी जानकारी इसी टैब में रहती है और बिल व WhatsApp मैसेज में दिखती है।','Your details stay in this tab and appear in the estimate and WhatsApp message.')}</p>
+    ${demo||staging?`<p class="form-privacy">${t('केवल काल्पनिक जानकारी भरें।','Use fictional details only.')}</p>`:''}
     <button type="submit" class="primary">${t('बिल जाँचें','Review estimate')}${icon('next')}</button>
     </form>${edit}`;
   return `${head(3,t('बिल जाँच लें','Review your estimate'))}
-    <p>${staging?t('टेस्ट Google Sheet में दर्ज करें। कोई असली ऑर्डर नहीं भेजा जाएगा।','Register to the TEST Google Sheet. No real order will be sent.'):demo?t('यह नमूना है। असली ऑर्डर नहीं भेजा जाएगा।','This is a sample. No real order can be sent.'):registryEnabled&&!registered()?t('दाम और जानकारी जाँच लें। फिर पर्ची दर्ज करें।','Review the prices and details, then register the estimate.'):t('WhatsApp खुलेगा। वहाँ भेजने का बटन दबाएँ। दुकान से जवाब मिलने पर ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order still needs confirmation from the shop.')}</p>
-    ${registerPanel()}
-    ${registered()&&!demo&&!staging?`<button class="primary send" data-send>${icon('chat')}${t('WhatsApp खोलें','Open WhatsApp')}</button>`:''}
-    ${registered()?printButton():''}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
-    ${registered()&&!demo&&!staging?`<details id="message"><summary>${t('मैसेज देखें या कॉपी करें','View or copy message')}</summary>
-    <textarea rows="8" readonly aria-label="WhatsApp">${esc(message())}</textarea><button class="plain" data-copy>${t('कॉपी करें','Copy')}</button></details>`:''}${newButton()}`;
+    <p>${demo||staging?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
+    ${orderButton()}
+    ${sampleRegistrationPanel()}
+    ${!revisionNeeded()?printButton():''}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
+    ${registered()&&(!demo||registerDemo)?`<details id="message"><summary>${demo||staging?t('नमूना WhatsApp मैसेज देखें','View sample WhatsApp message'):t('मैसेज देखें या कॉपी करें','View or copy message')}</summary>
+    <textarea rows="8" readonly aria-label="WhatsApp">${esc(message())}</textarea>${demo||staging?'':`<button class="plain" data-copy>${t('कॉपी करें','Copy')}</button>`}</details>`:''}${newButton()}`;
 }
 function message() {
   const {rows,label,total,offer} = totals();
@@ -546,11 +551,12 @@ function registerMessage(code){
   return dictionary[code]||t('पर्ची दर्ज होने की पुष्टि नहीं मिली। फिर कोशिश करें; डुप्लिकेट नहीं बनना चाहिए।','Registration could not be confirmed. Retry the same request; it will not create a second record.');
 }
 async function registerCurrent(button){
-  if(!registryEnabled||!requireCompleteEstimate()||registered()||revisionNeeded())return;
+  if(!registryEnabled||!requireCompleteEstimate()||revisionNeeded())return false;
+  if(registered())return true;
   if(!registerDemo&&!validRegisterEndpoint(REGISTER_ENDPOINT)){notice(registerMessage('REGISTER_UNAVAILABLE'));return;}
-  const done=waitingButton(button,t('दर्ज हो रहा है…','Registering…'));
+  const done=waitingButton(button,t('ऑर्डर तैयार हो रहा है…','Preparing order…'));
   if(!await refresh()||!canIssue()){done();return;}
-  if(revisionNeeded()){done();show();return;}
+  if(revisionNeeded()){done();show();return false;}
   const fingerprint=registrationFingerprint(),reference=estimate.number;
   busy=true;
   let response,code,active;
@@ -583,6 +589,7 @@ async function registerCurrent(button){
       if(code)notice(registerMessage(code));else if(registration?.ack)notice(registerDemo?t('नमूना पर्ची सुरक्षित दर्ज हुई।','Sample estimate registered.'):t('पर्ची दुकान के रजिस्टर में सुरक्षित दर्ज हुई।','Estimate registered with the shop.'));
     }
   }
+  return registered()&&canIssue()&&readReference(refStorage)?.number===reference&&JSON.stringify(read())===JSON.stringify(list);
 }
 async function reviseReference(){
   if(!registryEnabled||!canIssue()||!revisionNeeded())return;
@@ -697,7 +704,6 @@ document.addEventListener('click',async e=>{
   const d = b.dataset;
   if (b.id==='jump') return reveal($('#actions'));
   if (busy) return;
-  if ('register' in d){await registerCurrent(b);return;}
   if ('revise' in d){await reviseReference();return;}
   if ('removeOffer' in d && stage===0){requestedCode='';show();return;}
   if ('demoCode' in d && demo && stage===0){applyCode(d.demoCode);return;}
@@ -767,7 +773,7 @@ document.addEventListener('click',async e=>{
     return;
   }
   if ('pdf' in d) {
-    if (b.disabled || !requireRegistered()) return;
+    if (b.disabled || !requireCompleteEstimate() || revisionNeeded()) return;
     const done=waitingButton(b,t('बन रहा है…','Preparing…'));
     try {
       if (!await refresh() || !canExport()) return;
@@ -799,7 +805,7 @@ document.addEventListener('click',async e=>{
     return;
   }
   if ('print' in d) {
-    if(!requireRegistered())return;
+    if(!requireCompleteEstimate()||revisionNeeded())return;
     const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));
     const ready = await refresh();
     done();
@@ -814,11 +820,21 @@ document.addEventListener('click',async e=>{
     catch {b.textContent=t('चुना हुआ मैसेज कॉपी करें','Copy the selected text');}
   }
   if ('send' in d) {
-    if(demo||staging||!requireRegistered())return;
-    const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));
-    const ready = await refresh();
-    done();
-    if (!ready || !canExport()) return;
+    if((demo&&!registerDemo)||!requireCompleteEstimate()||revisionNeeded())return;
+    if(registryEnabled&&!registered()){
+      if(!await registerCurrent(b))return;
+    }else{
+      const done=waitingButton(b,t('ऑर्डर तैयार हो रहा है…','Preparing order…'));
+      const ready=await refresh();
+      done();
+      if(!ready||!canIssue())return;
+    }
+    if(!registered()||!canIssue()||revisionNeeded()||readReference(refStorage)?.number!==estimate?.number||JSON.stringify(read())!==JSON.stringify(list))return;
+    if(demo||staging){
+      notice(t('टेस्ट पर्ची दर्ज हुई। WhatsApp मैसेज नीचे देखें।','Test estimate registered. Preview the WhatsApp message below.'));
+      const preview=$('#message');if(preview){preview.open=true;preview.scrollIntoView({block:'nearest'});}
+      return;
+    }
     notice();
     const url = 'https://wa.me/918709820193?text='+encodeURIComponent(message());
     if(url.length>7500) {
