@@ -18,8 +18,8 @@ function showState(target,text){target.innerHTML=`<p class="empty-state">${text}
 function updateLabels(){const text=copy[language()],links=document.querySelectorAll(".breadcrumb a");if(links[0])links[0].textContent=text.home;if(links[1])links[1].textContent=text.products;const rl=document.getElementById("related-label"),rt=document.getElementById("related-title");if(rl)rl.textContent=text.relatedLabel;if(rt)rt.textContent=text.relatedTitle}
 function dispatchProductLoaded(product){document.dispatchEvent(new CustomEvent("productLoaded",{detail:{product,url:location.href.split("#")[0]}}))}
 function dispatchProductVariantChanged(product,index){document.dispatchEvent(new CustomEvent("productVariantChanged",{detail:{product,sizeIndex:index}}))}
-function sizeName(size){return typeof size==="object"?String(size.name??size.size??""):String(size??"")}
-function sizeMrp(size,product){const value=typeof size==="object"?Number(size.mrp):Number(product?.mrp);return Number.isFinite(value)&&value>0?value:Number(product?.mrp)||0}
+function sizeName(size){return size&&typeof size==="object"?String(size.name??size.size??""):String(size??"")}
+function sizeMrp(size,product){const value=size&&typeof size==="object"?Number(size.mrp):Number(product?.mrp);return Number.isFinite(value)&&value>0?value:0}
 
 document.addEventListener("DOMContentLoaded",async()=>{
   const target=document.getElementById("product-detail");
@@ -37,13 +37,13 @@ document.addEventListener("DOMContentLoaded",async()=>{
 
     const allProducts=products;
     const sizes=Array.isArray(product.sizes)?product.sizes:[];
-    let selectedSizeIndex=0;
+    let selectedSizeIndex=sizes.length>1?-1:0;
     let selectedImage=0;
     let currentQuantity=1;
 
-    const selectedVariant=()=>sizes[selectedSizeIndex]||sizes[0]||null;
+    const selectedVariant=()=>sizes[selectedSizeIndex]||null;
     const selectedSizeText=()=>sizeName(selectedVariant())||"-";
-    const selectedMrp=()=>sizeMrp(selectedVariant(),product);
+    const selectedMrp=()=>selectedSizeIndex<0?0:sizeMrp(selectedVariant(),product);
     const productNameForLanguage=()=>product.name?.[language()]||product.name?.en||product.name?.hi||product.id||"Product";
     const selectedUnitText=()=>unitText(product.unit);
 

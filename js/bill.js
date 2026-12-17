@@ -1,0 +1,307 @@
+import {refreshProducts} from './product-repository.js?v=20261206-1';
+
+const $ = selector => document.querySelector(selector);
+const {read,write,key} = window.veSlip;
+let list = [], catalogue = [], stage = 0, undo, reference, busy = false;
+const details = {method:'pickup', name:'', address:'', note:''};
+const lang = () => document.documentElement.lang;
+const t = (hi,en) => lang() === 'en' ? en : hi;
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = paise => '₹' + (paise/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+const today = () => new Date().toLocaleDateString(t('hi-IN','en-IN'),{
+  day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'
+});
+const paths = {
+  print:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
+  truck:'M3 17V5h11v12H8m6-9h4l3 5v4h-2M3 17h1m10 0h1M6 15a2 2 0 1 0 .01 0M17 15a2 2 0 1 0 .01 0',
+  store:'M4 11v10h16V11M2 9l3-6h14l3 6q-2 5-5 1-2 4-5 0-3 4-5 0-3 4-5-1M9 21v-6h6v6',
+  next:'M4 12h16m-7-7 7 7-7 7', back:'M20 12H4m7 7-7-7 7-7',
+  chat:'M5 17 3 21l5-1a9 9 0 1 0-3-3M8 10h8M8 14h5',
+  edit:'M4 16 17 3l4 4L8 20l-5 1zM14 6l4 4',
+  check:'M4 12l5 5L20 6',phone:'M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4Q4 23 3 4Z'
+};
+const icon = k => '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+const unit = k => ({piece:t('पीस','pc'),box:t('बॉक्स','box'),kg:t('किलो','kg'),litre:t('लीटर','L'),meter:t('मीटर','m')})[k] || t('पीस','pc');
+const productName = n => n?.[lang()] || n?.en || n?.hi || (typeof n === 'string' ? n : '');
+const delivery = () => details.method === 'delivery';
+const methodLabel = () => delivery() ? t('घर पर डिलीवरी','Home delivery') : t('दुकान से लेंगे','Store pickup');
+
+function priced(row) {
+  const product = catalogue.find(p => p.id === row.id && String(p.brand||'') === row.brand);
+  const size = product?.sizes.filter(s => s.name === row.size)[row.occurrence];
+  const blocked = !product || product.availability === 'unavailable' || product.unit !== row.unit ||
+    (row.size ? !size : product.sizes.length !== 0);
+  const current = blocked ? 0 : (size ? size.mrp : product.mrp);
+  const rate = current > 0 && Number.isSafeInteger(Math.round(current*100)*row.qty) ? Math.round(current*100) : 0;
+  return {...row, title:productName(product?.name || row.name) || row.id,
+    blocked, rate, amount:rate*row.qty, changed:!blocked && current !== row.price};
+}
+function totals() {
+  const rows = list.map(priced);
+  const sum = rows.reduce((n,r) => n+r.amount,0);
+  const missing = rows.some(r=>!r.rate);
+  const label = !sum ? t('कुल MRP','Total MRP') : missing ? t('उपलब्ध दामों का जोड़','Priced items only') : t('कुल MRP','Total MRP');
+  const total = sum ? money(sum) : t('दाम पूछें','Ask for price');
+  return {rows,label,total,blocked:rows.some(r=>r.blocked)};
+}
+function deliveryLines() {
+  return [methodLabel(),details.name.trim() && t('नाम – ','Name – ')+details.name.trim(),
+          delivery() && t('पता – ','Address – ')+details.address.trim(),
+          details.note.trim() && t('खास बात – ','Note – ')+details.note.trim()].filter(Boolean);
+}
+function line(r,i) {
+  const unknown = r.blocked ? t('उपलब्ध नहीं','Unavailable') : t('दाम पूछें','Ask shop');
+  const extra = [r.brand,r.size].filter(Boolean).join(' · ');
+  return `<div class="line">
+    <span class="serial">${String(i+1).padStart(2,'0')}</span>
+    <div class="item"><strong>${esc(r.title)}</strong><small>${esc(extra)}</small>
+    ${r.changed ? '<small class="warning">'+t('दाम बदल गया है','Price changed')+'</small>' : ''}</div>
+    <span class="rate" data-price="${!!r.rate}">${r.rate ? money(r.rate) : '—'}</span>
+    <span class="count">${r.qty} ${unit(r.unit)}</span>
+    <strong class="amount ${r.rate?'':'warning'}">${r.rate ? money(r.amount) : unknown}</strong>
+    ${stage === 0 ? `<div class="adjust">
+      <button data-remove="${i}" aria-label="${t('हटाएँ','Remove')} ${esc(r.title)}">${t('हटाएँ','Remove')}</button>
+      <div class="stepper">
+        <button data-minus="${i}" aria-label="${t('कम करें','Decrease')} ${esc(r.title)}" ${r.qty===1?'disabled':''}>−</button>
+        <input data-qty="${i}" aria-label="${t('मात्रा','Quantity')} ${esc(r.title)}" type="text" inputmode="numeric" maxlength="4" value="${r.qty}">
+        <button data-plus="${i}" aria-label="${t('बढ़ाएँ','Increase')} ${esc(r.title)}" ${r.qty===9999?'disabled':''}>+</button>
+      </div></div>` : ''}
+    </div>`;
+}
+function receipt({rows,label,total}) {
+  const shipping = stage===2 && delivery();
+  return `<div class="mast">
+    <img alt="" width="65" height="56" src="images/logo.png">
+    <div><h1>${t('विश्वकर्मा एंटरप्राइजेज','Vishwakarma Enterprises')}</h1>
+      <p>${t('शिव मंदिर के पास, काजपा, बिहार','Near Shiv Temple, Kajpa, Bihar')}</p>
+      <a href="tel:9006073802">+91 90060 73802</a></div>
+    </div>
+    <div class="meta"><h2>${t('अनुमानित बिल','Pro forma invoice')}</h2>
+      <div><b>${esc(reference)}</b><br>${today()}</div></div>
+    ${stage===2 ? `<div class="buyer"><b>${t('सामान कैसे मिलेगा','Collection details')}</b><p>${deliveryLines().map(esc).join('<br>')}</p></div>` : ''}
+    <div class="line heads"><span>#</span><span>${t('सामान','Item')}</span><span>MRP</span><span>${t('मात्रा','Qty')}</span><span>${t('राशि','Amount')}</span></div>
+    ${rows.map(line).join('')}
+    <div class="summary">
+    ${shipping?`<div class="fee"><span>${t('डिलीवरी खर्च','Delivery fee')}</span><b>${t('दुकान बताएगी','To be confirmed')}</b></div>`:''}
+    <div class="sum"><b>${label}</b><strong>${total}</strong></div>
+    <p>${t('सही दाम और उपलब्धता दुकान बताएगी। डिलीवरी का खर्च इसमें शामिल नहीं है।','The shop will confirm prices and stock. Delivery charges are excluded.')}</p>
+    <div class="stamp">${t('यह टैक्स इनवॉइस या भुगतान की रसीद नहीं है।','Estimate only. Not a tax invoice or proof of payment.')}</div></div>`;
+}
+const printButton = () => `<button class="plain" data-print>${icon('print')}${t('प्रिंट / PDF सेव करें','Print / Save PDF')}</button>`;
+function options(blocked) {
+  const head = (i,title) => `<span class="kicker">${t('चरण','Step')} ${i} / 3</span><h2 id="heading" tabindex="-1">${title}</h2>`;
+  const edit = `<button class="plain" data-stage="0">${icon('edit')}${t('पर्ची बदलें','Edit list')}</button>`;
+  if (stage===0) return `${head(1,t('मेरी पर्ची','My list'))}
+    <p>${blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):t('साइज़ और गिनती देख लें। अगला कदम है सामान लेने का तरीका चुनना।','Check sizes and quantities, then choose how to get your items.')}</p>
+    <button class="primary" data-stage="1" ${blocked?'disabled':''}>${t('डिलीवरी चुनें','Choose delivery')}${icon('next')}</button>
+    <a class="plain" href="products.html">＋ ${t('और सामान जोड़ें','Add more items')}</a>${printButton()}`;
+  if (stage===1) return `${head(2,t('सामान कैसे लेंगे?','How will you get it?'))}
+    <form id="delivery">
+    ${[['pickup','store',t('दुकान से लेंगे','Store pickup')],['delivery','truck',t('घर पर मँगाएँगे','Home delivery')]].map(([type,k,label])=>
+      `<label class="choice">${icon(k)}${label}<input type="radio" name="method" value="${type}" ${details.method===type?'checked':''}></label>`).join('')}
+    <label>${t('नाम (ज़रूरी नहीं)','Name (optional)')}<input name="name" autocomplete="name" maxlength="72" value="${esc(details.name)}"></label>
+    <label id="place" ${delivery()?'':'hidden'}>${t('गाँव, पता और पास की पहचान','Village, address and landmark')}
+      <textarea name="address" maxlength="280" rows="3" autocomplete="street-address" ${delivery()?'required':'disabled'}>${esc(details.address)}</textarea></label>
+    <label>${t('समय या खास बात (ज़रूरी नहीं)','Time or instructions (optional)')}
+      <textarea name="note" rows="2" maxlength="180" placeholder="${t('जैसे, दोपहर बाद','For example, after 2 pm')}">${esc(details.note)}</textarea></label>
+    <button type="submit" class="primary">${t('बिल जाँचें','Review invoice')}${icon('next')}</button>
+    </form>${edit}`;
+  return `${head(3,t('बिल जाँच लें','Review your invoice'))}
+    <p>${t('WhatsApp खुलेगा। वहाँ भेजने का बटन दबाएँ। दुकान से जवाब मिलने पर ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order still needs confirmation from the shop.')}</p>
+    <button class="primary send" data-send>${icon('chat')}${t('WhatsApp खोलें','Open WhatsApp')}</button>
+    ${printButton()}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
+    <details id="message"><summary>${t('मैसेज देखें या कॉपी करें','View or copy message')}</summary>
+    <textarea rows="8" readonly aria-label="WhatsApp">${esc(message())}</textarea><button class="plain" data-copy>${t('कॉपी करें','Copy')}</button></details>`;
+}
+function message() {
+  const {rows,label,total} = totals();
+  return [t('नमस्ते, कृपया दाम और उपलब्धता बताएं।','Please confirm prices and stock.'),
+    'Vishwakarma Enterprises · '+reference+' · '+today(),'',
+    ...rows.map((r,i) => (i+1)+'. '+[r.title,r.brand,r.size].filter(Boolean).join(' · ')+' — '+r.qty+' '+unit(r.unit)+' × '+(r.rate ? money(r.rate)+' = '+money(r.amount) : t('दाम पूछें','Ask for price'))),
+    '',label+' — '+total, ...deliveryLines(),
+    delivery()?t('कृपया डिलीवरी खर्च भी बताएं।','Please confirm delivery charges too.'):''].join('\n');
+}
+function notice(msg='') {
+  $('#alerts').textContent = msg;
+}
+function show() {
+  $('#back').innerHTML = icon('back')+t('सामान देखें','Browse products');
+  $('#locale').textContent = t('English','हिन्दी');
+  document.title = t('मेरी पर्ची','My list')+' · Vishwakarma Enterprises';
+  $('#steps').innerHTML = list.length ? [t('पर्ची','My list'),t('डिलीवरी','Delivery'),t('बिल','Review')].map((s,i)=>
+    `<div ${i===stage?'aria-current="step"':''} class="${i<=stage?'on':''}"><span>${i<stage?icon('check'):i+1}</span>${s}</div>`).join('') : '';
+  $('#desk').hidden = !list.length;
+  if(!list.length) {
+    $('#steps').innerHTML = `<div class="empty">${t('पर्ची अभी खाली है','Your list is empty')}<a class="primary" href="products.html">${t('सामान जोड़ें','Add items')}</a></div>`;
+    $('#paper').replaceChildren();
+    $('#actions').replaceChildren();
+    return;
+  }
+  const info = totals();
+  $('#paper').innerHTML = receipt(info);
+  $('#actions').innerHTML = `<section>${options(info.blocked)}</section>
+    <a class="help" href="tel:9006073802">${icon('phone')}${t('दुकान पर कॉल करें','Call the shop')}</a>`;
+}
+function move(next) {
+  stage = next;
+  undo = null;
+  notice();
+  show();
+  const target = stage===1 ? $('#actions') : $('#steps');
+  target.tabIndex = -1;
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+}
+function save(next) {
+  try {
+    write(next);
+    list = next;
+    show();
+    notice();
+    return true;
+  } catch {
+    show();
+    notice(t('बदलाव सेव नहीं हुआ।','Changes could not be saved.'));
+    return false;
+  }
+}
+function update(index,qty) {
+  if(!Number.isInteger(qty) || qty < 1 || qty>9999) {
+    show();
+    notice(t('1 से 9999 तक गिनती भरें।','Enter a number from 1 to 9999.'));
+    return;
+  }
+  const next = list.slice();
+  next[index] = {...next[index],qty};
+  save(next);
+}
+async function refresh() {
+  if (busy) return false;
+  busy = true;
+  const before = JSON.stringify(totals());
+  const old = JSON.stringify(list);
+  try {
+    catalogue = await refreshProducts();
+    list = read();
+    if (old !== JSON.stringify(list) || before !== JSON.stringify(totals()) || totals().blocked) {
+      move(0);
+      notice(t('पर्ची बदली है। दाम और सामान फिर जाँचें।','Your list changed. Review items and prices again.'));
+      return false;
+    }
+    return true;
+  } catch {
+    notice(t('दाम नहीं जाँच पाए। इंटरनेट देखकर दोबारा कोशिश करें।','Could not verify prices. Check your connection and retry.'));
+    return false;
+  } finally {busy=false;}
+}
+async function load() {
+  try {
+    list = read();
+    if (list.length) {
+      notice(t('दाम जाँच रहे हैं…','Checking prices…'));
+      catalogue = await refreshProducts();
+      list = read();
+    }
+    reference = 'VE-' + crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().padStart(6,'0');
+    notice();
+    show();
+  } catch {
+    $('#desk').hidden = true;
+    notice(t('पर्ची नहीं खुली। इंटरनेट और ब्राउज़र स्टोरेज जाँचें।','Unable to open your list. Check your connection and browser storage.'));
+    $('#steps').innerHTML = '<button class="plain" data-retry>'+t('फिर कोशिश करें','Retry')+'</button>';
+  }
+}
+document.addEventListener('input', ({target:f}) => {
+  if (f.matches('[data-qty]')) {
+    const n = Number(f.dataset.qty);
+    if (/^[1-9]\d{0,3}$/.test(f.value)) {
+      const next = list.slice();
+      next[n] = {...next[n],qty:Number(f.value)};
+      try {write(next);} catch {notice(t('बदलाव सेव नहीं हुआ।','Could not save changes.'));return;}
+      list = next;
+      const info = totals();
+      const row = info.rows[n];
+      if(row.rate) f.closest('.line').querySelector('.amount').textContent = money(row.amount);
+      f.closest('.line').querySelector('.count').textContent = row.qty+' '+unit(row.unit);
+      f.closest('.line').querySelector('[data-minus]').disabled = row.qty===1;
+      f.closest('.line').querySelector('[data-plus]').disabled = row.qty===9999;
+      $('.sum strong').textContent = info.total;
+    }
+    return;
+  }
+  if(!f.closest('#delivery')) return;
+  details[f.name] = f.value;
+  if(f.name === 'method') {
+    $('#place').hidden = !delivery();
+    const address = $('#place textarea');
+    address.disabled = !delivery();
+    address.required = delivery();
+  }
+  if(f.name==='address') f.setCustomValidity('');
+});
+document.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const field = $('#place textarea');
+  if(delivery() && !details.address.trim()) {
+    field.setCustomValidity(t('कृपया पता लिखें।','Enter your address.'));
+    return field.reportValidity();
+  }
+  if(await refresh() && stage===1) move(2);
+});
+document.addEventListener('change',({target:f})=>{
+  if (f.matches('[data-qty]')) {
+    const n = Number(f.dataset.qty);
+    if (+f.value !== list[n].qty) update(n, /^\d+$/.test(f.value)? Number(f.value):0);
+    else f.value = list[n].qty;
+  }
+});
+document.addEventListener('click',async e=>{
+  const b = e.target.closest('button');
+  if (!b || b.type==='submit' && b.form) return;
+  const d = b.dataset;
+  if ('retry' in d) return location.reload();
+  if ('send' in d) notice(t('दाम जाँच रहे हैं…','Checking prices…'));
+  if (b.id==='locale') {
+    const language = t('en','hi');
+    document.documentElement.lang = language;
+    try {localStorage.setItem('ve-language', language);} catch {}
+    if(reference){notice();show();} else location.reload();
+  }
+  if ('stage' in d) move(Number(d.stage));
+  if ('plus' in d || 'minus' in d) {
+    const i = Number(d.plus ?? d.minus);
+    update(i,list[i].qty+('plus' in d?1:-1));
+    $(`[data-${'plus' in d?'plus':'minus'}="${i}"]`)?.focus({preventScroll:true});
+  }
+  if ('remove' in d) {
+    const old = list;
+    if(save(list.filter((r,i)=>i!==Number(d.remove)))) {
+      undo = old;
+      $('#alerts').innerHTML = t('सामान हटा दिया।','Item removed.')+' <button data-undo>'+t('वापस जोड़ें','Undo')+'</button>';
+      $('#alerts').scrollIntoView({block:'nearest'});
+    }
+  }
+  if ('undo' in d && undo) {save(undo);undo=null;}
+  if ('print' in d) {show();window.print();}
+  if ('copy' in d) {
+    const f = $('#message textarea');
+    f.select();
+    try {await navigator.clipboard.writeText(f.value);b.textContent=t('कॉपी हो गया','Copied');}
+    catch {b.textContent=t('चुना हुआ मैसेज कॉपी करें','Copy the selected text');}
+  }
+  if ('send' in d && await refresh() && stage===2) {
+    notice();
+    const url = 'https://wa.me/918709820193?text='+encodeURIComponent(message());
+    if(url.length>7500) {
+      $('#message').open = true;
+      $('#message').insertAdjacentHTML('beforeend','<a class="plain" href="https://wa.me/918709820193">WhatsApp →</a>');
+      notice(t('लंबी पर्ची है। मैसेज कॉपी करके WhatsApp में पेस्ट करें।','Long list. Copy the message and paste it in WhatsApp.'));
+      $('#message').scrollIntoView();
+    } else location.assign(url);
+  }
+});
+try {document.documentElement.lang = localStorage.getItem('ve-language') === 'en'?'en':'hi';} catch {}
+window.addEventListener('storage',e=>{if(e.key===key || !e.key) {stage=0;undo=null;load();}});
+window.addEventListener('pageshow',e=>{if(e.persisted){stage=0;load();}});
+load();
