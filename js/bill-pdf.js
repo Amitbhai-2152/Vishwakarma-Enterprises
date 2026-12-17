@@ -117,8 +117,9 @@ export async function makePDF(b, logo) {
     text(b.phone,x,119,18,'white',true);
     text(b.title,PAD,207,27,ink,true);
     text(b.countText,PAD,238,18,gray);
-    text(b.reference,RIGHT,205,20,blue,true,true);
-    text(b.date,RIGHT,235,18,gray,false,true);
+    text(b.numberLabel,RIGHT,184,15,gray,false,true);
+    text(b.reference,RIGHT,210,20,blue,true,true,330);
+    text(b.dateLabel+' · '+b.date,RIGHT,239,17,gray,false,true,330);
     y=269;
     if (!sheets.length && b.buyer.length) {
       const lines=b.buyer.flatMap(v=>wrap(v,RIGHT-PAD-40,19,true));
@@ -134,8 +135,8 @@ export async function makePDF(b, logo) {
   }
   async function end() {
     box(PAD,H-90,RIGHT-PAD,1,rule);
-    text(b.legal,PAD,H-58,16,gray,false,false,565);
-    text(b.reference+'    /    '+(sheets.length+1),RIGHT,H-58,16,ink,true,true);
+    text(b.legal,PAD,H-58,16,gray,false,false,460);
+    text(b.reference+' / '+(sheets.length+1),RIGHT,H-58,16,ink,true,true,310);
     const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.93));
     if(!image || image.type!=='image/jpeg') throw Error('Image encoding failed');
     sheets.push(image);

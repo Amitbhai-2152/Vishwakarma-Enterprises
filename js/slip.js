@@ -1,6 +1,7 @@
 (() => {
   'use strict';
   const key = 've-shopping-list-v1';
+  const referenceKey = 've-estimate-reference-v1';
   const hi = () => document.documentElement.lang !== 'en';
   function read() {
     const list = JSON.parse(localStorage.getItem(key) || '[]');
@@ -10,6 +11,9 @@
     return list;
   }
   function write(list) {
+    // Keep the number through ordinary edits. An empty list starts a fresh
+    // shopping session, even when the next item is added on another page.
+    if (!list.length || !read().length) localStorage.removeItem(referenceKey);
     localStorage.setItem(key, JSON.stringify(list));
     renderLink();
   }
@@ -78,7 +82,14 @@
         write(list);
         status.textContent = (hi() ? '✓ पर्ची में जोड़ा गया' : '✓ Added to list') + ' · ' + [row.brand,size,'× ' + row.qty].filter(Boolean).join(' · ');
         locked = true;
-        setTimeout(() => { locked = false; }, 700);
+        add.classList.add('added');
+        add.textContent=hi()?'✓ जुड़ गया':'✓ Added';
+        setTimeout(() => {
+          locked = false;
+          if (!add.isConnected) return;
+          add.classList.remove('added');
+          add.textContent=hi()?'＋ पर्ची में जोड़ें':'+ Add to list';
+        }, 700);
       } catch {
         status.textContent = hi() ? 'पर्ची सेव नहीं हुई। ब्राउज़र की स्टोरेज जाँचें।' : 'Could not save. Check your browser storage.';
       }

@@ -98,21 +98,53 @@ console.log("Public product catalogue smoke tests passed.");
 // The catalogue, detail page and receipt must load matching shopping-list assets.
 const cartHtml = read("cart.html");
 for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
-  assert.match(html, /src="js\/slip\.js\?v=20261217-2"/);
+  assert.match(html, /src="js\/slip\.js\?v=20261217-4"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-3"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-4"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=20261217-3/);
-assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-3['"]\)/);
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-4/);
+assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-4['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
 assert.match(read("js/bill-pdf.js"), /application\/pdf/);
 assert.match(billStyle, /prefers-reduced-motion:\s*reduce/);
 assert.match(billStyle, /prefers-reduced-motion:\s*no-preference/);
 console.log("Invoice export and motion assets passed.");
+
+// Test persistent estimate identity without a browser or external service.
+const { createReference, readReference, ensureReference, referenceKey } = await import(
+  "data:text/javascript;base64," + Buffer.from(read("js/estimate-reference.js")).toString("base64")
+);
+const memory = new Map();
+const storage = {
+  getItem: key => memory.get(key) ?? null,
+  setItem: (key,val) => memory.set(key,val),
+  removeItem: key => memory.delete(key)
+};
+let calls=0;
+const random={getRandomValues(bytes){bytes.fill(calls++);return bytes;}};
+const justBefore=new Date("2026-12-17T18:29:59.000Z");
+const justAfter=new Date("2026-12-17T18:30:00.000Z");
+assert.match(createReference(justBefore,random).number,/^VE-261217-[0-9A-HJKMNP-TV-Z]{10}$/);
+assert.match(createReference(justAfter,random).number,/^VE-261218-/);
+const first=ensureReference(storage,justBefore,random);
+assert.deepEqual(ensureReference(storage,justAfter,random),first,
+  "a draft keeps its number and date across midnight, reload and locale changes");
+storage.removeItem(referenceKey);
+const second=ensureReference(storage,justAfter,random);
+assert.notEqual(second.number,first.number,"a fresh list needs a different ID");
+storage.setItem(referenceKey,JSON.stringify({...second,createdAt:justBefore.toISOString()}));
+assert.equal(readReference(storage),null,"reject date mismatch");
+storage.setItem(referenceKey,"invalid JSON");
+assert.equal(readReference(storage),null,"reject malformed saved IDs");
+assert.match(ensureReference(storage,justAfter,random).number,/^VE-261218-/);
+assert.match(bill,/estimate-reference\.js\?v=20261217-4/);
+assert.match(bill,/a\.download=data\.reference/);
+assert.doesNotMatch(read("js/translations.js")+bill,/काजपा/);
+console.log("Persistent estimate number, IST rollover, and renewal checks passed.");
