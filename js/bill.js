@@ -1,6 +1,6 @@
 import {refreshProducts} from './product-repository.js?v=20261206-1';
 
-import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-4';
+import {ensureReference, readReference, referenceKey} from './estimate-reference.js?v=20261217-5';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
 const $ = selector => document.querySelector(selector);
 const {read,write,key} = window.veSlip;
@@ -80,16 +80,28 @@ function billData(info) {
   const shipping = stage===2 && delivery();
   return {
     ...info, reference:estimate.number, date:issueDate(), shipping, waiting,
-    numberLabel:t('पर्ची नंबर','Estimate no.'), dateLabel:t('बनी','Created'),
+    numberLabel:t('पर्ची नंबर','Estimate no.'), dateLabel:t('दिनांक','Date'),
     shop:t('विश्वकर्मा एंटरप्राइजेज','Vishwakarma Enterprises'),
-    address:t('शिव मंदिर के पास, कजपा, बिहार','Near Shiv Temple, Kajpa, Bihar'),
-    phone:'+91 90060 73802', title:t('अनुमानित बिल','Pro forma invoice'),
+    proprietor:t('मालिक: जितेंद्र कुमार','Proprietor: Jitendra Kumar'),
+    addressLines:[t('शिव मंदिर के पास, कजपा, जाखिम','Near Shiv Temple, Kajpa, Jakhim'),t('रफीगंज, औरंगाबाद, बिहार','Rafiganj, Aurangabad, Bihar')],
+    phone:'+91 90060 73802', title:t('अनुमानित बिल','Price estimate'),
+    status:t('पुष्टि बाकी','Awaiting confirmation'),
     countText:t(`${info.rows.length} तरह के सामान`,`${info.rows.length} ${info.rows.length===1?'item':'items'}`),
     buyer:stage===2 ? deliveryLines() : [],
-    columns:['#',t('सामान','Item'),t('प्रति यूनिट','Unit MRP'),t('मात्रा','Qty'),t('राशि','Amount')],
+    columns:['#',t('सामान','Item'),t('प्रति यूनिट MRP','Unit MRP'),t('मात्रा','Qty'),t('राशि','Amount')],
     pending:waiting ? t(`${waiting} सामान के दाम दुकान से पूछें।`,`Ask the shop for ${waiting} missing ${waiting===1?'price':'prices'}.`) : '',
-    freight:shipping ? t('डिलीवरी खर्च अलग से तय होगा।','Delivery charges will be confirmed separately.') : '',
-    note:t('दुकान से दाम और उपलब्धता की पुष्टि कर लें।','Please confirm final prices and stock with the shop.'),
+    freight:shipping ? t('डिलीवरी शुल्क','Delivery charge') : '',
+    freightValue:t('तय होना बाकी','To be confirmed'),
+    finalLabel:t('अंतिम राशि','Final amount'),
+    finalValue:t('दुकान से पुष्टि के बाद','After shop confirmation'),
+    note:t('दाम और उपलब्धता दुकान से पक्की करें।','Confirm prices and stock with the shop.'),
+    termsTitle:t('नियम व शर्तें','Terms & conditions'),
+    terms:[
+      t('यह खरीदारी से पहले का अनुमान है। ऑर्डर दुकान की पुष्टि के बाद पक्का होगा।','This is a pre-order estimate. The shop will confirm the order.'),
+      t('दिखाए गए दाम उपलब्ध MRP हैं। सामान की कीमत और उपलब्धता खरीदारी से पहले पक्की करें।','Listed prices use available MRP. Confirm final prices and availability before purchase.'),
+      t('घर पर डिलीवरी का खर्च और समय दुकान से पहले तय करें।','Agree on delivery charges and timing with the shop before ordering.'),
+      t('सामान लेते समय साइज़, संख्या और हालत जाँचें। समस्या होने पर दुकान से संपर्क करें।','Check size, quantity and condition on receipt. Contact the shop if there is an issue.')
+    ],
     legal:t('यह टैक्स इनवॉइस या भुगतान की रसीद नहीं है।','Estimate only. Not a tax invoice or proof of payment.'),
     thanks:t('धन्यवाद','Thank you'),
     ask:t('दाम पूछें','Ask shop')
@@ -100,11 +112,11 @@ function receipt(info) {
   return `<div class="mast">
     ${storefront}
     <div class="brand"><img crossorigin="anonymous" alt="" width="72" height="64" src="images/logo.png">
-      <div><h1>${b.shop}</h1><p>${b.address}</p>
+      <div><h1>${b.shop}</h1><p class="proprietor">${b.proprietor}</p><p class="shop-address">${b.addressLines.join('<br>')}</p>
       <a href="tel:9006073802">${icon('phone')}${b.phone}</a></div></div>
     </div>
     <div class="meta">
-      <div><h2>${b.title}</h2><span>${b.countText}</span></div>
+      <div><h2>${b.title}</h2><span class="estimate-status">${b.status}</span><span>${b.countText}</span></div>
       <div class="number"><span class="number-label">${b.numberLabel}</span>
         <div class="id-row"><b id="estimate-number">${esc(b.reference)}</b><button type="button" class="copy-number" data-copy-number aria-label="${t('पर्ची नंबर कॉपी करें','Copy estimate number')}" title="${t('पर्ची नंबर कॉपी करें','Copy estimate number')}">${icon('copy')}</button></div>
         <span>${b.dateLabel} · ${b.date}</span></div>
@@ -114,10 +126,11 @@ function receipt(info) {
     <div class="line heads">${b.columns.map(x=>'<span>'+x+'</span>').join('')}</div>
     ${b.rows.map(line).join('')}
     <div class="summary">
-      ${b.freight?`<div class="fee">${icon('truck')}${b.freight}</div>`:''}
       <div class="sum"><b>${b.label}</b><strong>${b.total}</strong></div>
+      ${b.freight?`<div class="fee charge-row"><span>${icon('truck')}${b.freight}</span><b>${b.freightValue}</b></div>`:''}
+      ${b.freight || b.pending?`<div class="charge-row final-row"><span>${b.finalLabel}</span><b>${b.finalValue}</b></div>`:''}
       ${b.pending?`<p class="pending">${b.pending}</p>`:''}
-      <p>${b.note}</p>
+      <section class="estimate-terms"><h3>${b.termsTitle}</h3><ol>${b.terms.map(term=>'<li>'+esc(term)+'</li>').join('')}</ol></section>
       <div class="stamp"><span>${b.legal}</span><b>${b.thanks}</b></div>
     </div>`;
 }
@@ -173,7 +186,7 @@ function message() {
     'Vishwakarma Enterprises · '+estimate.number+' · '+issueDate(),'',
     ...rows.map((r,i) => (i+1)+'. '+[r.title,r.brand,r.size].filter(Boolean).join(' · ')+' — '+r.qty+' '+unit(r.unit)+(r.rate ? ' × '+money(r.rate)+' = '+money(r.amount) : t(' · दाम पूछें',' · Ask for price'))),
     '',label+' — '+total, ...deliveryLines(),
-    delivery()?t('कृपया डिलीवरी खर्च भी बताएं।','Please confirm delivery charges too.'):''].join('\n');
+    delivery()?t('डिलीवरी शुल्क व अंतिम राशि की पुष्टि करें।','Please confirm delivery charges and final amount.'):''].join('\n');
 }
 function notice(msg='') {
   $('#alerts').textContent = msg;
@@ -244,12 +257,13 @@ function save(next, restoreEstimate = null) {
     write(next);
     list = next;
     if (restoreEstimate) localStorage.setItem(referenceKey,JSON.stringify(restoreEstimate));
-    estimate = list.length ? ensureReference(localStorage) : null;
+    estimate = list.length ? readReference(localStorage) : null;
+    if(list.length && !estimate){load();return false;}
     show();
     notice();
     return true;
   } catch {
-    show();
+    if(!list.length || estimate) show(); else load();
     notice(t('बदलाव सेव नहीं हुआ।','Changes could not be saved.'));
     return false;
   }
@@ -273,7 +287,7 @@ async function refresh() {
     catalogue = await refreshProducts();
     list = read();
     const previousEstimate=estimate?.number;
-    estimate=list.length ? ensureReference(localStorage) : null;
+    estimate=list.length ? await ensureReference(localStorage) : null;
     if (previousEstimate!==estimate?.number) Object.assign(details,{method:'pickup',name:'',address:'',note:''});
     if (previousEstimate!==estimate?.number || old !== JSON.stringify(list) || before !== JSON.stringify(totals()) || totals().blocked) {
       move(0);
@@ -298,7 +312,9 @@ async function load() {
       list = read();
     }
     const prior=estimate?.number;
-    estimate = list.length ? ensureReference(localStorage) : null;
+    const nextEstimate=list.length ? await ensureReference(localStorage) : null;
+    if(seq!==loadSequence) return;
+    estimate=nextEstimate;
     if (prior && prior!==estimate?.number) Object.assign(details,{method:'pickup',name:'',address:'',note:''});
     notice();
     show();
@@ -451,7 +467,7 @@ document.addEventListener('click',async e=>{
       const logo=$('.brand img');
       data.rows=data.rows.map(r=>({...r,qtyText:r.qty+' '+unit(r.unit),
         priceText:r.rate?money(r.rate):'—',amountText:r.rate?money(r.amount):data.ask}));
-      const {makePDF}=await import('./bill-pdf.js?v=20261217-4');
+      const {makePDF}=await import('./bill-pdf.js?v=20261217-5');
       const blob=await makePDF(data,logo);
       if (!b.isConnected || JSON.stringify(list)!==snapshot ||
           readReference(localStorage)?.number!==data.reference) return;

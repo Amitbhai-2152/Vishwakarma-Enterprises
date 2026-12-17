@@ -286,3 +286,37 @@ textarea,#delivery input:not([type=radio]){display:block;width:100%;border:1px s
  .meta .number b{font-size:clamp(12px,4vw,14px)}
 }
 .primary .spinner{border-color:#ffffff55;border-top-color:#fff}
+
+/* Business information, a concise price breakdown and readable terms. */
+.mast .proprietor{font-size:14px;font-weight:650;color:#fdd897;margin-top:5px}
+.mast .shop-address{font-size:14px;line-height:1.48}
+.brand>div{min-width:0}
+.meta .estimate-status{display:inline-flex;width:fit-content;padding:3px 9px;color:#865014;background:#fff1d7;border:1px solid #f0d5a4;border-radius:6px;font-size:13px;font-weight:700;margin:6px 0 2px}
+.number b{font-size:clamp(14px,1.5vw,19px);letter-spacing:.015em}
+.charge-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:8px;font-size:15px;margin:8px 0;padding:10px 12px;background:#f3f6fb;color:var(--muted)}
+.charge-row>span{min-width:0;display:flex;align-items:center}
+.charge-row b{color:var(--ink);text-align:right;font-weight:650}
+.final-row{background:#fff6e7;border:1px solid #f0d5a5;color:#875019}
+.final-row b{color:#875019}
+.estimate-terms{margin-top:24px;padding:17px 16px;background:#f7f9fc;border:1px solid #e0e7f1;border-radius:12px}
+.estimate-terms h3{font-size:16px;margin:0 0 9px;color:#244c85}
+.estimate-terms ol{margin:0;padding-inline-start:22px;color:#4d6079;font-size:14px;line-height:1.58}
+.estimate-terms li+li{margin-top:9px}
+.estimate-terms li::marker{font-weight:700;color:#1d55a3}
+@media screen and (max-width:570px){
+ .mast .proprietor,.mast .shop-address{font-size:13px}
+ .meta{gap:10px}
+ .meta .number b{font-size:clamp(14px,4.7vw,18px)}
+ .charge-row{font-size:14px;padding:9px 10px}
+ .estimate-terms{padding:14px 12px;margin-top:20px}
+ .estimate-terms ol{font-size:14px}
+ .estimate-terms li+li{margin-top:8px}
+}
+@media print{
+ #paper .summary{break-inside:auto}
+ .sum,.charge-row,.estimate-terms li{break-inside:avoid}
+ .estimate-terms{border:1px solid #b8c3d2;padding:10px;margin-top:12px}
+ .estimate-terms h3{break-after:avoid}
+ .mast .proprietor,.mast .shop-address{font-size:11pt}
+ .estimate-terms ol{font-size:10pt}
+}
