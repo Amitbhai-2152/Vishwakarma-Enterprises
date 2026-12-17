@@ -101,14 +101,14 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-10"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-17"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=20261217-10/);
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-14/);
 assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-10['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
@@ -118,7 +118,7 @@ assert.match(billStyle, /prefers-reduced-motion:\s*no-preference/);
 console.log("Invoice export and motion assets passed.");
 
 // Test opaque estimate identity without a browser or external service.
-const { allocateReference, readReference, referenceKey } = await import(
+const { allocateReference, replaceReference, readReference, referenceKey } = await import(
   "data:text/javascript;base64," + Buffer.from(read("js/estimate-reference.js")).toString("base64")
 );
 function mockStorage(){
@@ -143,13 +143,26 @@ storage.removeItem(referenceKey);
 const second=allocateReference(storage,justAfter,random);
 assert.notEqual(second.number,first.number,'new shopping list receives new reference');
 assert.notEqual(second.number,other.number);
+// A second tab reacts to reference changes immediately. Renewal must not
+// delete the old value as an intermediate operation.
+const shared=mockStorage();
+const sharedFirst=allocateReference(shared,justBefore,random);
+let writes=0;const set=shared.setItem;
+shared.setItem=(key,val)=>{set(key,val);writes++;assert.notEqual(readReference(shared),null);};
+shared.removeItem=()=>{throw Error('No transient deletion during reference rotation');};
+const revised=replaceReference(shared,sharedFirst.number,justAfter,random);
+assert.equal(writes,1);
+assert.notEqual(revised.number,sharedFirst.number);
+assert.throws(()=>replaceReference(shared,sharedFirst.number,justAfter,random),/changed/);
+assert.deepEqual(allocateReference(shared,justAfter,random),revised);
+assert.match(bill,/await renewReference\(refStorage,previous\)/);
 storage.setItem(referenceKey,JSON.stringify({...second,createdAt:"bad date"}));
 assert.equal(readReference(storage),null);
 storage.setItem(referenceKey,"invalid JSON");
 assert.equal(readReference(storage),null);
 storage.setItem(referenceKey,JSON.stringify({number:'VE-ABCDEF-001',createdAt:justAfter.toISOString()}));
 assert.equal(readReference(storage),null,'reject previous sequential format in new key');
-assert.match(bill,/estimate-reference\.js\?v=20261217-8/);
+assert.match(bill,/estimate-reference\.js\?v=20261217-13/);
 assert.match(bill,/a\.download=data\.reference/);
 assert.doesNotMatch(read("js/translations.js")+bill,/काजपा/);
 console.log("Opaque reference, persistent date, legacy isolation and new-draft tests passed.");
@@ -283,6 +296,28 @@ assert.equal(normalStorage.getItem(referenceKey),'REAL REFERENCE');
 assert.equal(validateOffers(demoOffers).length,3);
 assert.match(bill,/ग्राहक का विवरण','Billed to/);
 assert.doesNotMatch(bill,/दुकान से लेंगे/);
-assert.match(bill,/if\(demo\|\|!requireCompleteEstimate\(\)\)return/);
+assert.match(bill,/if\(demo\|\|staging\|\|!requireRegistered\(\)\)return/);
+assert.match(bill,/WhatsApp पर ऑर्डर भेजें/);
+assert.doesNotMatch(bill,/data-register(?:[\s=>])/);
+assert.doesNotMatch(bill,/data-revise(?:[\s=>])/);
+assert.match(bill,/if\(revisionNeeded\(\)&&!await reviseReference\(b\)\)return/);
+assert.match(bill,/if\(!acknowledged&&registration\?\.conflict&&canIssue\(\)\)/);
+assert.match(bill,/finally\{orderInFlight=false;\}/);
+assert.match(bill,/function canExport\(\)\{return canIssue\(\)&&!revisionNeeded\(\);\}/);
+assert.match(bill,/if\(demo\|\|staging\)\{/);
 assert.match(read("js/bill-pdf.js"),/b\.discountValue/);
 console.log("Offer rules, exact discounts, caps, expiry, no stacking, invalid config and demo isolation passed.");
+
+// Production register is intentionally reachable only from the live checkout UI.
+const config=await import("data:text/javascript;base64,"+Buffer.from(read("js/register-config.js")).toString("base64"));
+assert.match(config.REGISTER_ENDPOINT,/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/);
+assert.equal(config.isProductionRegisterPage(new URL("https://amitbhai-2152.github.io/Vishwakarma-Enterprises/cart.html")),true);
+assert.equal(config.isProductionRegisterPage(new URL("https://amitbhai-2152.github.io/Vishwakarma-Enterprises/cart.html?x=1")),true);
+for(const url of ["https://raw.githack.com/Amitbhai-2152/Vishwakarma-Enterprises/preview/cart.html","https://rawcdn.githack.com/Amitbhai-2152/Vishwakarma-Enterprises/abc/cart.html","http://localhost:8361/cart.html","https://example.com/Vishwakarma-Enterprises/cart.html","https://amitbhai-2152.github.io/other/cart.html"]){assert.equal(config.isProductionRegisterPage(new URL(url)),false,url);}
+assert.match(bill,/const staging=!demo&&!isProductionRegisterPage\(location\)/);
+assert.match(bill,/const registryEnabled=registerDemo\|\|!demo&&!staging&&REGISTER_ENDPOINT/);
+assert.match(bill,/if\s*\(staging\)\{notice\(t\(/);
+console.log("Production-only checkout, preview isolation and demo configuration passed.");
+
+// Register backend is generated from the same catalogue and price models.
+await import('./register-smoke.mjs');

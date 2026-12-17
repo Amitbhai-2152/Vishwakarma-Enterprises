@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import crypto from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const root=fileURLToPath(new URL('../',import.meta.url));
+execFileSync(process.execPath,['scripts/build-register.mjs','--check'],{cwd:root});
+const bundle=fs.readFileSync(new URL('../apps-script/Code.gs',import.meta.url),'utf8');
+const rows=[];
+const props=new Map([['PRIVATE_REGISTER_SPREADSHEET_ID','TEST_SHEET']]);
+let held=false,locks=0,flushes=0,external=0,failAppend=false,failProperty=false,available=true;
+let mrp=450;
+const formats=[];
+function range(row,col,n=1,m=1){
+  return {getValues(){return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>rows[row+i-1]?.[col+j-1]??''))},
+    setNumberFormat(v){formats.push(v);return this;},setValues(values){
+      assert.equal(values.length,n);if(row>1){assert.equal(held,true,'writes must hold script lock');if(failAppend){failAppend=false;throw Error('append failed');}}
+      for(let i=0;i<n;i++){if(!rows[row+i-1])rows[row+i-1]=[];for(let j=0;j<m;j++)rows[row+i-1][col+j-1]=values[i][j];}return this;},
+    setBackground(){return this},setFontColor(){return this},setFontWeight(){return this}};
+}
+const sheet={getLastRow:()=>rows.length,getRange:range,getMaxRows:()=>1000,setFrozenRows(){},setColumnWidth(){},setColumnWidths(){},hideColumns(){},insertRowsAfter(){}};
+const spreadsheet={getSheetByName:()=>sheet,getId:()=>'TEST_SHEET',setSpreadsheetTimeZone(v){assert.equal(v,'Asia/Kolkata')}};
+const rawProducts=()=>[{id:'P001',brand:'Prince',name:{hi:'पाइप',en:'Pipe'},unit:'piece',availability:'available',sizes:[{name:'1 inch',mrp}]}];
+const offerConfig={schemaVersion:1,offers:[]};
+const ctx=vm.createContext({console,Date,JSON,Math,Set,Map,Number,String,Array,Error,
+  SpreadsheetApp:{openById:()=>spreadsheet,getActiveSpreadsheet:()=>spreadsheet,flush(){assert(held||rows.length===1);flushes++}},
+  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)??null,setProperty(k,v){if(failProperty&&k==='PRIVATE_REGISTER_HIGH_WATER'){failProperty=false;throw Error('ack lost');}props.set(k,v)}})},
+  LockService:{getScriptLock(){return {tryLock(){assert(!held);held=true;locks++;return true},releaseLock(){assert(held);held=false}}}},
+  Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'UTF-8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()]},
+  UrlFetchApp:{fetchAll(){external++;return [rawProducts(),offerConfig].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
+  ContentService:{MimeType:{JSON:'json'},createTextOutput(s){return{setMimeType(){return JSON.parse(s)}}}}
+});
+vm.runInContext(bundle,ctx);
+vm.runInContext('setupRegister()',ctx);
+assert.equal(rows.length,1);
+const raw=JSON.stringify({version:1,requestId:'1'.repeat(32),estimate:{schemaVersion:2,reference:'VE-AAAAAAAA',createdAt:'2026-12-17T12:00:00.000Z',currency:'INR',
+  items:[{productId:'P001',brand:'Prince',size:'1 inch',occurrence:0,unit:'piece',quantity:4,unitMrpPaise:45000,amountPaise:180000}],
+  knownSubtotalPaise:180000,unpricedItems:0,discountPaise:0,netItemsPaise:180000,offer:null,delivery:{method:'pickup',feePaise:0},status:'unconfirmed'},
+  contact:{name:'=HYPERLINK("https://example.invalid")',mobile:'9876543210',address:'',note:'@note'},requestedCode:''});
+const request=JSON.parse(raw);
+const post=(v)=>{ctx.event={postData:{contents:typeof v==='string'?v:JSON.stringify(v)}};return vm.runInContext('doPost(event)',ctx)};
+const clone=v=>JSON.parse(JSON.stringify(v));
+const next=(ch,id)=>({...clone(request),requestId:ch.repeat(32),estimate:{...clone(request.estimate),reference:'VE-'+id.repeat(8)}});
+const a=post(request);assert(a.ok);assert.equal(a.reference,'VE-AAAAAAAA');assert.equal(Object.keys(a).length,5);assert(!JSON.stringify(a).includes('VE-000001'));
+assert.equal(rows[1][0],'VE-000001');assert.equal(rows[1][5][0],"'");assert.equal(rows[1][9][0],"'");assert.equal(rows[1][6],"'9876543210");assert.equal(rows[1][10],1800);assert.equal(rows[1][15],1800);
+assert.equal(rows[1][19].length,64);assert.equal(rows[1][20].length,64);assert.notEqual(rows[1][19],request.requestId);
+mrp=475;assert.deepEqual(post(request),a,'exact retry after price change returns same acknowledgment');assert.equal(rows.length,2);assert.equal(external,1);
+const b=next('2','B');assert.equal(post(b).code,'PRICE_CHANGED');assert.equal(rows.length,2);mrp=450;
+const altered=clone(request);altered.contact.note='Changed';assert.equal(post(altered).code,'REQUEST_CONFLICT');
+const collision={...clone(request),requestId:'3'.repeat(32)};assert.equal(post(collision).code,'REFERENCE_CONFLICT');
+const invalid=next('4','C');invalid.contact.mobile='1234';assert.equal(post(invalid).code,'BAD_CONTACT');
+const forged=next('5','D');forged.estimate.discountPaise=10000;forged.estimate.netItemsPaise=170000;assert.equal(post(forged).code,'PRICE_CHANGED');
+const delivery=next('6','E');delivery.estimate.delivery={method:'delivery',feePaise:null};assert.equal(post(delivery).code,'BAD_CONTACT');delivery.contact.address='नमूना गाँव';assert(post(delivery).ok);assert.equal(rows[2][0],'VE-000002');assert.equal(rows[2][14],'Pending confirmation');assert.equal(rows[2][15],'Pending confirmation');
+const failed=next('7','F');failAppend=true;assert.equal(post(failed).code,'REGISTER_UNAVAILABLE');assert.equal(rows.length,3);assert(post(failed).ok);assert.equal(rows[3][0],'VE-000003');
+const lost=next('8','G');failProperty=true;assert.equal(post(lost).code,'REGISTER_UNAVAILABLE');assert.equal(rows[4][0],'VE-000004');assert(post(lost).ok);assert.equal(rows.length,5);
+const after=next('9','H');assert(post(after).ok);assert.equal(rows[5][0],'VE-000005');
+rows.pop();const deleted=next('a','J');assert(post(deleted).ok);assert.equal(rows[5][0],'VE-000006','previous high water survives deleted row');
+const bad=next('b','K');available=false;assert.equal(post(bad).code,'DATA_UNAVAILABLE');available=true;
+assert.equal(post('{bad').code,'BAD_REQUEST');
+assert.equal(post('x'.repeat(66000)).code,'BAD_REQUEST');
+const duplicate=next('c','M');duplicate.estimate.items.push(duplicate.estimate.items[0]);assert.equal(post(duplicate).code,'BAD_REQUEST');
+const invalidItems=next('d','N');invalidItems.estimate.items[0].quantity=10000;assert.equal(post(invalidItems).code,'BAD_REQUEST');
+const code=next('e','P');code.estimate.offer={id:'FAKE',mode:'code',code:'FAKE',kind:'percent',value:1000};assert.equal(post(code).code,'PRICE_CHANGED');
+const get=vm.runInContext('doGet()',ctx);assert.deepEqual(get,{ok:true,version:1,service:'estimate-register'});
+assert(!held);assert(locks>5);assert(flushes>=6);
+console.log('Apps Script adapter: locked writes, 6 unique private numbers, retry after lost acknowledgement, collision, independent price checks, formula safety, validation and high-water protection passed.');

@@ -21,6 +21,10 @@ export function readReference(storage) {
 export function allocateReference(storage, now = new Date(), random = crypto) {
   const existing=readReference(storage);
   if(existing) return existing;
+  return writeNewReference(storage,now,random);
+}
+
+function writeNewReference(storage,now,random){
   const bytes=random.getRandomValues(new Uint8Array(5));
   let bits=0, value=0, code='';
   for(const byte of bytes){
@@ -30,6 +34,14 @@ export function allocateReference(storage, now = new Date(), random = crypto) {
   const record={number:'VE-'+code,createdAt:now.toISOString()};
   storage.setItem(referenceKey,JSON.stringify(record));
   return record;
+}
+
+// Compare and replace in a single storage write; never publish an empty reference
+// between revisions, which would allow another tab to allocate a competing one.
+export function replaceReference(storage,expected,now=new Date(),random=crypto){
+  const active=readReference(storage);
+  if(!active||active.number!==expected)throw new Error('Estimate reference changed');
+  return writeNewReference(storage,now,random);
 }
 
 // Older browsers may lack Web Locks. An IndexedDB read-write transaction
@@ -64,7 +76,15 @@ export async function ensureReference(storage) {
   const existing=readReference(storage);
   if(existing) return existing;
   const allocate=()=>allocateReference(storage);
+  return withReferenceLock(allocate);
+}
+
+function withReferenceLock(task){
   if(globalThis.navigator?.locks?.request)
-    return navigator.locks.request('ve-estimate-reference-lock-v4',allocate);
-  return indexedLock(allocate);
+    return navigator.locks.request('ve-estimate-reference-lock-v4',task);
+  return indexedLock(task);
+}
+
+export function renewReference(storage,expected){
+  return withReferenceLock(()=>replaceReference(storage,expected));
 }

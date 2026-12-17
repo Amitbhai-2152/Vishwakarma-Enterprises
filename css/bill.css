@@ -429,3 +429,25 @@ textarea,#delivery input:not([type=radio]){display:block;width:100%;border:1px s
  .net-row{border:1px solid #879b94}
  .net-row strong{font-size:17pt}
 }
+
+/* Phase 4 registration is a clear, explicit customer action. */
+.register-panel{padding:16px;margin:16px 0;border:1px solid #c9dbec;border-radius:15px;background:#f4f8fd}
+.register-heading{display:flex;align-items:center;gap:9px;font-size:16px;line-height:1.4;color:#174b81}
+.register-heading svg{padding:4px;box-sizing:content-box;background:#e0ebfa;border-radius:9px}
+#actions .register-panel p{font-size:14px;line-height:1.6;margin:10px 0;color:#435b75}
+.register-panel small{display:block;color:#526680;font-size:12px;line-height:1.5;margin-top:9px}
+.register-panel.registered{border-color:#bddcca;background:#edf8f1}
+.register-panel.registered .register-heading{color:#155c43}
+.register-panel.registered .register-heading svg{background:#d6eddf}
+.register-button{background:#175d8e}
+.register-button:hover{background:#11476e}
+@media screen and (max-width:570px){.register-panel{padding:13px}.register-heading{font-size:15px}}
+
+/* One clear primary action; keep all Hindi words legible on narrow phones. */
+#actions .send{min-height:58px;display:flex;align-items:center;justify-content:center;gap:10px;
+  text-align:center;font-weight:750;line-height:1.4;padding:14px 12px;box-shadow:0 4px 12px #08704826;
+  background:#087048;color:white}
+#actions .send:hover:not(:disabled){background:#07593b}
+#actions .send:focus-visible{outline:3px solid #146b3d;outline-offset:3px}
+#actions .send:disabled{opacity:.8;cursor:wait}
+#actions .send svg{flex:none}
