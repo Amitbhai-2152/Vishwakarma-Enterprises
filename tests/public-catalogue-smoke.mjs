@@ -101,7 +101,18 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-2"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-2"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-3"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
+
+const bill = read("js/bill.js");
+const billStyle = read("css/bill.css");
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-3/);
+assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-3['"]\)/);
+assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
+assert.match(read("js/bill-art.js"), /export function illustration/);
+assert.match(read("js/bill-pdf.js"), /application\/pdf/);
+assert.match(billStyle, /prefers-reduced-motion:\s*reduce/);
+assert.match(billStyle, /prefers-reduced-motion:\s*no-preference/);
+console.log("Invoice export and motion assets passed.");
