@@ -12,8 +12,8 @@
   const unitName=product=>units[unitKey(product)][lang()];
   const unitPerLabel=product=>unitPer[unitKey(product)][lang()];
   const money=value=>{const n=Number(value);return Number.isFinite(n)&&n>0?`₹${n.toLocaleString("en-IN",{maximumFractionDigits:2})}`:"—"};
-  const safeQuantity=value=>Math.max(1,Math.floor(Number(value)||1));
-  const selectedVariant=()=>{const buttons=[...document.querySelectorAll(".size-option")],active=buttons.findIndex(b=>b.classList.contains("active")),sizes=currentProduct?.sizes||[];return sizes[active]||null};
+  const safeQuantity=value=>Math.min(9999,Math.max(1,Math.floor(Number(value)||1)));
+  const selectedVariant=()=>{const buttons=[...document.querySelectorAll(".size-option")],active=Number(buttons.find(b=>b.classList.contains("active"))?.dataset.sizeIndex),sizes=currentProduct?.sizes||[];return sizes[active]||null};
   const variantName=()=>{const variant=selectedVariant();return variant&&typeof variant==="object"?String(variant.name??variant.size??""):String(variant??"")};
   const variantMrp=()=>{const variant=selectedVariant(),value=currentProduct?.sizes?.length&&!variant?0:variant&&typeof variant==="object"?Number(variant.mrp):Number(currentProduct?.mrp);return Number.isFinite(value)&&value>0?value:0};
   const getCustomer=()=>{const form=document.getElementById("customer-enquiry-form");if(!form)return customer;const fd=new FormData(form);customer={name:String(fd.get("customerName")||"").trim(),mobile:String(fd.get("customerMobile")||"").replace(/\D/g,"").slice(0,10),address:String(fd.get("customerAddress")||"").trim()};return customer};
@@ -22,7 +22,7 @@
   const setError=message=>{const error=document.querySelector(".customer-form-error");if(error)error.textContent=message};
   const saveToSheet=()=>{const c=getCustomer(),params=new URLSearchParams({name:c.name,mobile:c.mobile,address:c.address,product:currentProduct?.name?.[lang()]||currentProduct?.name?.en||currentProduct?.id||"",size:variantName(),quantity:String(quantity),unit:unitKey(currentProduct),mrpPerUnit:String(variantMrp()),totalMrp:String(variantMrp()*quantity),language:lang()});let beacon=document.getElementById("sheet-enquiry-beacon");if(!beacon){beacon=document.createElement("img");beacon.id="sheet-enquiry-beacon";beacon.alt="";beacon.setAttribute("aria-hidden","true");beacon.style.cssText="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none";document.body.appendChild(beacon)}beacon.src=`${SHEET_URL}?${params.toString()}`;return true};
   const openWhatsApp=()=>{const message=buildMessage();window.location.href=`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(message)}`};
-  const sendEnquiry=event=>{event.preventDefault();const form=document.getElementById("customer-enquiry-form"),t=text();getCustomer();if(currentProduct.sizes.length&&!selectedVariant()){setError(lang()==="hi"?"कृपया साइज़ चुनें।":"Choose a size first.");document.querySelector(".size-option")?.focus();return}if(form&&!form.checkValidity()){setError((!customer.name||!customer.mobile||!customer.address)?t.required:t.mobileError);form.reportValidity();return}if(customer.mobile.length!==10){setError(t.mobileError);form.elements.customerMobile?.focus();return}const button=event.currentTarget;button.classList.add("is-sending");button.textContent=t.sending;setError("");saveToSheet();setTimeout(openWhatsApp,200)};
+  const sendEnquiry=event=>{event.preventDefault();if(!document.querySelector(".quantity-input")?.reportValidity())return;const form=document.getElementById("customer-enquiry-form"),t=text();getCustomer();if(currentProduct.sizes.length&&!selectedVariant()){setError(lang()==="hi"?"कृपया साइज़ चुनें।":"Choose a size first.");document.querySelector(".size-option")?.focus();return}if(form&&!form.checkValidity()){setError((!customer.name||!customer.mobile||!customer.address)?t.required:t.mobileError);form.reportValidity();return}if(customer.mobile.length!==10){setError(t.mobileError);form.elements.customerMobile?.focus();return}const button=event.currentTarget;button.classList.add("is-sending");button.textContent=t.sending;setError("");saveToSheet();setTimeout(openWhatsApp,200)};
   const ensureForm=card=>{
     let form=card.querySelector("#customer-enquiry-form");
     if(!form){
@@ -42,15 +42,24 @@
     let mrpBox=card.querySelector(".product-detail-mrp");
     if(mrpBox){mrpBox.innerHTML=`<span>${unitPerLabel(product)}</span><strong>${money(mrp)}</strong>`;mrpBox.setAttribute("aria-label",`${unitPerLabel(product)}: ${money(mrp)}`)}
     let control=card.querySelector(".quantity-control");
-    if(!control){control=document.createElement("div");control.className="quantity-control";(mrpBox||card.querySelector(".product-meta"))?.insertAdjacentElement("afterend",control)}
+    if(!control){control=document.createElement("div");control.className="quantity-control";(card.querySelector(".size-options")||mrpBox||card.querySelector("h1"))?.insertAdjacentElement("afterend",control)}
     const u=unitName(product);
-    control.innerHTML=`<span class="quantity-label">${t.quantity}</span><div class="quantity-stepper"><button type="button" class="quantity-btn quantity-minus" aria-label="${t.minus}">−</button><input class="quantity-input" type="number" min="1" step="1" inputmode="numeric" value="${quantity}" aria-label="${t.quantity}"><button type="button" class="quantity-btn quantity-plus" aria-label="${t.plus}">+</button></div><span class="quantity-unit">${t.total}: <strong>${money(mrp*quantity)}</strong> <span aria-hidden="true">(${unitPerLabel(product)}: ${money(mrp)})</span></span>`;
+    const priceText=mrp>0
+      ? `${t.total}: <strong>${money(mrp*quantity)}</strong> <span aria-hidden="true">(${unitPerLabel(product)}: ${money(mrp)})</span>`
+      : product.sizes.length && !selectedVariant()
+        ? (lang()==='hi'?'पहले साइज़ चुनें।':'Select a size first.')
+        : (lang()==='hi'?'दाम दुकान से पूछें।':'Ask the shop for the price.');
+    control.innerHTML=`<span class="quantity-label">${t.quantity}</span><div class="quantity-stepper"><button type="button" class="quantity-btn quantity-minus" aria-label="${t.minus}">−</button><input class="quantity-input" type="number" min="1" max="9999" required step="1" inputmode="numeric" value="${quantity}" aria-label="${t.quantity}"><button type="button" class="quantity-btn quantity-plus" aria-label="${t.plus}">+</button></div><span class="quantity-unit">${priceText}</span>`;
     const field=control.querySelector(".quantity-input");
     control.querySelector(".quantity-minus").addEventListener("click",()=>{getCustomer();quantity=safeQuantity(quantity-1);render(currentProduct)});
     control.querySelector(".quantity-plus").addEventListener("click",()=>{getCustomer();quantity=safeQuantity(quantity+1);render(currentProduct)});
-    field.addEventListener("change",()=>{getCustomer();quantity=safeQuantity(field.value);render(currentProduct)});
+    field.addEventListener("input",()=>{
+      if(!field.validity.valid)return;
+      quantity=Number(field.value);
+      if(mrp>0)control.querySelector(".quantity-unit strong").textContent=money(mrp*quantity);
+    });
     ensureForm(card);
-    window.veSlip?.mount(card,product,()=>quantity);
+    window.veSlip?.mount(card,product);
     const enquiry=document.getElementById("product-enquiry");
     if(enquiry&&!enquiry.dataset.sheetWhatsappBound){enquiry.addEventListener("click",sendEnquiry);enquiry.dataset.sheetWhatsappBound="true"}
   };

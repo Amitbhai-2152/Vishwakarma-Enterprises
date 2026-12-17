@@ -28,7 +28,7 @@
     }
     link.textContent = hi() ? 'मेरी पर्ची (' + total + ')  ·  बिल देखें →' : 'My list (' + total + ')  ·  View bill →';
   }
-  function mount(card, product, getQuantity) {
+  function mount(card, product) {
     const form = card.querySelector('#customer-enquiry-form');
     if (!form || card.querySelector('#ve-add')) return;
     const group = document.createElement('div');
@@ -52,6 +52,8 @@
     let locked = false;
     add.onclick = () => {
       if (locked) return;
+      const field = card.querySelector('.quantity-input');
+      if (!field?.reportValidity()) return;
       const index = Number(card.querySelector('.size-option.active')?.dataset.sizeIndex);
       const sizes = product.sizes || [];
       if (sizes.length && !sizes[index]) {
@@ -63,7 +65,7 @@
       const size = variant?.name || '';
       const row = {id: String(product.id), brand: String(product.brand || ''), size,
         occurrence: sizes.slice(0,index).filter(s => s.name === size).length,
-        unit: product.unit, name: product.name, qty: getQuantity(), price: variant ? variant.mrp : product.mrp};
+        unit: product.unit, name: product.name, qty: Number(field.value), price: variant ? variant.mrp : product.mrp};
       try {
         const list = read();
         const match = list.find(r => ['id','brand','size','occurrence','unit'].every(k => r[k] === row[k]));

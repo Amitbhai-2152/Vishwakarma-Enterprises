@@ -70,7 +70,7 @@ assert.match(detail, /escapeHTML\(row\.value\)/, "technical specification values
 assert.match(detail, /availabilityKey/, "the detail page must render product availability");
 assert.match(detail, /product-placeholder\.svg/, "the detail page must use the neutral image placeholder");
 
-assert.match(productHtml, /js\/product\.js\?v=20261206-1/, "the detail page must load the current product script");
+assert.match(productHtml, /js\/product\.js\?v=20261217-2/, "the detail page must load the current product script");
 assert.match(productHtml, /css\/pages\.css\?v=20261206-1/, "the detail page must load the current styles");
 assert.match(listingHtml, /js\/products\.js\?v=20261206-1/, "the catalogue page must load the current product script");
 assert.match(homeHtml, /js\/products\.js\?v=20261206-1/, "the home page must load the current product script");
@@ -94,3 +94,14 @@ assert.match(detailCss, /\.product-family-switcher/, "brand choices on product d
 assert.match(pagesCss, /\.family-brand-option/, "brand choices in catalogue cards must have visible interactive styling");
 assert.match(detail, /product-repository\.js\?v=20261206-1/, "product detail script must load the current repository normalizer");
 console.log("Public product catalogue smoke tests passed.");
+
+// The catalogue, detail page and receipt must load matching shopping-list assets.
+const cartHtml = read("cart.html");
+for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
+  assert.match(html, /src="js\/slip\.js\?v=20261217-2"/);
+}
+assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-2"/);
+assert.match(read("css/bill.css"), /@media print/);
+assert.match(read("js/slip.js"), /cart\.html/);
+console.log("Shopping list entry points passed.");
