@@ -101,7 +101,7 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-15"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-16"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
@@ -299,7 +299,10 @@ assert.doesNotMatch(bill,/दुकान से लेंगे/);
 assert.match(bill,/if\(demo\|\|staging&&!testWhatsApp\|\|!requireRegistered\(\)\)return/);
 assert.match(bill,/WhatsApp पर ऑर्डर भेजें/);
 assert.doesNotMatch(bill,/data-register(?:[\s=>])/);
-assert.match(bill,/if\(!await registerCurrent\(b\)\)return/);
+assert.doesNotMatch(bill,/data-revise(?:[\s=>])/);
+assert.match(bill,/if\(revisionNeeded\(\)&&!await reviseReference\(b\)\)return/);
+assert.match(bill,/if\(!acknowledged&&registration\?\.conflict&&canIssue\(\)\)/);
+assert.match(bill,/finally\{orderInFlight=false;\}/);
 assert.match(bill,/function canExport\(\)\{return canIssue\(\)&&!revisionNeeded\(\);\}/);
 assert.match(bill,/if\(demo\|\|staging&&!testWhatsApp\)\{/);
 assert.match(read("js/bill-pdf.js"),/b\.discountValue/);
