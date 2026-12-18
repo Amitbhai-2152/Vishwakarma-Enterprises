@@ -1,10 +1,11 @@
 // Production-only feature flag: owner supplies the NEW production tracking /exec
 // URL after separate read-only setup verification. Empty means no tracking traffic.
-export const TRACKING_ENDPOINT = '';
+export const TRACKING_ENDPOINT = 'https://script.google.com/macros/s/AKfycbwcmA1aQVSjSCPoN_2XqneYub_MQTVUD7Qb6SdjRVnd7GP-QgQh6bzffd7yAvQ8HrVl/exec';
 export const TRACKING_MODE = 'PRODUCTION';
 const root='/Vishwakarma-Enterprises/';
 const host='https://amitbhai-2152.github.io';
 const excluded=new Set([
+  'https://script.google.com/macros/s/AKfycbw7XSxEnLwgd8_GqG0zqnQjQmsm40t9MNJ74MGN9rdZZz6-29VCQ-pd0J7wS2GpL1mS/exec',
   'https://script.google.com/macros/s/AKfycbwgEaTa6nFcDPZeGTFrjcDvcysjw_TzGc5W7DXWYg-LvpvInF-0QUqbCMTu-nfn_dI4sQ/exec',
   'https://script.google.com/macros/s/AKfycbyeSR0naFflDahxOgoua1HZFDUiw-Hbg7z4KTfaVnx8-8hh4fqcqvdTASi0L4SdiZ_jRQ/exec',
   'https://script.google.com/macros/s/AKfycbyS_TyC3UeD6q8qKuU-cPwBNnjFibHpZRyaj1Utz2b3l4hKbcHF-J6oP6rrzLoId9c/exec',
