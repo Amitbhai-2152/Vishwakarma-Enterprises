@@ -7,11 +7,16 @@ import {validateOfferDisplay,publicCouponRules} from './offer-visibility.js?v=20
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-4-vis';
 import {REGISTER_ENDPOINT,isProductionRegisterPage} from './register-config.js?v=20261217-17';
 import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=20261217-11';
+import {trackingEnabled} from './tracking-config.js';
+import {createTrackingStore,createTransport,trackingLink,savedListLink,finishTrackingBeforeWhatsApp} from './tracking-client.js';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
 const $ = selector => document.querySelector(selector);
 const query=new URLSearchParams(location.search);
 const demo=query.get('offer-demo')==='1';
 const staging=!demo&&!isProductionRegisterPage(location);
+let trackingStore=null;
+try{if(!demo&&!staging&&trackingEnabled(location,'cart'))trackingStore=createTrackingStore({storage:localStorage,transport:createTransport({timeout:3500})});}catch{}
+const trackingJobs=new Map();
 const registerDemo=demo&&query.get('register-demo')==='1';
 const registryEnabled=registerDemo||!demo&&!staging&&REGISTER_ENDPOINT!=='';
 let registration=null;
@@ -226,6 +231,30 @@ function orderButton(){
   if(demo&&!registerDemo)return '';
   return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button>`;
 }
+function trackingPanel(){
+  if(!trackingStore||!registered()||revisionNeeded()||stage!==2)return '';
+  const ref=estimate.number,entry=trackingStore.read(ref),job=trackingJobs.get(ref);
+  const ready=entry?.state==='ready',pending=!!job;
+  return `<div id="tracking-panel" class="tracking-panel" data-state="${ready?'ready':'pending'}" aria-live="polite">
+    <strong>${ready?icon('check')+t('मेरा ऑर्डर तैयार है','Tracking link ready'):pending?'<span class="tracking-dot" aria-hidden="true"></span>'+t('ट्रैकिंग लिंक बन रहा है…','Preparing tracking link…'):t('ट्रैकिंग लिंक','Tracking link')}</strong>
+    <p>${ready?t('इस फोन से बिना खाते के ऑर्डर की स्थिति देखें।','Check status from this device without an account.'):pending?t('आपकी पर्ची दर्ज हो चुकी है। लिंक अलग से तैयार हो रहा है।','Your estimate is registered. Tracking is being prepared separately.'):t('पर्ची दर्ज है। लिंक के लिए दोबारा कोशिश करें।','Your estimate is registered. Retry the tracking link separately.')}</p>
+    ${ready?`<button class="primary" data-track-open>${t('मेरा ऑर्डर देखें','View my order')}${icon('next')}</button>`:`<button class="plain" data-track-retry ${pending?'disabled':''}>${t('लिंक फिर बनाएँ','Retry tracking link')}</button>`}
+  </div>`;
+}
+function updateTrackingPanel(ref){
+  if(estimate?.number!==ref||stage!==2||!registered()||revisionNeeded())return;
+  const panel=$('#tracking-panel');if(panel)panel.outerHTML=trackingPanel();
+}
+function beginTracking(){
+  if(!trackingStore||!registered()||revisionNeeded()||!registration?.ack)return;
+  const ref=estimate.number,ack=registration.ack,proof=registration.requestId;
+  if(trackingJobs.has(ref))return trackingJobs.get(ref);
+  if(trackingStore.read(ref)?.state==='ready')return Promise.resolve();
+  // Independent from registration and message preview. The same proof and
+  // token are reserved first; a lost response can never rotate the token.
+  const work=trackingStore.provision(ack,ref,proof).finally(()=>{trackingJobs.delete(ref);updateTrackingPanel(ref);});
+  trackingJobs.set(ref,work);updateTrackingPanel(ref);return work;
+}
 function sampleRegistrationPanel(){
   if(!registerDemo||!registered())return '';
   return `<div class="register-panel registered"><div class="register-heading">${icon('check')}<strong>${t('नमूना पर्ची दर्ज हो गई','Sample registered')}</strong></div><a class="plain" href="register-demo.html">${t('दुकान का नमूना रजिस्टर देखें','View sample owner register')}</a></div>`;
@@ -343,6 +372,7 @@ function options(info) {
   return `${head(3,t('बिल जाँच लें','Review your estimate'))}
     <p>${demo||staging?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
     ${orderButton()}
+    ${trackingPanel()}
     ${sampleRegistrationPanel()}
     ${printButton()}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
     ${registered()&&(!demo||registerDemo)?`<details id="message"><summary>${demo||staging?t('नमूना WhatsApp मैसेज देखें','View sample WhatsApp message'):t('मैसेज देखें या कॉपी करें','View or copy message')}</summary>
@@ -369,6 +399,7 @@ function show() {
   $('#back').innerHTML = icon('back')+(demo?t('नमूने से बाहर','Exit demo'):t('सामान देखें','Browse products'));
   $('#back').href=demo?'cart.html':'products.html';
   $('#locale').textContent = t('English','हिन्दी');
+  $('#my-orders').hidden=!trackingStore;if(trackingStore){$('#my-orders').textContent=t('मेरे ऑर्डर','My orders');$('#my-orders').href=savedListLink();}
   document.title = t('मेरी पर्ची','My list')+' · Vishwakarma Enterprises';
   $('#steps').innerHTML = list.length ? [t('पर्ची','My list'),t('डिलीवरी','Delivery'),t('बिल','Review')].map((s,i)=>
     `<div ${i===stage?'aria-current="step"':''} class="${i<=stage?'on':''}"><span>${i<stage?icon('check'):i+1}</span>${s}</div>`).join('') : '';
@@ -746,6 +777,8 @@ document.addEventListener('click',async e=>{
   const d = b.dataset;
   if (b.id==='jump') return reveal($('#actions'));
   if (busy||orderInFlight) return;
+  if ('trackRetry' in d&&trackingStore){void beginTracking()?.catch(()=>{});return;}
+  if ('trackOpen' in d&&trackingStore&&registered()&&!revisionNeeded()){const entry=trackingStore.read(estimate.number);if(entry?.state==='ready')location.assign(trackingLink(entry.token));return;}
   if ('removeOffer' in d && stage===0){requestedCode='';show();return;}
   if ('publicCode' in d && stage===0){
     if(offerVerified&&publicCouponRules(rules).some(rule=>rule.code===d.publicCode))applyCode(d.publicCode);
@@ -894,6 +927,12 @@ document.addEventListener('click',async e=>{
       notice(t('टेस्ट पर्ची दर्ज हुई। WhatsApp मैसेज नीचे देखें।','Test estimate registered. Preview the WhatsApp message below.'));
       const preview=$('#message');if(preview){preview.open=true;preview.scrollIntoView({block:'nearest'});}
       return;
+    }
+    if(trackingStore&&registration?.ack){
+      const ref=estimate.number;
+      const done=waitingButton($('[data-send]')||b,t('ऑर्डर तैयार हो रहा है…','Preparing order…'));
+      try{await finishTrackingBeforeWhatsApp(()=>beginTracking(),3500);}finally{done();}
+      if(estimate?.number!==ref||!registered()||!canIssue()||revisionNeeded()||readReference(refStorage)?.number!==ref||JSON.stringify(read())!==JSON.stringify(list))return;
     }
     notice();
     const url = 'https://wa.me/918709820193?text='+encodeURIComponent(message());
