@@ -1,5 +1,5 @@
 # Phase 7E — production tracking activation
-**Do not merge this draft yet.** Production tracking is disabled by default in `js/tracking-config.js`; no request will be sent to a production or TEST tracking endpoint from this build until the new URL is verified and set. Existing WhatsApp, estimate registration, discount rules, contact form, and shop sequence stay unchanged.
+**Owner-controlled release only.** The production tracking URL supplied by the owner returned the expected PRODUCTION health response and is configured in `js/tracking-config.js` on the draft. The canonical public site can use it only after the owner merges and deploys this draft. Preview hosts cannot use it; an empty endpoint disables tracking. Existing WhatsApp, estimate registration, discount rules, contact form, and shop sequence stay unchanged.
 
 ## First: admin Orders production setup
 Complete the separate production Orders bridge (see the admin repository's `apps-script/ORDERS-PRODUCTION-SETUP.md`) so the actual production spreadsheet has the original Estimate Register and Order Activity tabs. Keep the spreadsheet restricted. Do not use TEST, do not create fake production records, and do not replace the existing registration Apps Script.
