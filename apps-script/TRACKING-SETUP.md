@@ -1,5 +1,7 @@
 # Vishwakarma Enterprises — Phase 7B (TEST only)
 
+For Phase 7E production setup, use [TRACKING-PRODUCTION-SETUP.md](TRACKING-PRODUCTION-SETUP.md) instead. Do not reuse this TEST script or its deployment.
+
 **Do not merge this draft or connect the public checkout yet.** This does not
 replace either existing Apps Script project. It reads the existing TEST Estimate
 Register and Order Activity tabs, and can write only to a new Tracking Access tab.
