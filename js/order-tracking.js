@@ -1,19 +1,22 @@
-'use strict';
-// Phase 7A: isolated design preview. No API calls, customer data, credentials,
-// persistent storage, or writes. Only an explicit demo=1 can render sample data.
+import {createTrackingStore,createTransport,validToken,trackingLink,savedListLink} from './tracking-client.js';
 const $=id=>document.getElementById(id);
-const qs=new URLSearchParams(location.search);
-const demo=qs.get('demo')==='1' && !location.hash;
+import {trackingEnabled} from './tracking-config.js';
+const enabled=trackingEnabled(location,'track');
+let token=enabled?location.hash.slice(1):'';
+let routeRevision=0;
+// Lookup remains available even if persistent browser storage is blocked.
+let storage;try{storage=localStorage;}catch{storage={getItem(){throw Error('STORAGE')},setItem(){throw Error('STORAGE')},removeItem(){throw Error('STORAGE')},get length(){return 0;}};}
+const store=enabled?createTrackingStore({storage,transport:createTransport()}):null;
 const COPY={
  hi:{
  location:'कजपा, औरंगाबाद · बिहार',heading:'मेरा ऑर्डर',subheading:'अपने ऑर्डर की जानकारी आसानी से देखें।',myOrders:'मेरे ऑर्डर',
  notLive:'ऑर्डर ट्रैकिंग अभी शुरू नहीं हुई है।',notLiveText:'यह सुविधा अभी तैयार हो रही है। उपलब्ध होने पर दुकान से मिला निजी लिंक खोलें।',viewDemo:'नमूना देखें',
- preview:'डिज़ाइन नमूना · वास्तविक ऑर्डर नहीं',previewText:'सभी विवरण काल्पनिक हैं। कोई जानकारी Google Sheets या WhatsApp पर नहीं भेजी जाएगी।',tryDemo:'नमूना बदलें',reset:'फिर से शुरू करें',methodLabel:'सामान प्राप्त करने का तरीका',methodLabelShort:'प्राप्त करने का तरीका',stateLabel:'ऑर्डर की स्थिति',
+ tryDemo:'नमूना बदलें',reset:'फिर से शुरू करें',methodLabel:'सामान प्राप्त करने का तरीका',methodLabelShort:'प्राप्त करने का तरीका',stateLabel:'ऑर्डर की स्थिति',
  current:'अभी की स्थिति',lastUpdate:'आखिरी बदलाव',refresh:'फिर से देखें',refreshing:'देख रहे हैं…',progress:'ऑर्डर की यात्रा',details:'ऑर्डर की जानकारी',reference:'ऑर्डर रेफरेंस',copy:'कॉपी',registered:'अनुरोध दर्ज हुआ',
  saveTitle:'बाद में भी स्थिति देखें',saveText:'लिंक अपने फोन में रख लें। दोबारा देखने के लिए खाते की जरूरत नहीं होगी।',saveButton:'नमूना लिंक कॉपी करें',saveDevice:'मेरे ऑर्डर में रखें',savedDevice:'मेरे ऑर्डर में रखा गया',privateNote:'असली निजी लिंक किसी अनजान व्यक्ति को न भेजें।',
  helpTitle:'कोई सहायता चाहिए?',helpText:'ऑर्डर रेफरेंस बताकर दुकान से स्थिति पूछ सकेंगे।',support:'सहायता का नमूना',retry:'दोबारा कोशिश करें',returnSample:'नमूना ऑर्डर देखें',footerNote:'ऑर्डर की स्थिति, भुगतान की रसीद नहीं है।',
  delivery:'होम डिलीवरी',pickup:'दुकान से प्राप्त करें', UNCONFIRMED:'दुकान की पुष्टि बाकी',CONFIRMED:'ऑर्डर पक्का हुआ',READY:'सामान तैयार है',OUT_FOR_DELIVERY:'सामान भेज दिया गया',COMPLETED:'ऑर्डर पूरा हुआ',CANCELLED:'ऑर्डर रद्द हुआ',
- unconfirmedMsg:'आपका अनुरोध दर्ज हो गया है। दुकान कीमत और उपलब्धता देखकर ऑर्डर की पुष्टि करेगी। अगर WhatsApp संदेश अभी नहीं भेजा है, तो पहले उसे भेजें।',
+ unconfirmedMsg:'आपका अनुरोध दर्ज हो गया है। दुकान कीमत और उपलब्धता देखकर पुष्टि करेगी। अगर WhatsApp संदेश अभी नहीं भेजा है, तो उसे भेजें।',
  confirmedMsg:'दुकान ने आपके ऑर्डर की पुष्टि कर दी है। अब सामान तैयार किया जा रहा है।',
  readyMsg:'आपका सामान तैयार है। दुकान से प्राप्त करने के लिए संपर्क करें।',
  dispatchedMsg:'आपका सामान डिलीवरी के लिए निकल चुका है। समय की जानकारी के लिए दुकान से संपर्क करें।',
@@ -28,7 +31,7 @@ const COPY={
  en:{
  location:'Kajpa, Aurangabad · Bihar',heading:'My order',subheading:'Check your order status without an account.',myOrders:'My orders',
  notLive:'Order tracking is not live yet.',notLiveText:'This feature is being prepared. When available, open the private link provided by the shop.',viewDemo:'View sample',
- preview:'Design preview · Not a real order',previewText:'All details are fictional. Nothing is sent to Google Sheets or WhatsApp.',tryDemo:'Try sample states',reset:'Reset sample',methodLabel:'Fulfilment method',methodLabelShort:'Fulfilment',stateLabel:'Order status',
+ tryDemo:'Try sample states',reset:'Reset sample',methodLabel:'Fulfilment method',methodLabelShort:'Fulfilment',stateLabel:'Order status',
  current:'Current status',lastUpdate:'Last change',refresh:'Refresh',refreshing:'Checking…',progress:'Order progress',details:'Order details',reference:'Order reference',copy:'Copy',registered:'Request registered',
  saveTitle:'Check again later',saveText:'Keep the link on your phone. You will not need an account to view it again.',saveButton:'Copy sample link',saveDevice:'Keep in My orders',savedDevice:'Kept in My orders',privateNote:'Do not share an actual private link with strangers.',
  helpTitle:'Need some help?',helpText:'You will be able to contact the shop with your order reference.',support:'Preview help',retry:'Try again',returnSample:'View sample order',footerNote:'Order status is not a payment receipt.',
@@ -42,19 +45,19 @@ const COPY={
  savedTitle:'My orders',savedText:'This sample list lasts only while this page is open. In the live feature, you will be able to keep private links on your device.',savedEmpty:'No sample orders saved yet.',viewSaved:'Open sample order',clearSaved:'Clear sample list',supportTitle:'Contact the shop',supportText:'In the live feature, you can contact the shop using your order reference. This preview does not send any message.',supportCopied:'Sample message copied.',sampleMessage:'Hello, I would like to check the status of sample order VE-DEMO7A01.',close:'Close',savedOpenLabel:'Open My orders',
  }
 };
-const ref='VE-DEMO7A01'; // intentionally not a valid production reference
-const validMethods=['delivery','pickup'];
-const statesFor=m=>['UNCONFIRMED','CONFIRMED',m==='pickup'?'READY':'OUT_FOR_DELIVERY','COMPLETED','CANCELLED','LOADING','ERROR','INVALID'];
-let lang=qs.get('lang')==='en'?'en':'hi',method=validMethods.includes(qs.get('method'))?qs.get('method'):'delivery';
-let state=statesFor(method).includes(qs.get('state'))?qs.get('state'):'CONFIRMED';
-let saved=null,checking=false,refreshTimer=0,toastTimer=0,returnFocus=null;
+
+Object.assign(COPY.hi,{savedText:'इस फोन में आपके निजी ऑर्डर लिंक सेव हैं। इन्हें किसी से साझा न करें।',savedEmpty:'इस फोन में कोई ऑर्डर सेव नहीं है। अपना निजी लिंक खोलें या ऑर्डर करें।',viewSaved:'ऑर्डर देखें',saveButton:'निजी लिंक कॉपी करें',support:'रेफरेंस कॉपी करें',copyFallback:'नीचे दिया टेक्स्ट चुनकर कॉपी करें।',copied:'रेफरेंस कॉपी हुआ।',copiedLink:'निजी लिंक कॉपी हो गया।',saved:'लिंक इस ब्राउज़र में रखा गया।',refreshDone:'स्थिति अपडेट हुई।',returnSample:'मेरे ऑर्डर',backCart:'पर्ची देखें',pendingLink:'लिंक की पुष्टि बाकी',retryLink:'लिंक फिर बनाएँ',forget:'इस फोन से हटाएँ',forgetConfirm:'इस फोन से निजी लिंक हटाना है? अगर कॉपी नहीं है, तो दोबारा स्थिति नहीं देख पाएँगे। ऑर्डर रद्द नहीं होगा।',forgetYes:'लिंक हटाएँ',forgetNo:'रहने दें',removed:'इस फोन से लिंक हट गया।',linkFailed:'लिंक नहीं बन सका। बाद में फिर कोशिश करें।',keepFailed:'लिंक इस ब्राउज़र में नहीं रख पाए। इसे कॉपी करके सुरक्षित रखें।',amountCancelledText:'रद्द ऑर्डर की कोई देय राशि यहाँ नहीं दिखाई जाती।',helpText:'सहायता के लिए दुकान को अपना ऑर्डर रेफरेंस बताएं। कॉल: 90060 73802।',privateNote:'निजी लिंक रखने वाला व्यक्ति सीमित ऑर्डर स्थिति देख सकता है। निजी रूप से रखें।'});
+Object.assign(COPY.en,{savedText:'Your private order links are saved in this browser. Do not share them.',savedEmpty:'No orders saved on this device. Open your private link or place an order.',viewSaved:'View order',saveButton:'Copy private link',support:'Copy reference',copyFallback:'Select and copy the text below.',copied:'Reference copied.',copiedLink:'Private link copied.',saved:'Link kept in this browser.',refreshDone:'Status refreshed.',returnSample:'My orders',backCart:'View estimate',pendingLink:'Tracking setup pending',retryLink:'Retry tracking setup',forget:'Remove from this device',forgetConfirm:'Remove this private link from this device? Without a copy, you may lose tracking access. This does not cancel the order.',forgetYes:'Remove link',forgetNo:'Keep link',removed:'Link removed from this device.',linkFailed:'Tracking setup could not be confirmed. Try again later.',keepFailed:'Could not save the link in this browser. Copy it and keep it private.',amountCancelledText:'No amount due is shown for a cancelled order.',helpText:'Tell the shop your order reference if you need help. Call 90060 73802.',privateNote:'Anyone with the private link can see limited order status. Keep it private.'});
+Object.assign(COPY.hi,{backHome:'दुकान देखें',notLive:'ऑर्डर ट्रैकिंग अभी उपलब्ध नहीं है।',notLiveText:'अपनी पर्ची या ऑर्डर रेफरेंस के साथ दुकान से संपर्क करें।'});
+Object.assign(COPY.en,{backHome:'Browse shop',notLive:'Order tracking is not available yet.',notLiveText:'Contact the shop with your estimate or order reference.'});
+let lang='hi',record=null,busy=false,refreshTimer=0,toastTimer=0,returnFocus=null,problem='LOADING',lastCheck=0;
+try{lang=localStorage.getItem('ve-language')==='en'?'en':'hi';}catch{}
 const t=k=>COPY[lang][k]||k;
-const text=(id,value)=>{$(id).textContent=value};
+const text=(id,v)=>{$(id).textContent=v};
 const el=(tag,txt='',cls='')=>{const n=document.createElement(tag);n.textContent=txt;if(cls)n.className=cls;return n;};
-const replace=(node,...children)=>{node.textContent='';for(const child of children)node.appendChild(child);};
-const money=paise=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(paise/100);
-const iso=['2026-12-18T04:30:00Z','2026-12-18T04:45:00Z','2026-12-18T05:15:00Z','2026-12-18T06:15:00Z'];
-function formatDate(value){return new Intl.DateTimeFormat(lang==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(new Date(value))+' IST';}
+const replace=(node,...children)=>{node.textContent='';for(const c of children)node.appendChild(c);};
+const money=paise=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:2}).format(paise/100);
+const formatDate=v=>new Intl.DateTimeFormat(lang==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(new Date(v))+' IST';
 const tone={UNCONFIRMED:'amber',CONFIRMED:'green',READY:'green',OUT_FOR_DELIVERY:'blue',COMPLETED:'green',CANCELLED:'red'};
 const message={UNCONFIRMED:'unconfirmedMsg',CONFIRMED:'confirmedMsg',READY:'readyMsg',OUT_FOR_DELIVERY:'dispatchedMsg',COMPLETED:'completedMsg',CANCELLED:'cancelledMsg'};
 const paths={
@@ -65,129 +68,120 @@ const paths={
  COMPLETED:'<circle cx="12" cy="12" r="10"/><path d="m7 12 3.5 3.5L17 8"/>',
  CANCELLED:'<circle cx="12" cy="12" r="10"/><path d="m8 8 8 8m0-8-8 8"/>'
 };
+
 function syncText(){
  document.documentElement.lang=lang;document.title=t('heading')+' · Vishwakarma Enterprises';
  for(const n of document.querySelectorAll('[data-t]'))n.textContent=t(n.dataset.t);
  $('language').querySelector('b').textContent=lang==='hi'?'English':'हिन्दी';
  $('language').setAttribute('aria-label',lang==='hi'?'Switch to English':'हिन्दी में देखें');
- $('savedOpen').setAttribute('aria-label',t('savedOpenLabel'));$('copyRef').setAttribute('aria-label',t('copy')+' · '+t('reference'));
+ $('savedOpen').setAttribute('aria-label',t('savedOpenLabel'));
+ $('copyRef').setAttribute('aria-label',t('copy')+' · '+t('reference'));
  $('closeModal').setAttribute('aria-label',t('close'));
 }
-function syncControls(){
- for(const option of $('method').options)option.textContent=t(option.value);
- $('method').value=method;
- replace($('state'),...statesFor(method).map(s=>{const o=el('option',t(s));o.value=s;return o;}));$('state').value=state;
- updateSave();
+function notify(v){clearTimeout(toastTimer);text('toast',v);$('toast').classList.add('on');toastTimer=setTimeout(()=>$('toast').classList.remove('on'),3200);}
+function goList(){location.assign(savedListLink());}
+function button(label,cb,style='outline'){const b=el('button',label,'btn '+style+' wide');b.type='button';b.onclick=cb;return b;}
+function openModal(title,description){
+ if(!$('modal').open)returnFocus=document.activeElement;
+ text('modalTitle',title);text('modalText',description);replace($('modalContent'));
+ if(!$('modal').open)$('modal').showModal();
 }
-function renderTimeline(){
+async function copy(value,success){
+ try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(value);notify(t(success));}
+ catch{openModal(t('copyTitle'),t('copyFallback'));const input=document.createElement('input');input.className='modal-link';input.readOnly=true;input.value=value;input.setAttribute('aria-label',t('copyTitle'));$('modalContent').append(input);input.focus();input.select();}
+}
+function renderSaved(){
+ const dest=$('saved-list');replace(dest);
+ const entries=store.list();
+ if(!entries.length){dest.append(el('p',t('savedEmpty')));return;}
+ for(const entry of entries){
+  const card=el('div','','sample-saved');card.append(el('strong',entry.reference),el('p',entry.state==='ready'?t('registered')+' · '+formatDate(new Date(entry.createdAt).toISOString()):t('pendingLink')));
+  if(entry.state==='ready')card.append(button(t('viewSaved'),()=>location.assign(trackingLink(entry.token)),'primary'));
+  else card.append(button(t('retryLink'),async()=>{
+   const b=card.querySelector('button');b.disabled=true;
+   try{await store.activate(entry);renderSaved();}
+   catch{notify(t('linkFailed'));b.disabled=false;}
+  },'primary'));
+  card.append(button(t('forget'),()=>{
+   openModal(t('forget'),t('forgetConfirm'));
+   $('modalContent').append(button(t('forgetYes'),async()=>{try{await store.forget(entry.reference);$('modal').close();renderSaved();notify(t('removed'));}catch{notify(t('keepFailed'));}},'primary'),button(t('forgetNo'),()=>$('modal').close()));
+  }));
+  dest.append(card);
+ }
+}
+function renderTimeline(o){
  const steps=[
- ['UNCONFIRMED','requestedStep','requestedDesc'],
- ['CONFIRMED','confirmedStep','confirmedDesc'],
- method==='pickup'?['READY','pickupStep','pickupDesc']:['OUT_FOR_DELIVERY','deliveryStep','deliveryDesc'],
- ['COMPLETED','completedStep','completedDesc']
+  ['UNCONFIRMED','requestedStep','requestedDesc'],
+  ['CONFIRMED','confirmedStep','confirmedDesc'],
+  o.method==='pickup'?['READY','pickupStep','pickupDesc']:['OUT_FOR_DELIVERY','deliveryStep','deliveryDesc'],
+  ['COMPLETED','completedStep','completedDesc']
  ];
- // The sample cancellation represents cancellation directly after registration.
- // Do not fabricate intermediate completed milestones for cancelled orders.
- const active=steps.findIndex(s=>s[0]===state);
- const list=state==='CANCELLED'?[steps[0],['CANCELLED','cancelledStep','cancelledDesc']]:steps;
- text('stepCount',state==='CANCELLED'?'':state==='COMPLETED'?t('done'):t('step')+' '+(active+1)+' / 4');
- replace($('timeline'),...list.map(([key,title,desc],i)=>{
-  const current=key===state,done=state==='CANCELLED'?i===0:i<active||state==='COMPLETED';
-  const li=el('li','', 'step '+(current?'current ':done?'done ':'pending ')+(key==='CANCELLED'?'cancel':''));
+ const map=new Map(o.milestones.map(m=>[m.status,m.at]));
+ const items=o.status==='CANCELLED'?o.milestones.map(m=>m.status==='CANCELLED'?['CANCELLED','cancelledStep','cancelledDesc']:steps.find(s=>s[0]===m.status)):steps;
+ text('stepCount',o.status==='CANCELLED'?'':o.status==='COMPLETED'?t('done'):t('step')+' '+o.milestones.length+' / 4');
+ replace($('timeline'),...items.map(([key,title,desc],i)=>{
+  const current=key===o.status,reached=map.has(key),li=el('li','','step '+(current?'current ':reached?'done ':'pending ')+(key==='CANCELLED'?'cancel':''));
   if(current)li.setAttribute('aria-current','step');
-  const dot=el('span',key==='CANCELLED'?'×':done?'✓':String(i+1),'step-dot');dot.setAttribute('aria-hidden','true');
-  const body=el('div');body.append(el('h3',t(title)),el('p',t(desc)));
-  if(!current&&!done){body.querySelector('p').textContent=t('notYet');}if(current||done){const time=el('time',formatDate(iso[i]));time.dateTime=iso[i];body.append(time);}
+  const dot=el('span',key==='CANCELLED'?'×':reached&&(!current||o.status==='COMPLETED')?'✓':String(i+1),'step-dot');dot.setAttribute('aria-hidden','true');
+  const body=el('div');body.append(el('h3',t(title)),el('p',t(reached?desc:'notYet')));
+  if(reached){const at=el('time',formatDate(map.get(key)));at.dateTime=map.get(key);body.append(at);}
   li.append(dot,body);return li;
  }));
 }
-function renderAmount(){
+function renderAmount(o){
  const area=$('amountArea');replace(area);
- if(state==='UNCONFIRMED'||state==='CANCELLED'){
-  const card=el('div','','pending-amount');card.append(el('strong',t(state==='CANCELLED'?'amountCancelled':'amountPending')),el('p',t(state==='CANCELLED'?'amountCancelledText':'amountPendingText')));area.append(card);return;
+ if(!o.confirmed){
+  const cancelled=o.status==='CANCELLED',card=el('div','','pending-amount');
+  card.append(el('strong',t(cancelled?'amountCancelled':'amountPending')),el('p',t(cancelled?'amountCancelledText':'amountPendingText')));area.append(card);return;
  }
- const item=245000,fee=method==='delivery'?15000:0;
  area.append(el('h3',t('amountTitle'),'amount-title'));
- for(const [key,value] of [['itemsAmount',item],['deliveryFee',fee]]){const row=el('div','','fee-row');row.append(el('span',t(key)),el('strong',money(value)));area.append(row);}
- const total=el('div','','total');total.append(el('span',t('total')),el('strong',money(item+fee)));area.append(total,el('p',t('amountNote'),'hint'));
+ for(const [k,v] of [['itemsAmount',o.confirmed.itemsPaise],['deliveryFee',o.confirmed.deliveryPaise]]){const row=el('div','','fee-row');row.append(el('span',t(k)),el('strong',money(v)));area.append(row);}
+ const total=el('div','','total');total.append(el('span',t('total')),el('strong',money(o.confirmed.totalPaise)));area.append(total,el('p',t('amountNote'),'hint'));
 }
-function render({animate=false}={}){
- syncText();
- if(!demo)return;
- syncControls();
- if(checking)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
- const isProblem=['LOADING','ERROR','INVALID'].includes(state);
- $('workspace').hidden=isProblem;$('problem').hidden=!isProblem;
- if(isProblem){
-  const prefix=state.toLowerCase();text('problemIcon',state==='LOADING'?'…':state==='ERROR'?'↻':'!');
-  text('problemTitle',t(prefix+'Title'));text('problemMessage',t(prefix+'Text'));
-  $('retry').hidden=state!=='ERROR';$('problemReset').hidden=state==='LOADING';
-  $('problem').setAttribute('aria-busy',String(state==='LOADING'));
-  text('announce',t(prefix+'Title'));return;
- }
- $('statusCard').dataset.tone=tone[state];$('statusIcon').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[state]+'</svg>';
- text('statusPill',t(method));text('statusTitle',t(state));text('statusMessage',t(message[state]));
- const index=state==='CANCELLED'?1:['UNCONFIRMED','CONFIRMED',method==='pickup'?'READY':'OUT_FOR_DELIVERY','COMPLETED'].indexOf(state);
- text('updatedAt',formatDate(iso[index]));text('registeredAt',formatDate(iso[0]));text('methodValue',t(method));
- renderTimeline();renderAmount();updateSave();
- if(animate){$('statusCard').classList.remove('enter');void $('statusCard').offsetWidth;$('statusCard').classList.add('enter');}
- text('announce',t(state));
-}
-function change(next,m=method){
- clearTimeout(refreshTimer);checking=false;$('refresh').disabled=false;$('refresh').setAttribute('aria-busy','false');
- method=m;state=statesFor(method).includes(next)?next:'CONFIRMED';render({animate:true});
- if(state==='LOADING')refreshTimer=setTimeout(()=>change('CONFIRMED'),1200);
-}
-function notify(value){
- clearTimeout(toastTimer);text('toast',value);$('toast').classList.add('on');toastTimer=setTimeout(()=>$('toast').classList.remove('on'),3200);
-}
-function openModal(kind,title,message){
- if(!$('modal').open)returnFocus=document.activeElement;
- text('modalTitle',title);text('modalText',message);replace($('modalContent'));
- if(!$('modal').open)$('modal').showModal();
-}
-function makeButton(label,callback,style='outline'){const b=el('button',label,'btn '+style+' wide');b.type='button';b.addEventListener('click',callback);return b;}
-function manualCopy(value){
- openModal('copy',t('copyTitle'),t('copyFallback'));const input=document.createElement('input');input.className='modal-link';input.readOnly=true;input.value=value;input.setAttribute('aria-label',t('copyTitle'));$('modalContent').append(input);input.focus();input.select();
-}
-async function copy(value,success){
- try{
-  if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');
-  await navigator.clipboard.writeText(value);notify(t(success));
- }catch{manualCopy(value);}
-}
-function sampleLink(){
- const url=new URL(location.pathname,location.origin);
- url.search=new URLSearchParams({demo:'1',method,state,lang}).toString();return url.href;
-}
-function updateSave(){
- const isSaved=saved?.method===method&&saved?.state===state;
- $('saveDevice').disabled=false;$('saveDevice').setAttribute('aria-pressed',String(isSaved));$('saveDevice').querySelector('span').textContent=t(isSaved?'savedDevice':'saveDevice');
-}
-function showSaved(){
- openModal('saved',t('savedTitle'),t('savedText'));
- const target=$('modalContent');
- if(!saved){target.append(el('p',t('savedEmpty')));return;}
- const card=el('div','','sample-saved');card.append(el('strong',ref),el('p',t(saved.method)+' · '+t(saved.state)),makeButton(t('viewSaved'),()=>{const data=saved;change(data.state,data.method);$('statusTitle').tabIndex=-1;returnFocus=$('statusTitle');$('modal').close();},'primary'));target.append(card,makeButton(t('clearSaved'),()=>{saved=null;updateSave();showSaved();notify(t('removed'));}));
-}
-$('language').addEventListener('click',()=>{lang=lang==='hi'?'en':'hi';render();});
-$('closeModal').addEventListener('click',()=>$('modal').close());
-$('modal').addEventListener('close',()=>{if(returnFocus?.isConnected&&!returnFocus.hidden)returnFocus.focus();});
-if(demo){
+function render(){
+ syncText();if(!enabled)return;
  $('unavailable').hidden=true;$('demo').hidden=false;$('savedOpen').hidden=false;
- $('method').addEventListener('change',e=>{const next=e.target.value;change(state==='READY'||state==='OUT_FOR_DELIVERY'?(next==='pickup'?'READY':'OUT_FOR_DELIVERY'):state,next);});
- $('state').addEventListener('change',e=>change(e.target.value));
- $('reset').addEventListener('click',()=>{saved=null;change('CONFIRMED','delivery');});
- $('refresh').addEventListener('click',()=>{
-  if(checking)return;checking=true;$('refresh').disabled=true;$('refresh').setAttribute('aria-busy','true');$('refresh').querySelector('[data-t]').textContent=t('refreshing');
-  refreshTimer=setTimeout(()=>{checking=false;$('refresh').disabled=false;$('refresh').setAttribute('aria-busy','false');render({animate:true});notify(t('refreshDone'));},650);
- });
- $('copyRef').addEventListener('click',()=>copy(ref,'copied'));
- $('saveLink').addEventListener('click',()=>copy(sampleLink(),'copiedLink'));
- $('saveDevice').addEventListener('click',()=>{saved={method,state};updateSave();notify(t('saved'));});
- $('savedOpen').addEventListener('click',showSaved);
- $('support').addEventListener('click',()=>{openModal('support',t('supportTitle'),t('supportText'));$('modalContent').append(el('p',t('sampleMessage'),'sample-saved'),makeButton(t('copy'),()=>copy(t('sampleMessage'),'supportCopied')));});
- $('retry').addEventListener('click',()=>change('LOADING'));
- $('problemReset').addEventListener('click',()=>change('CONFIRMED'));
- change(state);
+ const listMode=!token;
+ $('saved-page').hidden=!listMode;$('problem').hidden=listMode||!!record;$('workspace').hidden=listMode||!record;
+ if(listMode){renderSaved();return;}
+ if(!record){
+  const p=problem.toLowerCase();text('problemIcon',problem==='LOADING'?'…':problem==='ERROR'?'↻':'!');text('problemTitle',t(p+'Title'));text('problemMessage',t(p+'Text'));
+  $('problem').setAttribute('aria-busy',String(busy));$('retry').hidden=problem!=='ERROR';$('problemReset').hidden=false;text('announce',t(p+'Title'));return;
+ }
+ const o=record.order;
+ $('statusCard').dataset.tone=tone[o.status];$('statusIcon').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[o.status]+'</svg>';
+ text('statusPill',t(o.method));text('statusTitle',t(o.status));text('statusMessage',t(message[o.status]));text('reference',o.reference);
+ text('updatedAt',formatDate(o.updatedAt));text('registeredAt',formatDate(o.registeredAt));text('methodValue',t(o.method));
+ $('refresh').disabled=busy;$('refresh').setAttribute('aria-busy',String(busy));if(busy)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
+ renderTimeline(o);renderAmount(o);
+ const saved=store.read(o.reference)?.token===token;
+ $('saveDevice').setAttribute('aria-pressed',String(saved));$('saveDevice').querySelector('span').textContent=t(saved?'savedDevice':'saveDevice');
+ text('announce',t(o.status));
+}
+function schedule(){
+ clearTimeout(refreshTimer);
+ if(record&&!['COMPLETED','CANCELLED'].includes(record.order.status)&&!document.hidden)refreshTimer=setTimeout(()=>load(),60000);
+}
+async function load(user=false){
+ if(!enabled||busy||!validToken(token))return;
+ const revision=routeRevision,currentToken=token;
+ busy=true;problem='LOADING';render();
+ try{const data=await store.lookup(currentToken);if(revision!==routeRevision)return;record=data;lastCheck=Date.now();if(user)notify(t('refreshDone'));}
+ catch(e){if(revision!==routeRevision)return;record=null;problem=e.code==='UNAVAILABLE'?'INVALID':'ERROR';}
+ finally{if(revision===routeRevision){busy=false;render();schedule();}}
+}
+$('language').onclick=()=>{lang=lang==='hi'?'en':'hi';try{storage.setItem('ve-language',lang);}catch{}render();};
+$('closeModal').onclick=()=>$('modal').close();
+$('modal').addEventListener('close',()=>{if(returnFocus?.isConnected&&!returnFocus.hidden)returnFocus.focus();});
+if(enabled){
+ $('savedOpen').onclick=goList;$('problemReset').onclick=goList;$('retry').onclick=()=>load(true);$('refresh').onclick=()=>load(true);
+ $('copyRef').onclick=()=>{if(record)copy(record.order.reference,'copied');};$('support').onclick=$('copyRef').onclick;
+ $('saveLink').onclick=()=>{if(record)copy(trackingLink(token),'copiedLink');};
+ $('saveDevice').onclick=async()=>{try{if(record){await store.keep(token,record);render();notify(t('saved'));}}catch{notify(t('keepFailed'));}};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(refreshTimer);else if(record&&!['COMPLETED','CANCELLED'].includes(record.order.status)){if(Date.now()-lastCheck>=60000)load();else schedule();}});
+ window.addEventListener('pagehide',()=>clearTimeout(refreshTimer));
+ function route(){
+  routeRevision++;clearTimeout(refreshTimer);token=location.hash.slice(1);record=null;busy=false;lastCheck=0;problem=token&&!validToken(token)?'INVALID':'LOADING';render();if(validToken(token))load();
+ }
+ window.addEventListener('hashchange',route);route();
 }else render();
