@@ -8,8 +8,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="theme-color" content="#102e55">
   <title>मेरा ऑर्डर · Vishwakarma Enterprises</title>
-  <link rel="stylesheet" href="css/order-tracking.css?v=20261218-motion"><link rel="stylesheet" href="css/tracking-checkout.css?v=20261218-motion">
-  <script type="module" src="js/order-tracking.js?v=20261218-motion"></script>
+  <link rel="stylesheet" href="css/order-tracking.css?v=20261218-7f"><link rel="stylesheet" href="css/tracking-checkout.css?v=20261218-motion">
+  <script type="module" src="js/order-tracking.js?v=20261218-7f"></script>
 </head>
 <body>
   <header class="topbar"><div class="shell header-inner">
@@ -33,7 +33,7 @@
         <div class="main-col">
           <article id="statusCard" class="status-card" data-tone="green" aria-labelledby="statusTitle">
             <div class="status-top"><div class="status-icon" id="statusIcon" aria-hidden="true"></div><span class="status-pill" id="statusPill"></span></div>
-            <div class="hero-copy"><p class="hero-label" data-t="current">अभी की स्थिति</p><h2 id="statusTitle"></h2><p id="statusMessage"></p></div>
+            <div class="hero-story"><div class="hero-copy"><p class="hero-label" data-t="current">अभी की स्थिति</p><h2 id="statusTitle"></h2><p id="statusMessage"></p></div><div id="orderScene" class="order-scene" aria-hidden="true" hidden></div></div>
             <div class="hero-footer"><div><span data-t="lastUpdate">आखिरी बदलाव</span><strong id="updatedAt"></strong></div><button type="button" class="btn refresh" id="refresh"><span class="refresh-icon" aria-hidden="true">↻</span><span data-t="refresh">फिर से देखें</span></button></div>
           </article>
           <section class="panel progress" id="progress" aria-labelledby="progressTitle"><div class="panel-heading"><h2 id="progressTitle" data-t="progress">ऑर्डर की यात्रा</h2><span id="stepCount" class="progress-count"></span></div><ol id="timeline" class="timeline"></ol></section>
