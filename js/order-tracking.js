@@ -51,6 +51,7 @@ let saved=null,checking=false,refreshTimer=0,toastTimer=0,returnFocus=null;
 const t=k=>COPY[lang][k]||k;
 const text=(id,value)=>{$(id).textContent=value};
 const el=(tag,txt='',cls='')=>{const n=document.createElement(tag);n.textContent=txt;if(cls)n.className=cls;return n;};
+const replace=(node,...children)=>{node.textContent='';for(const child of children)node.appendChild(child);};
 const money=paise=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(paise/100);
 const iso=['2026-12-18T04:30:00Z','2026-12-18T04:45:00Z','2026-12-18T05:15:00Z','2026-12-18T06:15:00Z'];
 function formatDate(value){return new Intl.DateTimeFormat(lang==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(new Date(value))+' IST';}
@@ -75,7 +76,7 @@ function syncText(){
 function syncControls(){
  for(const option of $('method').options)option.textContent=t(option.value);
  $('method').value=method;
- $('state').replaceChildren(...statesFor(method).map(s=>{const o=el('option',t(s));o.value=s;return o;}));$('state').value=state;
+ replace($('state'),...statesFor(method).map(s=>{const o=el('option',t(s));o.value=s;return o;}));$('state').value=state;
  updateSave();
 }
 function renderTimeline(){
@@ -90,7 +91,7 @@ function renderTimeline(){
  const active=steps.findIndex(s=>s[0]===state);
  const list=state==='CANCELLED'?[steps[0],['CANCELLED','cancelledStep','cancelledDesc']]:steps;
  text('stepCount',state==='CANCELLED'?'':state==='COMPLETED'?t('done'):t('step')+' '+(active+1)+' / 4');
- $('timeline').replaceChildren(...list.map(([key,title,desc],i)=>{
+ replace($('timeline'),...list.map(([key,title,desc],i)=>{
   const current=key===state,done=state==='CANCELLED'?i===0:i<active||state==='COMPLETED';
   const li=el('li','', 'step '+(current?'current ':done?'done ':'pending ')+(key==='CANCELLED'?'cancel':''));
   if(current)li.setAttribute('aria-current','step');
@@ -101,7 +102,7 @@ function renderTimeline(){
  }));
 }
 function renderAmount(){
- const area=$('amountArea');area.replaceChildren();
+ const area=$('amountArea');replace(area);
  if(state==='UNCONFIRMED'||state==='CANCELLED'){
   const card=el('div','','pending-amount');card.append(el('strong',t(state==='CANCELLED'?'amountCancelled':'amountPending')),el('p',t(state==='CANCELLED'?'amountCancelledText':'amountPendingText')));area.append(card);return;
  }
@@ -142,7 +143,7 @@ function notify(value){
 }
 function openModal(kind,title,message){
  if(!$('modal').open)returnFocus=document.activeElement;
- text('modalTitle',title);text('modalText',message);$('modalContent').replaceChildren();
+ text('modalTitle',title);text('modalText',message);replace($('modalContent'));
  if(!$('modal').open)$('modal').showModal();
 }
 function makeButton(label,callback,style='outline'){const b=el('button',label,'btn '+style+' wide');b.type='button';b.addEventListener('click',callback);return b;}
