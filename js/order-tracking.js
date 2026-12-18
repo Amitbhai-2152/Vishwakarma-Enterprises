@@ -1,3 +1,4 @@
+import {showOrderScene,clearOrderScene} from './order-scenes.js?v=7f';
 import {createTrackingStore,createTransport,validToken,trackingLink,savedListLink} from './tracking-client.js';
 const $=id=>document.getElementById(id);
 import {trackingEnabled} from './tracking-config.js';
@@ -144,9 +145,9 @@ function render(){
  $('unavailable').hidden=true;$('demo').hidden=false;$('savedOpen').hidden=false;
  const listMode=!token;
  $('saved-page').hidden=!listMode;$('problem').hidden=listMode||!!record;$('workspace').hidden=listMode||!record;
- if(listMode){lastVisualState='';renderSaved();return;}
+ if(listMode){clearOrderScene();lastVisualState='';renderSaved();return;}
  if(!record){
-  lastVisualState='';
+  clearOrderScene();lastVisualState='';
   const p=problem.toLowerCase();text('problemIcon',problem==='LOADING'?'…':problem==='ERROR'?'↻':'!');text('problemTitle',t(p+'Title'));text('problemMessage',t(p+'Text'));
   $('problem').setAttribute('aria-busy',String(busy));$('retry').hidden=problem!=='ERROR';$('problemReset').hidden=false;text('announce',t(p+'Title'));return;
  }
@@ -159,6 +160,7 @@ function render(){
  text('updatedAt',formatDate(o.updatedAt));text('registeredAt',formatDate(o.registeredAt));text('methodValue',t(o.method));
  $('refresh').disabled=busy;$('refresh').setAttribute('aria-busy',String(busy));if(busy)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
  renderTimeline(o);renderAmount(o);
+ showOrderScene(o.status,$('orderScene'));
  if(visualChanged&&!matchMedia('(prefers-reduced-motion: reduce)').matches){void workspace.offsetWidth;workspace.classList.add('status-changed');}
  const saved=store.read(o.reference)?.token===token;
  $('saveDevice').setAttribute('aria-pressed',String(saved));$('saveDevice').querySelector('span').textContent=t(saved?'savedDevice':'saveDevice');
