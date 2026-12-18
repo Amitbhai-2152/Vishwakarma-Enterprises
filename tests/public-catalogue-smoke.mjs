@@ -101,14 +101,14 @@ for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=20261217-8"/);
 }
 assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
-assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-17"/);
+assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=20261217-18"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);
 console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=20261217-14/);
+assert.match(cartHtml, /css\/bill\.css\?v=20261217-18/);
 assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-10['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
@@ -321,3 +321,21 @@ console.log("Production-only checkout, preview isolation and demo configuration 
 
 // Register backend is generated from the same catalogue and price models.
 await import('./register-smoke.mjs');
+
+// Discovery metadata stays separate from price eligibility and the deployed register model.
+const {validateOfferDisplay,publicCouponRules}=await import("data:text/javascript;base64,"+Buffer.from(read("js/offer-visibility.js")).toString("base64"));
+const discoveryTime=Date.parse("2026-12-17T12:00:00.000Z");
+const visibleCoupon={id:"PUBLIC10",mode:"code",code:"PUBLIC10",kind:"percent",value:1000,active:true,minSubtotalPaise:0,maxDiscountPaise:null,startAt:null,endAt:null,visibility:"public"};
+const hiddenCoupon={...visibleCoupon,id:"HIDDEN10",code:"HIDDEN10",visibility:"unlisted"};
+const {visibility:omit,...legacyCoupon}={...visibleCoupon,id:"LEGACY10",code:"LEGACY10"};
+const discoveryDoc={schemaVersion:1,offers:[visibleCoupon,hiddenCoupon,legacyCoupon,{...visibleCoupon,id:"OFF10",code:"OFF10",active:false},{...visibleCoupon,id:"LATER10",code:"LATER10",startAt:"2026-12-18T00:00:00.000Z"},{...visibleCoupon,id:"PAST10",code:"PAST10",endAt:"2026-12-17T12:00:00.000Z"}]};
+const displayRules=validateOfferDisplay(discoveryDoc,validateOffers);
+assert.deepEqual(publicCouponRules(displayRules,discoveryTime).map(x=>x.code),["PUBLIC10"]);
+assert.equal(displayRules.find(x=>x.code==="LEGACY10").visibility,"unlisted");
+for(const visibility of ["public","unlisted"]){const config={schemaVersion:1,offers:[{...visibleCoupon,visibility}]};assert.deepEqual(evaluateOffers(validateOfferDisplay(config,validateOffers),"PUBLIC10",{subtotalPaise:10000},true,discoveryTime),evaluateOffers(validateOffers(config),"PUBLIC10",{subtotalPaise:10000},true,discoveryTime));}
+assert.equal(evaluateOffers(displayRules,"HIDDEN10",{subtotalPaise:10000},true,discoveryTime).discountPaise,1000);
+assert.throws(()=>validateOfferDisplay({schemaVersion:1,offers:[{...visibleCoupon,visibility:"secret"}]},validateOffers));
+assert.throws(()=>validateOfferDisplay({schemaVersion:1,offers:[{...visibleCoupon,mode:"automatic",code:null}]},validateOffers));
+assert.match(bill,/publicCouponRules\(rules\)/);
+assert.doesNotMatch(bill,/data-demo-code/);
+console.log("Public coupon discovery, legacy defaults, schedule and unchanged registration pricing passed.");
