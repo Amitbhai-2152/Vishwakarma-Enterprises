@@ -50,6 +50,7 @@ Object.assign(COPY.hi,{savedText:'इस फोन में आपके नि
 Object.assign(COPY.en,{savedText:'Your private order links are saved in this browser. Do not share them.',savedEmpty:'No orders saved on this device. Open your private link or place an order.',viewSaved:'View order',saveButton:'Copy private link',support:'Copy reference',copyFallback:'Select and copy the text below.',copied:'Reference copied.',copiedLink:'Private link copied.',saved:'Link kept in this browser.',refreshDone:'Status refreshed.',returnSample:'My orders',backCart:'View estimate',pendingLink:'Tracking setup pending',retryLink:'Retry tracking setup',forget:'Remove from this device',forgetConfirm:'Remove this private link from this device? Without a copy, you may lose tracking access. This does not cancel the order.',forgetYes:'Remove link',forgetNo:'Keep link',removed:'Link removed from this device.',linkFailed:'Tracking setup could not be confirmed. Try again later.',keepFailed:'Could not save the link in this browser. Copy it and keep it private.',amountCancelledText:'No amount due is shown for a cancelled order.',helpText:'Tell the shop your order reference if you need help. Call 90060 73802.',privateNote:'Anyone with the private link can see limited order status. Keep it private.'});
 Object.assign(COPY.hi,{backHome:'दुकान देखें',notLive:'ऑर्डर ट्रैकिंग अभी उपलब्ध नहीं है।',notLiveText:'अपनी पर्ची या ऑर्डर रेफरेंस के साथ दुकान से संपर्क करें।'});
 Object.assign(COPY.en,{backHome:'Browse shop',notLive:'Order tracking is not available yet.',notLiveText:'Contact the shop with your estimate or order reference.'});
+let lastVisualState='';
 let lang='hi',record=null,busy=false,refreshTimer=0,toastTimer=0,returnFocus=null,problem='LOADING',lastCheck=0;
 try{lang=localStorage.getItem('ve-language')==='en'?'en':'hi';}catch{}
 const t=k=>COPY[lang][k]||k;
@@ -58,7 +59,7 @@ const el=(tag,txt='',cls='')=>{const n=document.createElement(tag);n.textContent
 const replace=(node,...children)=>{node.textContent='';for(const c of children)node.appendChild(c);};
 const money=paise=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:2}).format(paise/100);
 const formatDate=v=>new Intl.DateTimeFormat(lang==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(new Date(v))+' IST';
-const tone={UNCONFIRMED:'amber',CONFIRMED:'green',READY:'green',OUT_FOR_DELIVERY:'blue',COMPLETED:'green',CANCELLED:'red'};
+const tone={UNCONFIRMED:'amber',CONFIRMED:'green',READY:'violet',OUT_FOR_DELIVERY:'blue',COMPLETED:'green',CANCELLED:'red'};
 const message={UNCONFIRMED:'unconfirmedMsg',CONFIRMED:'confirmedMsg',READY:'readyMsg',OUT_FOR_DELIVERY:'dispatchedMsg',COMPLETED:'completedMsg',CANCELLED:'cancelledMsg'};
 const paths={
  UNCONFIRMED:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -143,17 +144,22 @@ function render(){
  $('unavailable').hidden=true;$('demo').hidden=false;$('savedOpen').hidden=false;
  const listMode=!token;
  $('saved-page').hidden=!listMode;$('problem').hidden=listMode||!!record;$('workspace').hidden=listMode||!record;
- if(listMode){renderSaved();return;}
+ if(listMode){lastVisualState='';renderSaved();return;}
  if(!record){
+  lastVisualState='';
   const p=problem.toLowerCase();text('problemIcon',problem==='LOADING'?'…':problem==='ERROR'?'↻':'!');text('problemTitle',t(p+'Title'));text('problemMessage',t(p+'Text'));
   $('problem').setAttribute('aria-busy',String(busy));$('retry').hidden=problem!=='ERROR';$('problemReset').hidden=false;text('announce',t(p+'Title'));return;
  }
  const o=record.order;
+ const workspace=$('workspace'), visualState=token+':'+o.status;
+ const visualChanged=lastVisualState!==visualState;lastVisualState=visualState;workspace.dataset.status=o.status;
+ workspace.classList.remove('status-changed');
  $('statusCard').dataset.tone=tone[o.status];$('statusIcon').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[o.status]+'</svg>';
  text('statusPill',t(o.method));text('statusTitle',t(o.status));text('statusMessage',t(message[o.status]));text('reference',o.reference);
  text('updatedAt',formatDate(o.updatedAt));text('registeredAt',formatDate(o.registeredAt));text('methodValue',t(o.method));
  $('refresh').disabled=busy;$('refresh').setAttribute('aria-busy',String(busy));if(busy)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
  renderTimeline(o);renderAmount(o);
+ if(visualChanged&&!matchMedia('(prefers-reduced-motion: reduce)').matches){void workspace.offsetWidth;workspace.classList.add('status-changed');}
  const saved=store.read(o.reference)?.token===token;
  $('saveDevice').setAttribute('aria-pressed',String(saved));$('saveDevice').querySelector('span').textContent=t(saved?'savedDevice':'saveDevice');
  text('announce',t(o.status));
