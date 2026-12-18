@@ -9,8 +9,8 @@ export const demoProducts=()=>sample.map(r=>({...r,unit:'piece',availability:'av
 const common={active:true,startAt:null,endAt:null};
 export const demoOffers={schemaVersion:1,offers:[
   {...common,id:'DEMO-AUTO',mode:'automatic',code:null,kind:'percent',value:500,minSubtotalPaise:100000,maxDiscountPaise:15000},
-  {...common,id:'DEMO-TEN',mode:'code',code:'DEMO10',kind:'percent',value:1000,minSubtotalPaise:150000,maxDiscountPaise:30000},
-  {...common,id:'DEMO-FLAT',mode:'code',code:'DEMO150',kind:'fixed',value:15000,minSubtotalPaise:100000,maxDiscountPaise:null}
+  {...common,id:'DEMO-TEN',mode:'code',code:'DEMO10',visibility:'public',kind:'percent',value:1000,minSubtotalPaise:150000,maxDiscountPaise:30000},
+  {...common,id:'DEMO-FLAT',mode:'code',code:'DEMO150',visibility:'unlisted',kind:'fixed',value:15000,minSubtotalPaise:100000,maxDiscountPaise:null}
 ]};
 export function createDemoStorage(storage,referenceKey){
   const prefix='ve-offer-demo-';
