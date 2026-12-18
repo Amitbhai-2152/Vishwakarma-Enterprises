@@ -3,7 +3,8 @@ import {refreshProducts} from './product-repository.js?v=20261206-1';
 import {ensureReference, readReference, referenceKey, renewReference} from './estimate-reference.js?v=20261217-13';
 import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=20261217-11';
 import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20261217-11';
-import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-10';
+import {validateOfferDisplay,publicCouponRules} from './offer-visibility.js?v=20261217-4';
+import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-4-vis';
 import {REGISTER_ENDPOINT,isProductionRegisterPage} from './register-config.js?v=20261217-17';
 import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=20261217-11';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
@@ -21,14 +22,14 @@ const {read,write,key}=demo?demoAdapter:window.veSlip;
 const refStorage=demo?demoAdapter.storage:localStorage;
 let rules=[],offerVerified=false,requestedCode='',displayedOffer='';
 async function fetchRules(){
-  if(demo)return {rules:validateOffers(demoOffers),verified:true};
+  if(demo)return {rules:validateOfferDisplay(demoOffers,validateOffers),verified:true};
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),6500);
   try{
     const url=new URL('../data/offers.json',import.meta.url);url.searchParams.set('v',String(Date.now()));
     const response=await fetch(url,{cache:'no-store',signal:controller.signal});
     if(!response.ok)throw Error('Offers unavailable');
-    return {rules:validateOffers(await response.json()),verified:true};
+    return {rules:validateOfferDisplay(await response.json(),validateOffers),verified:true};
   }catch{return {rules:[],verified:false};}finally{clearTimeout(timer);}
 }
 const fetchCatalogue=()=>demo?Promise.resolve(demoProducts()):refreshProducts();
@@ -257,13 +258,27 @@ function offerFeedback(info) {
   if(o.discountPaise)return t('दुकान की छूट अपने आप जुड़ गई। बचत ','Shop discount applied. Save ')+money(o.discountPaise)+' · '+t('छूट के बाद ','After discount ')+money(o.netPaise);
   return rules.length?t('एक बार में सबसे अच्छी एक छूट मिलेगी।','The best eligible single discount applies.'):t('फिलहाल कोई ऑफर चालू नहीं है।','No offers are currently active.');
 }
+function publicOffersPanel() {
+  const available=offerVerified?publicCouponRules(rules):[];
+  if(!available.length)return '';
+  return `<details class="public-offers"${available.length<=3?' open':''}><summary>${t('उपलब्ध ऑफर','Available offers')} <span class="public-offer-count">${available.length}</span></summary>
+    <div class="public-offer-list">${available.map(rule=>{
+      const discount=rule.kind==='percent'?String(rule.value/100)+'%':money(rule.value);
+      const conditions=[
+        rule.minSubtotalPaise?t('न्यूनतम ','Minimum ')+money(rule.minSubtotalPaise):t('कोई न्यूनतम खरीद नहीं','No minimum purchase'),
+        rule.maxDiscountPaise!==null?t('अधिकतम छूट ','Max saving ')+money(rule.maxDiscountPaise):''
+      ].filter(Boolean).join(' · ');
+      return `<div class="public-offer-card"><div><strong>${esc(discount)} ${t('की छूट','off')}</strong><span class="public-code">${esc(rule.code)}</span><small>${esc(conditions)}</small></div>
+        <button type="button" data-public-code="${esc(rule.code)}" aria-label="${esc(t('ऑफर कोड लगाएँ ','Apply offer code ')+rule.code)}">${t('लगाएँ','Apply')}</button></div>`;
+    }).join('')}</div></details>`;
+}
 function offerPanel(info) {
   const o=info.offer;
   return `<div class="offer-panel"><div class="offer-title">${icon('ticket')}<div><h3>${t('छूट और ऑफर','Discounts & offers')}</h3><small>${t('कोड है तो यहाँ डालें','Have an offer code?')}</small></div></div>
     <form id="offer-form"><label class="sr-only" for="offer-code">${t('ऑफर कोड','Offer code')}</label><div class="offer-input"><input id="offer-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="${t('ऑफर कोड','Offer code')}" value="${esc(requestedCode)}"><button type="submit">${t('लगाएँ','Apply')}</button></div></form>
     <div class="offer-feedback ${o.discountPaise?'has-saving':''}" role="status">${esc(offerFeedback(info))}</div>
     ${requestedCode?`<button class="offer-remove" data-remove-offer>${t('कोड हटाएँ','Remove code')}</button>`:''}
-    ${demo?`<p class="demo-codes">${t('नमूना कोड','Sample codes')}: <button data-demo-code="DEMO10">DEMO10</button> <button data-demo-code="DEMO150">DEMO150</button></p>`:''}
+    ${publicOffersPanel()}
   </div>`;
 }
 const newButton = () => confirmingNew ? `<div class="new-confirm"><p>${t('नई पर्ची बनाने पर यह सामान हट जाएगा।','Starting a new list will clear these items.')}</p>
@@ -732,7 +747,11 @@ document.addEventListener('click',async e=>{
   if (b.id==='jump') return reveal($('#actions'));
   if (busy||orderInFlight) return;
   if ('removeOffer' in d && stage===0){requestedCode='';show();return;}
-  if ('demoCode' in d && demo && stage===0){applyCode(d.demoCode);return;}
+  if ('publicCode' in d && stage===0){
+    if(offerVerified&&publicCouponRules(rules).some(rule=>rule.code===d.publicCode))applyCode(d.publicCode);
+    else {show();notice(t('यह ऑफर अब चालू नहीं है।','This offer is no longer active.'));}
+    return;
+  }
   if ('resetDemo' in d && demo){write([]);clearDetails();write(demoList());load();return;}
   if ('retry' in d) {const done=waitingButton(b,t('जाँच रहे हैं…','Checking…'));await load();done();return;}
   if ('acceptPrices' in d) {
