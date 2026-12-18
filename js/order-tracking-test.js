@@ -2,7 +2,8 @@ import {createTrackingStore,createTransport,testPage,validToken,trackingLink,sav
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
 const enabled=testPage(location,'track-test')&&[...params.keys()].every(k=>k==='tracking-test');
-const token=enabled?location.hash.slice(1):'';
+let token=enabled?location.hash.slice(1):'';
+let routeRevision=0;
 const store=enabled?createTrackingStore({storage:localStorage,transport:createTransport()}):null;
 const COPY={
  hi:{
@@ -13,7 +14,7 @@ const COPY={
  saveTitle:'बाद में भी स्थिति देखें',saveText:'लिंक अपने फोन में रख लें। दोबारा देखने के लिए खाते की जरूरत नहीं होगी।',saveButton:'नमूना लिंक कॉपी करें',saveDevice:'मेरे ऑर्डर में रखें',savedDevice:'मेरे ऑर्डर में रखा गया',privateNote:'असली निजी लिंक किसी अनजान व्यक्ति को न भेजें।',
  helpTitle:'कोई सहायता चाहिए?',helpText:'ऑर्डर रेफरेंस बताकर दुकान से स्थिति पूछ सकेंगे।',support:'सहायता का नमूना',retry:'दोबारा कोशिश करें',returnSample:'नमूना ऑर्डर देखें',footerNote:'ऑर्डर की स्थिति, भुगतान की रसीद नहीं है।',
  delivery:'होम डिलीवरी',pickup:'दुकान से प्राप्त करें', UNCONFIRMED:'दुकान की पुष्टि बाकी',CONFIRMED:'ऑर्डर पक्का हुआ',READY:'सामान तैयार है',OUT_FOR_DELIVERY:'सामान भेज दिया गया',COMPLETED:'ऑर्डर पूरा हुआ',CANCELLED:'ऑर्डर रद्द हुआ',
- unconfirmedMsg:'आपका अनुरोध दर्ज हो गया है। दुकान कीमत और उपलब्धता देखकर ऑर्डर की पुष्टि करेगी। अगर WhatsApp संदेश अभी नहीं भेजा है, तो पहले उसे भेजें।',
+ unconfirmedMsg:'आपका अनुरोध दर्ज हो गया है। दुकान कीमत और उपलब्धता देखकर पुष्टि करेगी। यह सिर्फ TEST है; WhatsApp संदेश भेजने की जरूरत नहीं है।',
  confirmedMsg:'दुकान ने आपके ऑर्डर की पुष्टि कर दी है। अब सामान तैयार किया जा रहा है।',
  readyMsg:'आपका सामान तैयार है। दुकान से प्राप्त करने के लिए संपर्क करें।',
  dispatchedMsg:'आपका सामान डिलीवरी के लिए निकल चुका है। समय की जानकारी के लिए दुकान से संपर्क करें।',
@@ -33,7 +34,7 @@ const COPY={
  saveTitle:'Check again later',saveText:'Keep the link on your phone. You will not need an account to view it again.',saveButton:'Copy sample link',saveDevice:'Keep in My orders',savedDevice:'Kept in My orders',privateNote:'Do not share an actual private link with strangers.',
  helpTitle:'Need some help?',helpText:'You will be able to contact the shop with your order reference.',support:'Preview help',retry:'Try again',returnSample:'View sample order',footerNote:'Order status is not a payment receipt.',
  delivery:'Home delivery',pickup:'Store pickup',UNCONFIRMED:'Awaiting confirmation',CONFIRMED:'Order confirmed',READY:'Ready for pickup',OUT_FOR_DELIVERY:'Out for delivery',COMPLETED:'Order completed',CANCELLED:'Order cancelled',
- unconfirmedMsg:'Your request has been registered. The shop will check prices and availability before confirming. Send your WhatsApp message if you have not already done so.',
+ unconfirmedMsg:'Your request has been registered. The shop will check prices and availability before confirming. For TEST orders only; no WhatsApp message needs to be sent.',
  confirmedMsg:'The shop has confirmed your order. Your items are being prepared.',readyMsg:'Your items are ready. Contact the shop to arrange pickup.',dispatchedMsg:'Your items are out for delivery. Contact the shop for timing.',completedMsg:'The shop has marked your order completed. Thank you for shopping with us!',cancelledMsg:'The shop has marked this order cancelled. Contact the shop for more information.',
  notYet:'Not yet reached.',requestedStep:'Request registered',requestedDesc:'Your item list was registered.',confirmedStep:'Order confirmed',confirmedDesc:'Prices and availability confirmed.',pickupStep:'Ready for pickup',pickupDesc:'Items ready to collect from the shop.',deliveryStep:'Out for delivery',deliveryDesc:'Items dispatched for delivery.',completedStep:'Order completed',completedDesc:'Marked completed by the shop.',cancelledStep:'Order cancelled',cancelledDesc:'This order will not progress further.',
  done:'Complete',step:'Step',amountTitle:'Confirmed amount',itemsAmount:'Items (after discount)',deliveryFee:'Delivery fee',total:'Total amount',amountNote:'This is the agreed amount, not a payment receipt.',amountPending:'Price confirmation pending',amountPendingText:'The total will appear after the shop confirms the price.',amountCancelled:'Order cancelled',amountCancelledText:'No amount due is shown for this sample.',
@@ -159,10 +160,11 @@ function schedule(){
 }
 async function load(user=false){
  if(!enabled||busy||!validToken(token))return;
+ const revision=routeRevision,currentToken=token;
  busy=true;problem='LOADING';render();
- try{const data=await store.lookup(token);record=data;lastCheck=Date.now();if(user)notify(t('refreshDone'));}
- catch(e){record=null;problem=e.code==='UNAVAILABLE'?'INVALID':'ERROR';}
- finally{busy=false;render();schedule();}
+ try{const data=await store.lookup(currentToken);if(revision!==routeRevision)return;record=data;lastCheck=Date.now();if(user)notify(t('refreshDone'));}
+ catch(e){if(revision!==routeRevision)return;record=null;problem=e.code==='UNAVAILABLE'?'INVALID':'ERROR';}
+ finally{if(revision===routeRevision){busy=false;render();schedule();}}
 }
 $('language').onclick=()=>{lang=lang==='hi'?'en':'hi';render();};
 $('closeModal').onclick=()=>$('modal').close();
@@ -174,6 +176,8 @@ if(enabled){
  $('saveDevice').onclick=async()=>{try{if(record){await store.keep(token,record);render();notify(t('saved'));}}catch{notify(t('keepFailed'));}};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(refreshTimer);else if(record&&!['COMPLETED','CANCELLED'].includes(record.order.status)){if(Date.now()-lastCheck>=45000)load();else schedule();}});
  window.addEventListener('pagehide',()=>clearTimeout(refreshTimer));
- if(token&&!validToken(token)){problem='INVALID';render();}
- else{render();if(token)load();}
+ function route(){
+  routeRevision++;clearTimeout(refreshTimer);token=location.hash.slice(1);record=null;busy=false;lastCheck=0;problem=token&&!validToken(token)?'INVALID':'LOADING';render();if(validToken(token))load();
+ }
+ window.addEventListener('hashchange',route);route();
 }else render();
