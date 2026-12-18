@@ -12,7 +12,7 @@ const rect=(x,y,w,h,r,c,s,sw)=>group({ty:'rc',p:val([x,y]),s:val([w,h]),r:val(r)
 const ellipse=(x,y,w,h,c,s,sw)=>group({ty:'el',p:val([x,y]),s:val([w,h]),d:1},c,s,sw);
 const path=(v,c,s,w,closed=true)=>group({ty:'sh',ks:val({v,i:v.map(()=>[0,0]),o:v.map(()=>[0,0]),c:closed}),d:1},c,s,w);
 let index=0;
-const layer=(name,shapes,{p=val([0,0,0]),s=val([100,100,100]),r=val(0),o=val(100),a=val([0,0,0])}={})=>({ddd:0,ind:++index,ty:4,nm:name,sr:1,ks:{o,r,p,a,s},ao:0,shapes,ip:0,op:100,st:0,bm:0});
+const layer=(name,shapes,{p=val([0,0,0]),s=val([100,100,100]),r=val(0),o=val(100),a=val([0,0,0])}={})=>({ddd:0,ind:++index,ty:4,nm:name,sr:1,ks:{o,r,p,a,s},ao:0,shapes:[...shapes].reverse(),ip:0,op:100,st:0,bm:0});
 const animatedIn=(x,y,delay=0)=>({p:key([[0,[x,y+14,0]],[delay+17,[x,y-2,0]],[delay+30,[x,y,0]]]),o:key([[0,0],[delay+6,100]]),s:key([[0,[84,84,100]],[delay+20,[105,105,100]],[delay+33,[100,100,100]]])});
 const base=[ellipse(150,135,180,15,'#163a53'),rect(150,139,202,5,3,C.sky)];
 const box=[path([[-54,-18],[0,-43],[54,-18],[0,7]],C.goldLight),path([[-54,-18],[0,7],[0,58],[-54,30]],C.gold),path([[0,7],[54,-18],[54,30],[0,58]],C.goldDark),path([[-12,-38],[38,-14],[26,-8],[-25,-32]],C.white),path([[26,-8],[38,-14],[38,4],[26,10]],C.white),rect(-28,15,23,13,3,C.white),rect(-28,14,13,2,1,C.ink),rect(-28,18,9,2,1,C.ink)];
