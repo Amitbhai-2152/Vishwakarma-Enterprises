@@ -1,7 +1,7 @@
 // Opaque public estimate references contain no customer or shop-volume data.
 // A future private register will verify uniqueness globally. Until then the
 // 40-bit random reference is browser-local and is NOT a tax invoice number.
-export const referenceKey = 've-estimate-reference-v3';
+export const referenceKey = 've-phase7c-TEST-estimate-reference-v1';
 const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const numberPattern = /^VE-[0-9A-HJKMNP-TV-Z]{8}$/;
 
@@ -49,7 +49,7 @@ export function replaceReference(storage,expected,now=new Date(),random=crypto){
 function indexedLock(task) {
   return new Promise((resolve,reject)=>{
     if (!globalThis.indexedDB) {reject(new Error('Estimate storage unavailable'));return;}
-    const request=indexedDB.open('ve-estimate-lock-v4',1);
+    const request=indexedDB.open('ve-phase7c-TEST-estimate-lock-v1',1);
     let finished=false;
     const fail=error=>{if(!finished){finished=true;clearTimeout(timer);reject(error);}};
     const timer=setTimeout(()=>fail(new Error('Estimate storage timed out')),5000);
@@ -81,7 +81,7 @@ export async function ensureReference(storage) {
 
 function withReferenceLock(task){
   if(globalThis.navigator?.locks?.request)
-    return navigator.locks.request('ve-estimate-reference-lock-v4',task);
+    return navigator.locks.request('ve-phase7c-TEST-estimate-reference-lock-v1',task);
   return indexedLock(task);
 }
 
