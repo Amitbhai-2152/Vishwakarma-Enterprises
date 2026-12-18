@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
   <meta name="theme-color" content="#102e55">
   <title>मेरा ऑर्डर · Vishwakarma Enterprises</title>
-  <link rel="stylesheet" href="css/order-tracking.css">
-  <script src="js/order-tracking.js" defer></script>
+  <link rel="stylesheet" href="css/order-tracking.css"><link rel="stylesheet" href="css/tracking-checkout.css">
+  <script type="module" src="js/order-tracking.js?v=20261218-7e"></script>
 </head>
 <body>
   <header class="topbar"><div class="shell header-inner">
@@ -22,13 +22,12 @@
       <span class="empty-icon" aria-hidden="true">↗</span>
       <h2 data-t="notLive">ऑर्डर ट्रैकिंग अभी शुरू नहीं हुई है।</h2>
       <p data-t="notLiveText">यह सुविधा अभी तैयार हो रही है। अपना ऑर्डर देखने के लिए उपलब्ध होने पर दुकान से मिला निजी लिंक खोलें।</p>
-      <a id="openDemo" class="btn primary" href="track.html?demo=1" data-t="viewDemo">नमूना देखें</a>
+      <a id="openDemo" class="btn primary" href="index.html" data-t="backHome">दुकान देखें</a>
     </section>
     <div id="demo" hidden>
-      <div class="preview-banner"><span class="preview-mark" aria-hidden="true">!</span><div><strong data-t="preview">डिज़ाइन नमूना · वास्तविक ऑर्डर नहीं</strong><p data-t="previewText">सभी विवरण काल्पनिक हैं। कोई जानकारी Google Sheets या WhatsApp पर नहीं भेजी जाएगी।</p></div></div>
-      <section class="demo-controls" aria-label="Sample controls">
-        <div class="control-head"><strong data-t="tryDemo">नमूना बदलें</strong><button id="reset" type="button" class="text-button" data-t="reset">फिर से शुरू करें</button></div>
-        <div class="selectors"><label><span data-t="methodLabel">सामान प्राप्त करने का तरीका</span><select id="method"><option value="delivery">होम डिलीवरी</option><option value="pickup">दुकान से प्राप्त करें</option></select></label><label><span data-t="stateLabel">ऑर्डर की स्थिति</span><select id="state"></select></label></div>
+      <section id="saved-page" class="panel" hidden aria-labelledby="savedHeading">
+        <div class="panel-heading"><h2 id="savedHeading" data-t="myOrders">मेरे ऑर्डर</h2><a class="btn outline" href="cart.html" data-t="backCart">पर्ची देखें</a></div>
+        <p id="saved-note" data-t="savedText"></p><div id="saved-list" class="saved-grid"></div>
       </section>
       <div id="workspace" class="workspace">
         <div class="main-col">
@@ -41,12 +40,12 @@
         </div>
         <aside class="side-col">
           <section class="panel order" aria-labelledby="orderTitle"><h2 id="orderTitle" data-t="details">ऑर्डर की जानकारी</h2>
-            <div class="reference-box"><span data-t="reference">ऑर्डर रेफरेंस</span><div class="reference-row"><strong id="reference">VE-DEMO7A01</strong><button id="copyRef" type="button" class="icon-btn" aria-label="Copy sample reference"><span aria-hidden="true">▢</span><span data-t="copy">कॉपी</span></button></div></div>
+            <div class="reference-box"><span data-t="reference">ऑर्डर रेफरेंस</span><div class="reference-row"><strong id="reference"></strong><button id="copyRef" type="button" class="icon-btn" aria-label="Copy order reference"><span aria-hidden="true">▢</span><span data-t="copy">कॉपी</span></button></div></div>
             <dl class="details"><div><dt data-t="methodLabelShort">प्राप्त करने का तरीका</dt><dd id="methodValue"></dd></div><div><dt data-t="registered">अनुरोध दर्ज हुआ</dt><dd id="registeredAt"></dd></div></dl>
             <div id="amountArea"></div>
           </section>
-          <section class="panel save" aria-labelledby="saveTitle"><div class="mini-heading"><span class="mini-icon" aria-hidden="true">↗</span><h2 id="saveTitle" data-t="saveTitle">बाद में भी स्थिति देखें</h2></div><p data-t="saveText">अपने फोन में लिंक रख लें। दोबारा देखने के लिए खाते की जरूरत नहीं होगी।</p><button id="saveLink" type="button" class="btn primary wide"><span aria-hidden="true">↗</span><span data-t="saveButton">नमूना लिंक कॉपी करें</span></button><button id="saveDevice" type="button" class="btn outline wide"><span data-t="saveDevice">मेरे ऑर्डर में रखें</span></button><p class="hint" data-t="privateNote">असली निजी लिंक किसी अनजान व्यक्ति को न भेजें।</p></section>
-          <section class="panel help"><h2 data-t="helpTitle">कोई सहायता चाहिए?</h2><p data-t="helpText">ऑर्डर रेफरेंस बताकर दुकान से स्थिति पूछ सकेंगे।</p><button id="support" type="button" class="btn support wide"><span aria-hidden="true">☏</span><span data-t="support">सहायता का नमूना</span></button></section>
+          <section class="panel save" aria-labelledby="saveTitle"><div class="mini-heading"><span class="mini-icon" aria-hidden="true">↗</span><h2 id="saveTitle" data-t="saveTitle">बाद में भी स्थिति देखें</h2></div><p data-t="saveText">अपने फोन में लिंक रख लें। दोबारा देखने के लिए खाते की जरूरत नहीं होगी।</p><button id="saveLink" type="button" class="btn primary wide"><span aria-hidden="true">↗</span><span data-t="saveButton">निजी टेस्ट लिंक कॉपी करें</span></button><button id="saveDevice" type="button" class="btn outline wide"><span data-t="saveDevice">मेरे ऑर्डर में रखें</span></button><p class="hint" data-t="privateNote">असली निजी लिंक किसी अनजान व्यक्ति को न भेजें।</p></section>
+          <section class="panel help"><h2 data-t="helpTitle">कोई सहायता चाहिए?</h2><p data-t="helpText">ऑर्डर रेफरेंस बताकर दुकान से स्थिति पूछ सकेंगे।</p><button id="support" type="button" class="btn support wide"><span aria-hidden="true">☏</span><span data-t="support">रेफरेंस कॉपी करें</span></button></section>
         </aside>
       </div>
       <section id="problem" class="panel empty-panel" hidden><span class="empty-icon" id="problemIcon" aria-hidden="true"></span><h2 id="problemTitle"></h2><p id="problemMessage"></p><div class="empty-actions"><button type="button" id="retry" class="btn primary" data-t="retry">दोबारा कोशिश करें</button><button type="button" id="problemReset" class="btn outline" data-t="returnSample">नमूना ऑर्डर देखें</button></div></section>
