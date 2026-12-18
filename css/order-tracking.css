@@ -204,3 +204,13 @@ body{background:radial-gradient(ellipse at 50% 0,#e6eef6 0,transparent 440px),va
 @keyframes ve-fade{from{opacity:0}to{opacity:1}}
 @media(max-width:420px){.intro p{font-size:15px}.step p{font-size:14px}.icon-btn{min-height:44px}.hero-footer{flex-wrap:wrap}.hero-footer .refresh{min-height:44px}.total{flex-wrap:wrap}.total strong{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Phase 7F: animated order illustration. Never obstruct the real status text. */
+.hero-story{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:8px}
+.hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(160px,42%)}
+.hero-story .hero-copy{min-width:0}
+.order-scene{width:100%;min-width:0;aspect-ratio:300/155;position:relative;isolation:isolate;align-self:center;border-radius:16px;background:radial-gradient(ellipse at 50% 60%,#ffffff18,transparent 74%);overflow:hidden}
+.order-scene svg{display:block;width:100%;height:100%}
+@media(max-width:780px){.hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(130px,40%)}}
+@media(max-width:440px){.hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr);gap:4px}.order-scene{width:min(100%,240px);height:112px;justify-self:center;margin:0}.hero-story .hero-copy{order:1}}
+@media(prefers-reduced-motion:reduce){.order-scene{display:none!important}.hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr)}}
