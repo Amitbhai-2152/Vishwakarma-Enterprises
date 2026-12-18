@@ -39,7 +39,10 @@ let request;const post=createTransport({page,endpoint:ENDPOINT,fetcher:async(url
 equal(await post({version:1,action:'lookup',token}),lookup);equal(request.url,ENDPOINT);equal(request.opts.credentials,'omit');equal(request.opts.referrerPolicy,'no-referrer');equal(request.opts.headers['Content-Type'],'text/plain;charset=UTF-8');
 await rejects(()=>createTransport({page:new URL('https://example.com')})({}),'UNAVAILABLE');
 equal(JSON.parse(request.opts.body).mode,'PRODUCTION');
-equal(TRACKING_ENDPOINT,'');equal(trackingEnabled(page,'cart'),false);
+equal(TRACKING_ENDPOINT,'https://script.google.com/macros/s/AKfycbwcmA1aQVSjSCPoN_2XqneYub_MQTVUD7Qb6SdjRVnd7GP-QgQh6bzffd7yAvQ8HrVl/exec');equal(trackingEnabled(page,'cart'),true);equal(trackingEnabled(page,'cart',''),false);
+equal(trackingEnabled(new URL('https://raw.githack.com/Amitbhai-2152/Vishwakarma-Enterprises/cart.html'),'cart'),false);
+equal(trackingEnabled(new URL('https://amitbhai-2152.github.io/Vishwakarma-Enterprises/cart.html?preview=1'),'cart'),false);
+equal(validTrackingEndpoint('https://script.google.com/macros/s/AKfycbw7XSxEnLwgd8_GqG0zqnQjQmsm40t9MNJ74MGN9rdZZz6-29VCQ-pd0J7wS2GpL1mS/exec'),false);
 equal(trackingEnabled(page,'cart',ENDPOINT),true);equal(trackingEnabled(new URL('https://raw.githack.com/Amitbhai-2152/Vishwakarma-Enterprises/cart.html'),undefined,ENDPOINT),false);
 equal(validTrackingEndpoint('https://evil.invalid'),false);
 let forbiddenCalls=0;await rejects(()=>createTransport({page,endpoint:'',fetcher:async()=>{forbiddenCalls++}})({}),'UNAVAILABLE');equal(forbiddenCalls,0);
