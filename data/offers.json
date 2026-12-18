@@ -1,4 +1,18 @@
 {
   "schemaVersion": 1,
-  "offers": []
+  "offers": [
+    {
+      "id": "VE-C4C82352402CBE45",
+      "mode": "code",
+      "code": "AMIT2152",
+      "kind": "fixed",
+      "value": 10000,
+      "active": true,
+      "minSubtotalPaise": 1000,
+      "maxDiscountPaise": 10000,
+      "startAt": "2026-12-18T00:21:00.000Z",
+      "endAt": "2026-12-19T00:21:00.000Z",
+      "visibility": "public"
+    }
+  ]
 }
