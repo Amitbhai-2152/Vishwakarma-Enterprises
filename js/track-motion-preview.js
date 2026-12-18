@@ -1,3 +1,4 @@
+import {showOrderScene,clearOrderScene} from './order-scenes.js?v=7f';
 'use strict';
 // Phase 7A: isolated design preview. No API calls, customer data, credentials,
 // persistent storage, or writes. Only an explicit demo=1 can render sample data.
@@ -118,7 +119,7 @@ function render({animate=false}={}){
  if(checking)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
  const isProblem=['LOADING','ERROR','INVALID'].includes(state);
  $('workspace').hidden=isProblem;$('problem').hidden=!isProblem;
- if(isProblem){
+ if(isProblem){clearOrderScene();
   const prefix=state.toLowerCase();text('problemIcon',state==='LOADING'?'…':state==='ERROR'?'↻':'!');
   text('problemTitle',t(prefix+'Title'));text('problemMessage',t(prefix+'Text'));
   $('retry').hidden=state!=='ERROR';$('problemReset').hidden=state==='LOADING';
@@ -129,7 +130,7 @@ function render({animate=false}={}){
  text('statusPill',t(method));text('statusTitle',t(state));text('statusMessage',t(message[state]));
  const index=state==='CANCELLED'?1:['UNCONFIRMED','CONFIRMED',method==='pickup'?'READY':'OUT_FOR_DELIVERY','COMPLETED'].indexOf(state);
  text('updatedAt',formatDate(iso[index]));text('registeredAt',formatDate(iso[0]));text('methodValue',t(method));
- renderTimeline();renderAmount();updateSave();
+ renderTimeline();renderAmount();updateSave();showOrderScene(state,$('orderScene'));
  $('workspace').dataset.status=state;
  if(animate){const w=$('workspace');w.classList.remove('status-changed');void w.offsetWidth;w.classList.add('status-changed');}
  text('announce',t(state));
