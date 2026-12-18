@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  const key = 've-shopping-list-v1';
-  const referenceKey = 've-estimate-reference-v3';
+  const key = 've-phase7c-TEST-shopping-list-v1';
+  const referenceKey = 've-phase7c-TEST-estimate-reference-v1';
   const hi = () => document.documentElement.lang !== 'en';
   function read() {
     const list = JSON.parse(localStorage.getItem(key) || '[]');
@@ -27,7 +27,7 @@
     if (!link) {
       link = document.createElement('a');
       link.id = 've-view';
-      link.href = 'cart.html';
+      link.href = 'cart.html?tracking-test=1';
       document.body.append(link);
     }
     link.textContent = hi() ? 'मेरी पर्ची (' + total + ')  ·  बिल देखें →' : 'My list (' + total + ')  ·  View bill →';
