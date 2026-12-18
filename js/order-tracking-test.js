@@ -1,0 +1,179 @@
+import {createTrackingStore,createTransport,testPage,validToken,trackingLink,savedListLink} from './tracking-client.js';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const enabled=testPage(location,'track-test')&&[...params.keys()].every(k=>k==='tracking-test');
+const token=enabled?location.hash.slice(1):'';
+const store=enabled?createTrackingStore({storage:localStorage,transport:createTransport()}):null;
+const COPY={
+ hi:{
+ location:'कजपा, औरंगाबाद · बिहार',heading:'मेरा ऑर्डर',subheading:'अपने ऑर्डर की जानकारी आसानी से देखें।',myOrders:'मेरे ऑर्डर',
+ notLive:'ऑर्डर ट्रैकिंग अभी शुरू नहीं हुई है।',notLiveText:'यह सुविधा अभी तैयार हो रही है। उपलब्ध होने पर दुकान से मिला निजी लिंक खोलें।',viewDemo:'नमूना देखें',
+ preview:'डिज़ाइन नमूना · वास्तविक ऑर्डर नहीं',previewText:'सभी विवरण काल्पनिक हैं। कोई जानकारी Google Sheets या WhatsApp पर नहीं भेजी जाएगी।',tryDemo:'नमूना बदलें',reset:'फिर से शुरू करें',methodLabel:'सामान प्राप्त करने का तरीका',methodLabelShort:'प्राप्त करने का तरीका',stateLabel:'ऑर्डर की स्थिति',
+ current:'अभी की स्थिति',lastUpdate:'आखिरी बदलाव',refresh:'फिर से देखें',refreshing:'देख रहे हैं…',progress:'ऑर्डर की यात्रा',details:'ऑर्डर की जानकारी',reference:'ऑर्डर रेफरेंस',copy:'कॉपी',registered:'अनुरोध दर्ज हुआ',
+ saveTitle:'बाद में भी स्थिति देखें',saveText:'लिंक अपने फोन में रख लें। दोबारा देखने के लिए खाते की जरूरत नहीं होगी।',saveButton:'नमूना लिंक कॉपी करें',saveDevice:'मेरे ऑर्डर में रखें',savedDevice:'मेरे ऑर्डर में रखा गया',privateNote:'असली निजी लिंक किसी अनजान व्यक्ति को न भेजें।',
+ helpTitle:'कोई सहायता चाहिए?',helpText:'ऑर्डर रेफरेंस बताकर दुकान से स्थिति पूछ सकेंगे।',support:'सहायता का नमूना',retry:'दोबारा कोशिश करें',returnSample:'नमूना ऑर्डर देखें',footerNote:'ऑर्डर की स्थिति, भुगतान की रसीद नहीं है।',
+ delivery:'होम डिलीवरी',pickup:'दुकान से प्राप्त करें', UNCONFIRMED:'दुकान की पुष्टि बाकी',CONFIRMED:'ऑर्डर पक्का हुआ',READY:'सामान तैयार है',OUT_FOR_DELIVERY:'सामान भेज दिया गया',COMPLETED:'ऑर्डर पूरा हुआ',CANCELLED:'ऑर्डर रद्द हुआ',
+ unconfirmedMsg:'आपका अनुरोध दर्ज हो गया है। दुकान कीमत और उपलब्धता देखकर ऑर्डर की पुष्टि करेगी। अगर WhatsApp संदेश अभी नहीं भेजा है, तो पहले उसे भेजें।',
+ confirmedMsg:'दुकान ने आपके ऑर्डर की पुष्टि कर दी है। अब सामान तैयार किया जा रहा है।',
+ readyMsg:'आपका सामान तैयार है। दुकान से प्राप्त करने के लिए संपर्क करें।',
+ dispatchedMsg:'आपका सामान डिलीवरी के लिए निकल चुका है। समय की जानकारी के लिए दुकान से संपर्क करें।',
+ completedMsg:'दुकान ने ऑर्डर को पूरा दर्ज किया है। खरीदारी के लिए धन्यवाद!',cancelledMsg:'दुकान ने इस ऑर्डर को रद्द दर्ज किया है। अधिक जानकारी के लिए दुकान से संपर्क करें।',
+ notYet:'अभी बाकी है।',requestedStep:'अनुरोध दर्ज',requestedDesc:'आपकी सामान की सूची दर्ज हुई।',confirmedStep:'ऑर्डर पक्का',confirmedDesc:'कीमत और उपलब्धता की पुष्टि।',
+ pickupStep:'सामान तैयार',pickupDesc:'दुकान से लेने के लिए तैयार।',deliveryStep:'डिलीवरी के लिए निकला',deliveryDesc:'सामान आपके पते की ओर।',completedStep:'ऑर्डर पूरा',completedDesc:'दुकान ने पूरा दर्ज किया।',cancelledStep:'ऑर्डर रद्द',cancelledDesc:'अब यह ऑर्डर आगे नहीं बढ़ेगा।',
+ done:'पूरा',step:'चरण',amountTitle:'पक्का किया गया मूल्य',itemsAmount:'सामान (छूट के बाद)',deliveryFee:'डिलीवरी शुल्क',total:'कुल राशि',amountNote:'यह तय राशि है, भुगतान की रसीद नहीं।',amountPending:'कीमत की पुष्टि बाकी',amountPendingText:'दुकान कीमत तय करने के बाद कुल राशि यहाँ दिखेगी।',amountCancelled:'ऑर्डर रद्द है',amountCancelledText:'इस नमूने में कोई देय राशि नहीं दिखाई जा रही है।',
+ LOADING:'लोड हो रहा है',ERROR:'कनेक्शन में समस्या',INVALID:'लिंक उपलब्ध नहीं',loadingTitle:'ऑर्डर की जानकारी देख रहे हैं…',loadingText:'थोड़ी देर प्रतीक्षा करें।',errorTitle:'अभी जानकारी नहीं मिल सकी',errorText:'इंटरनेट कनेक्शन देखकर फिर से कोशिश करें। इससे आपका ऑर्डर नहीं बदलेगा।',invalidTitle:'यह लिंक उपलब्ध नहीं है',invalidText:'दुकान से मिला निजी लिंक फिर से खोलें। जरूरत हो तो दुकान से संपर्क करें।',
+ copied:'नमूना रेफरेंस कॉपी हुआ।',copiedLink:'नमूना लिंक कॉपी हुआ।',copyFallback:'नीचे दिया नमूना टेक्स्ट चुनकर कॉपी करें।',copyTitle:'कॉपी करें',saved:'नमूना इस पेज की सूची में रखा गया।',refreshDone:'नमूना स्थिति देख ली गई।',removed:'नमूना सूची साफ हो गई।',
+ savedTitle:'मेरे ऑर्डर',savedText:'यह नमूना सूची केवल इस पेज के खुले रहने तक है। असली सुविधा में निजी लिंक अपने फोन पर रख सकेंगे।',savedEmpty:'अभी कोई नमूना नहीं रखा गया है।',viewSaved:'नमूना ऑर्डर खोलें',clearSaved:'नमूना सूची साफ करें',supportTitle:'दुकान से सहायता',supportText:'असली सुविधा में अपना ऑर्डर रेफरेंस बताकर दुकान से संपर्क कर पाएँगे। यह नमूना किसी को संदेश नहीं भेजता।',supportCopied:'नमूना संदेश कॉपी हुआ।',sampleMessage:'नमस्ते, मुझे नमूना ऑर्डर VE-DEMO7A01 की स्थिति जाननी है।',close:'बंद करें',savedOpenLabel:'मेरे ऑर्डर खोलें',
+ },
+ en:{
+ location:'Kajpa, Aurangabad · Bihar',heading:'My order',subheading:'Check your order status without an account.',myOrders:'My orders',
+ notLive:'Order tracking is not live yet.',notLiveText:'This feature is being prepared. When available, open the private link provided by the shop.',viewDemo:'View sample',
+ preview:'Design preview · Not a real order',previewText:'All details are fictional. Nothing is sent to Google Sheets or WhatsApp.',tryDemo:'Try sample states',reset:'Reset sample',methodLabel:'Fulfilment method',methodLabelShort:'Fulfilment',stateLabel:'Order status',
+ current:'Current status',lastUpdate:'Last change',refresh:'Refresh',refreshing:'Checking…',progress:'Order progress',details:'Order details',reference:'Order reference',copy:'Copy',registered:'Request registered',
+ saveTitle:'Check again later',saveText:'Keep the link on your phone. You will not need an account to view it again.',saveButton:'Copy sample link',saveDevice:'Keep in My orders',savedDevice:'Kept in My orders',privateNote:'Do not share an actual private link with strangers.',
+ helpTitle:'Need some help?',helpText:'You will be able to contact the shop with your order reference.',support:'Preview help',retry:'Try again',returnSample:'View sample order',footerNote:'Order status is not a payment receipt.',
+ delivery:'Home delivery',pickup:'Store pickup',UNCONFIRMED:'Awaiting confirmation',CONFIRMED:'Order confirmed',READY:'Ready for pickup',OUT_FOR_DELIVERY:'Out for delivery',COMPLETED:'Order completed',CANCELLED:'Order cancelled',
+ unconfirmedMsg:'Your request has been registered. The shop will check prices and availability before confirming. Send your WhatsApp message if you have not already done so.',
+ confirmedMsg:'The shop has confirmed your order. Your items are being prepared.',readyMsg:'Your items are ready. Contact the shop to arrange pickup.',dispatchedMsg:'Your items are out for delivery. Contact the shop for timing.',completedMsg:'The shop has marked your order completed. Thank you for shopping with us!',cancelledMsg:'The shop has marked this order cancelled. Contact the shop for more information.',
+ notYet:'Not yet reached.',requestedStep:'Request registered',requestedDesc:'Your item list was registered.',confirmedStep:'Order confirmed',confirmedDesc:'Prices and availability confirmed.',pickupStep:'Ready for pickup',pickupDesc:'Items ready to collect from the shop.',deliveryStep:'Out for delivery',deliveryDesc:'Items dispatched for delivery.',completedStep:'Order completed',completedDesc:'Marked completed by the shop.',cancelledStep:'Order cancelled',cancelledDesc:'This order will not progress further.',
+ done:'Complete',step:'Step',amountTitle:'Confirmed amount',itemsAmount:'Items (after discount)',deliveryFee:'Delivery fee',total:'Total amount',amountNote:'This is the agreed amount, not a payment receipt.',amountPending:'Price confirmation pending',amountPendingText:'The total will appear after the shop confirms the price.',amountCancelled:'Order cancelled',amountCancelledText:'No amount due is shown for this sample.',
+ LOADING:'Loading',ERROR:'Connection problem',INVALID:'Link unavailable',loadingTitle:'Checking your order…',loadingText:'Please wait a moment.',errorTitle:'Could not load your order',errorText:'Check your connection and try again. This will not change your order.',invalidTitle:'This link is unavailable',invalidText:'Open the private link provided by the shop again, or contact the shop for help.',
+ copied:'Sample reference copied.',copiedLink:'Sample link copied.',copyFallback:'Select and copy the sample text below.',copyTitle:'Copy text',saved:'Sample kept in this page’s list.',refreshDone:'Sample status checked.',removed:'Sample list cleared.',
+ savedTitle:'My orders',savedText:'This sample list lasts only while this page is open. In the live feature, you will be able to keep private links on your device.',savedEmpty:'No sample orders saved yet.',viewSaved:'Open sample order',clearSaved:'Clear sample list',supportTitle:'Contact the shop',supportText:'In the live feature, you can contact the shop using your order reference. This preview does not send any message.',supportCopied:'Sample message copied.',sampleMessage:'Hello, I would like to check the status of sample order VE-DEMO7A01.',close:'Close',savedOpenLabel:'Open My orders',
+ }
+};
+
+Object.assign(COPY.hi,{preview:'TEST · केवल काल्पनिक ऑर्डर',previewText:'यह टेस्ट रजिस्टर से जुड़ा है। वास्तविक जानकारी न डालें और कोई ऑर्डर न भेजें।',savedText:'इस ब्राउज़र में रखे टेस्ट लिंक। निजी लिंक किसी से साझा न करें।',savedEmpty:'इस ब्राउज़र में कोई टेस्ट लिंक नहीं है।',viewSaved:'ऑर्डर देखें',saveButton:'निजी टेस्ट लिंक कॉपी करें',support:'रेफरेंस कॉपी करें',copyFallback:'नीचे दिया टेक्स्ट चुनकर कॉपी करें।',copied:'रेफरेंस कॉपी हुआ।',copiedLink:'निजी टेस्ट लिंक कॉपी हुआ।',saved:'लिंक इस ब्राउज़र में रखा गया।',refreshDone:'स्थिति अपडेट हुई।',returnSample:'मेरे ऑर्डर',backCart:'पर्ची देखें',pendingLink:'लिंक की पुष्टि बाकी',retryLink:'लिंक फिर बनाएँ',forget:'इस फोन से हटाएँ',forgetConfirm:'इस फोन से निजी लिंक हटाना है? अगर कॉपी नहीं है, तो दोबारा स्थिति नहीं देख पाएँगे। ऑर्डर रद्द नहीं होगा।',forgetYes:'लिंक हटाएँ',forgetNo:'रहने दें',removed:'इस फोन से लिंक हट गया।',linkFailed:'लिंक नहीं बन सका। बाद में फिर कोशिश करें।',keepFailed:'लिंक इस ब्राउज़र में नहीं रख पाए। इसे कॉपी करके सुरक्षित रखें।',amountCancelledText:'रद्द ऑर्डर की कोई देय राशि यहाँ नहीं दिखाई जाती।',helpText:'टेस्ट रेफरेंस दुकान की टेस्ट सूची से मिलाएँ। कोई WhatsApp संदेश नहीं भेजा जाएगा।',privateNote:'निजी लिंक रखने वाला व्यक्ति सीमित ऑर्डर स्थिति देख सकता है। निजी रूप से रखें।'});
+Object.assign(COPY.en,{preview:'TEST · Fictional orders only',previewText:'Connected to the TEST register. Do not enter real customer details or send an order.',savedText:'TEST links kept in this browser. Keep private links to yourself.',savedEmpty:'No TEST links saved in this browser.',viewSaved:'View order',saveButton:'Copy private TEST link',support:'Copy reference',copyFallback:'Select and copy the text below.',copied:'Reference copied.',copiedLink:'Private TEST link copied.',saved:'Link kept in this browser.',refreshDone:'Status refreshed.',returnSample:'My orders',backCart:'View estimate',pendingLink:'Tracking setup pending',retryLink:'Retry tracking setup',forget:'Remove from this device',forgetConfirm:'Remove this private link from this device? Without a copy, you may lose tracking access. This does not cancel the order.',forgetYes:'Remove link',forgetNo:'Keep link',removed:'Link removed from this device.',linkFailed:'Tracking setup could not be confirmed. Try again later.',keepFailed:'Could not save the link in this browser. Copy it and keep it private.',amountCancelledText:'No amount due is shown for a cancelled order.',helpText:'Match this TEST reference with the TEST order list. No WhatsApp message will be sent.',privateNote:'Anyone with the private link can see limited order status. Keep it private.'});
+let lang='hi',record=null,busy=false,refreshTimer=0,toastTimer=0,returnFocus=null,problem='LOADING',lastCheck=0;
+try{lang=localStorage.getItem('ve-language')==='en'?'en':'hi';}catch{}
+const t=k=>COPY[lang][k]||k;
+const text=(id,v)=>{$(id).textContent=v};
+const el=(tag,txt='',cls='')=>{const n=document.createElement(tag);n.textContent=txt;if(cls)n.className=cls;return n;};
+const replace=(node,...children)=>{node.textContent='';for(const c of children)node.appendChild(c);};
+const money=paise=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2,minimumFractionDigits:0}).format(paise/100);
+const formatDate=v=>new Intl.DateTimeFormat(lang==='hi'?'hi-IN':'en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(new Date(v))+' IST';
+const tone={UNCONFIRMED:'amber',CONFIRMED:'green',READY:'green',OUT_FOR_DELIVERY:'blue',COMPLETED:'green',CANCELLED:'red'};
+const message={UNCONFIRMED:'unconfirmedMsg',CONFIRMED:'confirmedMsg',READY:'readyMsg',OUT_FOR_DELIVERY:'dispatchedMsg',COMPLETED:'completedMsg',CANCELLED:'cancelledMsg'};
+const paths={
+ UNCONFIRMED:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ CONFIRMED:'<path d="M4 12.5l5 5L20 6.5"/><circle cx="12" cy="12" r="10"/>',
+ READY:'<path d="M3 8l9-5 9 5v10l-9 5-9-5zM3 8l9 5 9-5M12 13v10M8 5l9 5"/>',
+ OUT_FOR_DELIVERY:'<path d="M2 5h12v12H2zM14 9h4l4 4v4h-8M2 17h2m5 0h7m5 0h1"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="18.5" cy="18" r="2.5"/>',
+ COMPLETED:'<circle cx="12" cy="12" r="10"/><path d="m7 12 3.5 3.5L17 8"/>',
+ CANCELLED:'<circle cx="12" cy="12" r="10"/><path d="m8 8 8 8m0-8-8 8"/>'
+};
+
+function syncText(){
+ document.documentElement.lang=lang;document.title=t('heading')+' · Vishwakarma Enterprises';
+ for(const n of document.querySelectorAll('[data-t]'))n.textContent=t(n.dataset.t);
+ $('language').querySelector('b').textContent=lang==='hi'?'English':'हिन्दी';
+ $('language').setAttribute('aria-label',lang==='hi'?'Switch to English':'हिन्दी में देखें');
+ $('savedOpen').setAttribute('aria-label',t('savedOpenLabel'));
+ $('copyRef').setAttribute('aria-label',t('copy')+' · '+t('reference'));
+ $('closeModal').setAttribute('aria-label',t('close'));
+}
+function notify(v){clearTimeout(toastTimer);text('toast',v);$('toast').classList.add('on');toastTimer=setTimeout(()=>$('toast').classList.remove('on'),3200);}
+function goList(){location.assign(savedListLink());}
+function button(label,cb,style='outline'){const b=el('button',label,'btn '+style+' wide');b.type='button';b.onclick=cb;return b;}
+function openModal(title,description){
+ if(!$('modal').open)returnFocus=document.activeElement;
+ text('modalTitle',title);text('modalText',description);replace($('modalContent'));
+ if(!$('modal').open)$('modal').showModal();
+}
+async function copy(value,success){
+ try{if(!navigator.clipboard?.writeText)throw Error();await navigator.clipboard.writeText(value);notify(t(success));}
+ catch{openModal(t('copyTitle'),t('copyFallback'));const input=document.createElement('input');input.className='modal-link';input.readOnly=true;input.value=value;input.setAttribute('aria-label',t('copyTitle'));$('modalContent').append(input);input.focus();input.select();}
+}
+function renderSaved(){
+ const dest=$('saved-list');replace(dest);
+ const entries=store.list();
+ if(!entries.length){dest.append(el('p',t('savedEmpty')));return;}
+ for(const entry of entries){
+  const card=el('div','','sample-saved');card.append(el('strong',entry.reference),el('p',entry.state==='ready'?t('registered')+' · '+formatDate(new Date(entry.createdAt).toISOString()):t('pendingLink')));
+  if(entry.state==='ready')card.append(button(t('viewSaved'),()=>location.assign(trackingLink(entry.token)),'primary'));
+  else card.append(button(t('retryLink'),async()=>{
+   const b=card.querySelector('button');b.disabled=true;
+   try{await store.activate(entry);renderSaved();}
+   catch{notify(t('linkFailed'));b.disabled=false;}
+  },'primary'));
+  card.append(button(t('forget'),()=>{
+   openModal(t('forget'),t('forgetConfirm'));
+   $('modalContent').append(button(t('forgetYes'),async()=>{try{await store.forget(entry.reference);$('modal').close();renderSaved();notify(t('removed'));}catch{notify(t('keepFailed'));}},'primary'),button(t('forgetNo'),()=>$('modal').close()));
+  }));
+  dest.append(card);
+ }
+}
+function renderTimeline(o){
+ const steps=[
+  ['UNCONFIRMED','requestedStep','requestedDesc'],
+  ['CONFIRMED','confirmedStep','confirmedDesc'],
+  o.method==='pickup'?['READY','pickupStep','pickupDesc']:['OUT_FOR_DELIVERY','deliveryStep','deliveryDesc'],
+  ['COMPLETED','completedStep','completedDesc']
+ ];
+ const map=new Map(o.milestones.map(m=>[m.status,m.at]));
+ const items=o.status==='CANCELLED'?o.milestones.map(m=>m.status==='CANCELLED'?['CANCELLED','cancelledStep','cancelledDesc']:steps.find(s=>s[0]===m.status)):steps;
+ text('stepCount',o.status==='CANCELLED'?'':o.status==='COMPLETED'?t('done'):t('step')+' '+o.milestones.length+' / 4');
+ replace($('timeline'),...items.map(([key,title,desc],i)=>{
+  const current=key===o.status,reached=map.has(key),li=el('li','','step '+(current?'current ':reached?'done ':'pending ')+(key==='CANCELLED'?'cancel':''));
+  if(current)li.setAttribute('aria-current','step');
+  const dot=el('span',key==='CANCELLED'?'×':reached&&!current?'✓':String(i+1),'step-dot');dot.setAttribute('aria-hidden','true');
+  const body=el('div');body.append(el('h3',t(title)),el('p',t(reached?desc:'notYet')));
+  if(reached){const at=el('time',formatDate(map.get(key)));at.dateTime=map.get(key);body.append(at);}
+  li.append(dot,body);return li;
+ }));
+}
+function renderAmount(o){
+ const area=$('amountArea');replace(area);
+ if(!o.confirmed){
+  const cancelled=o.status==='CANCELLED',card=el('div','','pending-amount');
+  card.append(el('strong',t(cancelled?'amountCancelled':'amountPending')),el('p',t(cancelled?'amountCancelledText':'amountPendingText')));area.append(card);return;
+ }
+ area.append(el('h3',t('amountTitle'),'amount-title'));
+ for(const [k,v] of [['itemsAmount',o.confirmed.itemsPaise],['deliveryFee',o.confirmed.deliveryPaise]]){const row=el('div','','fee-row');row.append(el('span',t(k)),el('strong',money(v)));area.append(row);}
+ const total=el('div','','total');total.append(el('span',t('total')),el('strong',money(o.confirmed.totalPaise)));area.append(total,el('p',t('amountNote'),'hint'));
+}
+function render(){
+ syncText();if(!enabled)return;
+ $('unavailable').hidden=true;$('demo').hidden=false;$('savedOpen').hidden=false;
+ const listMode=!token;
+ $('saved-page').hidden=!listMode;$('problem').hidden=listMode||!!record;$('workspace').hidden=listMode||!record;
+ if(listMode){renderSaved();return;}
+ if(!record){
+  const p=problem.toLowerCase();text('problemIcon',problem==='LOADING'?'…':problem==='ERROR'?'↻':'!');text('problemTitle',t(p+'Title'));text('problemMessage',t(p+'Text'));
+  $('problem').setAttribute('aria-busy',String(busy));$('retry').hidden=problem!=='ERROR';$('problemReset').hidden=false;text('announce',t(p+'Title'));return;
+ }
+ const o=record.order;
+ $('statusCard').dataset.tone=tone[o.status];$('statusIcon').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[o.status]+'</svg>';
+ text('statusPill',t(o.method));text('statusTitle',t(o.status));text('statusMessage',t(message[o.status]));text('reference',o.reference);
+ text('updatedAt',formatDate(o.updatedAt));text('registeredAt',formatDate(o.registeredAt));text('methodValue',t(o.method));
+ $('refresh').disabled=busy;$('refresh').setAttribute('aria-busy',String(busy));if(busy)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
+ renderTimeline(o);renderAmount(o);
+ const saved=store.read(o.reference)?.token===token;
+ $('saveDevice').setAttribute('aria-pressed',String(saved));$('saveDevice').querySelector('span').textContent=t(saved?'savedDevice':'saveDevice');
+ text('announce',t(o.status));
+}
+function schedule(){
+ clearTimeout(refreshTimer);
+ if(record&&!['COMPLETED','CANCELLED'].includes(record.order.status)&&!document.hidden)refreshTimer=setTimeout(()=>load(),45000);
+}
+async function load(user=false){
+ if(!enabled||busy||!validToken(token))return;
+ busy=true;problem='LOADING';render();
+ try{const data=await store.lookup(token);record=data;lastCheck=Date.now();if(user)notify(t('refreshDone'));}
+ catch(e){record=null;problem=e.code==='UNAVAILABLE'?'INVALID':'ERROR';}
+ finally{busy=false;render();schedule();}
+}
+$('language').onclick=()=>{lang=lang==='hi'?'en':'hi';render();};
+$('closeModal').onclick=()=>$('modal').close();
+$('modal').addEventListener('close',()=>{if(returnFocus?.isConnected&&!returnFocus.hidden)returnFocus.focus();});
+if(enabled){
+ $('savedOpen').onclick=goList;$('problemReset').onclick=goList;$('retry').onclick=()=>load(true);$('refresh').onclick=()=>load(true);
+ $('copyRef').onclick=()=>{if(record)copy(record.order.reference,'copied');};$('support').onclick=$('copyRef').onclick;
+ $('saveLink').onclick=()=>{if(record)copy(trackingLink(token),'copiedLink');};
+ $('saveDevice').onclick=async()=>{try{if(record){await store.keep(token,record);render();notify(t('saved'));}}catch{notify(t('keepFailed'));}};
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(refreshTimer);else if(record&&!['COMPLETED','CANCELLED'].includes(record.order.status)){if(Date.now()-lastCheck>=45000)load();else schedule();}});
+ window.addEventListener('pagehide',()=>clearTimeout(refreshTimer));
+ if(token&&!validToken(token)){problem='INVALID';render();}
+ else{render();if(token)load();}
+}else render();
