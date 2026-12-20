@@ -159,7 +159,7 @@ function evaluateOffers(rules,requestedCode,summary,verified,now=Date.now()) {
 // Shared with the Google Apps Script build. No browser, Sheet, or network API.
 const REGISTER_VERSION=1;
 const REGISTER_HEADERS=['Private estimate no.','Sequence','Public reference','Registered at (IST)','Draft created (IST)','Buyer name','Mobile','Fulfilment','Delivery address','Instructions','Items MRP (INR)','Missing prices','Discount (INR)','Net items (INR)','Delivery fee (INR)','Final amount (INR)','Applied offer','Status','Items JSON','Request key hash','Payload hash'];
-const REG_LIMITS={items:100,body:65000,perPhoneHour:8,perDay:300};
+const REG_LIMITS={items:100,body:65000,perPhoneFiveMinutes:3,perPhoneHour:8,perPhoneDay:20,globalFiveMinutes:30,perDay:300};
 function registerError(code){const e=new Error(code);e.code=code;return e;}
 const plainObject=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const boundedText=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v);
@@ -232,7 +232,14 @@ function registerDecision(rows,request,keyHash,payloadHash,now,highWater=0){
   const matchPhone=String(request.contact.mobile);
   const recent=rows.filter(r=>Date.parse(r[3])>=hour&&String(r[6]).replace(/^'/,'')===matchPhone);
   const today=rows.filter(r=>{const n=Date.parse(r[3]);return Number.isFinite(n)&&new Date(n+19800000).toISOString().slice(0,10)===day;});
-  if(recent.length>=REG_LIMITS.perPhoneHour||today.length>=REG_LIMITS.perDay)throw registerError('RATE_LIMIT');
+  const fiveMinutes=now-300000;
+  const burst=rows.filter(r=>Date.parse(r[3])>fiveMinutes);
+  const samePhone=r=>String(r[6]).replace(/^'/,'')===matchPhone;
+  if(burst.filter(samePhone).length>=REG_LIMITS.perPhoneFiveMinutes||
+     recent.length>=REG_LIMITS.perPhoneHour||
+     today.filter(samePhone).length>=REG_LIMITS.perPhoneDay||
+     burst.length>=REG_LIMITS.globalFiveMinutes||
+     today.length>=REG_LIMITS.perDay)throw registerError('RATE_LIMIT');
   if(!Number.isSafeInteger(highWater)||highWater<0)throw registerError('REGISTER_UNAVAILABLE');
   const sequence=rows.reduce((max,r)=>Math.max(max,r[1]),highWater)+1;
   return {existing:false,sequence};
