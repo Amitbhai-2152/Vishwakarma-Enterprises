@@ -4,7 +4,7 @@ function verifyPhase8BTest() {
   const endpoint='https://script.google.com/macros/s/AKfycbyeSR0naFflDahxOgoua1HZFDUiw-Hbg7z4KTfaVnx8-8hh4fqcqvdTASi0L4SdiZ_jRQ/exec';
   const expectedTitle='Vishwakarma Enterprises - Estimate Register (TEST)';
   const requireTest=()=>{
-    if(ScriptApp.getService().getUrl()!==endpoint)throw Error('STOP: this is not the approved TEST deployment.');
+    if(![endpoint,'https://script.google.com/macros/s/AKfycbzO-gfmqjWCSrqvHzhmr73Jgppj9YB1l8j_1cTI8F31/dev'].includes(ScriptApp.getService().getUrl()))throw Error('STOP: this is not the approved TEST deployment.');
     const id=PropertiesService.getScriptProperties().getProperty('PRIVATE_REGISTER_SPREADSHEET_ID');
     if(!id)throw Error('STOP: missing TEST spreadsheet binding.');
     const book=SpreadsheetApp.openById(id);
@@ -27,14 +27,19 @@ function verifyPhase8BTest() {
   };
   const a=freshPhone(),b=freshPhone();
   const published=loadPublishedData();
-  const product=published.products.find(p=>p.availability!=='unavailable'&&
-    (p.sizes.length?p.sizes.some(s=>mrpPaise(s.mrp)!==null):mrpPaise(p.mrp)!==null));
-  if(!product)throw Error('STOP: no purchasable priced product in published catalogue.');
-  const size=product.sizes.find(s=>mrpPaise(s.mrp)!==null);
+  // Select a real active catalogue item. An empty MRP is valid in our
+  // estimate system; the backend records it as pending, never invents a price.
+  const eligible=published.products.filter(p=>p.availability!=='unavailable');
+  const hasPrice=p=>p.sizes.length?p.sizes.some(s=>mrpPaise(s.mrp)!==null):mrpPaise(p.mrp)!==null;
+  const product=eligible.find(hasPrice)||eligible[0];
+  if(!product)throw Error('STOP: no eligible product in published catalogue.');
+  const size=product.sizes.find(s=>mrpPaise(s.mrp)!==null)||product.sizes[0];
   const row=priceRow({id:product.id,brand:String(product.brand||''),size:size?.name||'',
     occurrence:size?product.sizes.filter(s=>s.name===size.name).indexOf(size):0,
     unit:product.unit,qty:1,price:size?size.mrp:product.mrp},published.products,true);
+  if(row.blocked||row.changed||row.invalidAmount)throw Error('STOP: no valid catalogue estimate.');
   const rows=[row],summary=estimateTotals(rows);
+  console.log(summary.missing?'INFO: using a product with pending MRP (no price invented).':'INFO: using a product with published MRP.');
   const newPayload=mobile=>{
     const id=Utilities.getUuid().replace(/-/g,'').toLowerCase();
     const ref='VE-'+id.slice(0,8).toUpperCase();
@@ -44,6 +49,8 @@ function verifyPhase8BTest() {
       mobile,address:'',note:'Fictional verification - DO NOT fulfil'},requestedCode:''};
   };
   const requests=[newPayload(a),newPayload(a),newPayload(a),newPayload(a),newPayload(b)];
+  // Validate every payload locally before making any HTTP request.
+  for(const p of requests)verifyRegistration(cleanRegistration(p),published.products,published.rules,Date.now());
   const refs=requests.map(p=>p.estimate.reference);
   if(new Set(refs).size!==5||prior.some(r=>refs.includes(r[2])))throw Error('STOP: reference collision.');
   const post=(p)=>{
