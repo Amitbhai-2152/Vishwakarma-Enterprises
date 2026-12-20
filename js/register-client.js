@@ -1,4 +1,4 @@
-import {cleanRegistration,publicAck,verifyRegistration,registerDecision,makeRegisterRow,REG_LIMITS} from './register-core.js';
+import {cleanRegistration,publicAck,verifyRegistration,registerDecision,makeRegisterRow,REG_LIMITS} from './register-core.js?v=20261220-8b';
 export const demoRegisterKey='ve-private-register-demo-v1';
 export const validRegisterEndpoint=v=>typeof v==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(v);
 export const requestId=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
