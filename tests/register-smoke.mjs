@@ -7,6 +7,8 @@ import {fileURLToPath} from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
 execFileSync(process.execPath,['scripts/build-register.mjs','--check'],{cwd:root});
 const bundle=fs.readFileSync(new URL('../apps-script/Code.gs',import.meta.url),'utf8');
+let now=Date.parse("2026-12-20T06:00:00Z");
+class TestDate extends Date {constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}}
 const rows=[];
 const props=new Map([['PRIVATE_REGISTER_SPREADSHEET_ID','TEST_SHEET']]);
 let held=false,locks=0,flushes=0,external=0,failAppend=false,failProperty=false,available=true;
@@ -23,7 +25,7 @@ const sheet={getLastRow:()=>rows.length,getRange:range,getMaxRows:()=>1000,setFr
 const spreadsheet={getSheetByName:()=>sheet,getId:()=>'TEST_SHEET',setSpreadsheetTimeZone(v){assert.equal(v,'Asia/Kolkata')}};
 const rawProducts=()=>[{id:'P001',brand:'Prince',name:{hi:'पाइप',en:'Pipe'},unit:'piece',availability:'available',sizes:[{name:'1 inch',mrp}]}];
 const offerConfig={schemaVersion:1,offers:[]};
-const ctx=vm.createContext({console,Date,JSON,Math,Set,Map,Number,String,Array,Error,
+const ctx=vm.createContext({console,Date:TestDate,JSON,Math,Set,Map,Number,String,Array,Error,
   SpreadsheetApp:{openById:()=>spreadsheet,getActiveSpreadsheet:()=>spreadsheet,flush(){assert(held||rows.length===1);flushes++}},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)??null,setProperty(k,v){if(failProperty&&k==='PRIVATE_REGISTER_HIGH_WATER'){failProperty=false;throw Error('ack lost');}props.set(k,v)}})},
   LockService:{getScriptLock(){return {tryLock(){assert(!held);held=true;locks++;return true},releaseLock(){assert(held);held=false}}}},
@@ -53,9 +55,17 @@ const invalid=next('4','C');invalid.contact.mobile='1234';assert.equal(post(inva
 const forged=next('5','D');forged.estimate.discountPaise=10000;forged.estimate.netItemsPaise=170000;assert.equal(post(forged).code,'PRICE_CHANGED');
 const delivery=next('6','E');delivery.estimate.delivery={method:'delivery',feePaise:null};assert.equal(post(delivery).code,'BAD_CONTACT');delivery.contact.address='नमूना गाँव';assert(post(delivery).ok);assert.equal(rows[2][0],'VE-000002');assert.equal(rows[2][14],'Pending confirmation');assert.equal(rows[2][15],'Pending confirmation');
 const failed=next('7','F');failAppend=true;assert.equal(post(failed).code,'REGISTER_UNAVAILABLE');assert.equal(rows.length,3);assert(post(failed).ok);assert.equal(rows[3][0],'VE-000003');
+const blocked=next('8','G');
+const beforeBlockedFetch=external;
+assert.equal(post(blocked).code,'RATE_LIMIT');
+assert.equal(external,beforeBlockedFetch,'blocked orders must not fetch catalogue');
+assert.equal(rows.length,4);
+assert.deepEqual(post(request),a,'retry allowed after burst limit');
+now+=300001;
 const lost=next('8','G');failProperty=true;assert.equal(post(lost).code,'REGISTER_UNAVAILABLE');assert.equal(rows[4][0],'VE-000004');assert(post(lost).ok);assert.equal(rows.length,5);
 const after=next('9','H');assert(post(after).ok);assert.equal(rows[5][0],'VE-000005');
 rows.pop();const deleted=next('a','J');assert(post(deleted).ok);assert.equal(rows[5][0],'VE-000006','previous high water survives deleted row');
+now+=300001;
 const bad=next('b','K');available=false;assert.equal(post(bad).code,'DATA_UNAVAILABLE');available=true;
 assert.equal(post('{bad').code,'BAD_REQUEST');
 assert.equal(post('x'.repeat(66000)).code,'BAD_REQUEST');
@@ -65,3 +75,27 @@ const code=next('e','P');code.estimate.offer={id:'FAKE',mode:'code',code:'FAKE',
 const get=vm.runInContext('doGet()',ctx);assert.deepEqual(get,{ok:true,version:1,service:'estimate-register'});
 assert(!held);assert(locks>5);assert(flushes>=6);
 console.log('Apps Script adapter: locked writes, 6 unique private numbers, retry after lost acknowledgement, collision, independent price checks, formula safety, validation and high-water protection passed.');
+
+// Pure policy checks, independent of the existing fixture records.
+const decision=(records,phone,time=now)=>{
+  ctx.policyRows=records;ctx.policyRequest={contact:{mobile:phone},estimate:{reference:'VE-ZZZZZZZZ'}};
+  ctx.policyNow=time;
+  try{return vm.runInContext("registerDecision(policyRows,policyRequest,'fresh-key','fresh-payload',policyNow,0)",ctx);}
+  catch(e){return e.code;}
+};
+const mk=(i,phone,time)=>['VE-'+String(i+1).padStart(6,'0'),i+1,'fixture-'+i,new Date(time),null,null,"'"+phone];
+const phone='9876543210', other='9876543211';
+const burst=Array.from({length:3},(_,i)=>mk(i,phone,now-i*60000));
+assert.equal(decision(burst,phone),'RATE_LIMIT');
+assert.equal(decision(burst,other).sequence,4);
+assert.equal(decision(burst,phone,now+300001).sequence,4);
+const hourly=Array.from({length:8},(_,i)=>mk(i,phone,now-600000-i*300000));
+assert.equal(decision(hourly,phone),'RATE_LIMIT');
+const daily=Array.from({length:20},(_,i)=>mk(i,phone,now-7200000-i*60000));
+assert.equal(decision(daily,phone),'RATE_LIMIT');
+const globalBurst=Array.from({length:30},(_,i)=>mk(i,String(8000000000+i),now-1000));
+assert.equal(decision(globalBurst,other),'RATE_LIMIT');
+assert.equal(decision(globalBurst,other,now+300001).sequence,31);
+const globalDaily=Array.from({length:300},(_,i)=>mk(i,String(8000000000+i),now-7200000));
+assert.equal(decision(globalDaily,other),'RATE_LIMIT');
+console.log('Anti-abuse: short burst, hourly/daily, global limits, other mobile, expiry and retry passed.');
