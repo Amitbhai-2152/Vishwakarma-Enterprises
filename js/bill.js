@@ -6,7 +6,7 @@ import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20
 import {validateOfferDisplay,publicCouponRules} from './offer-visibility.js?v=20261217-4';
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-4-vis';
 import {REGISTER_ENDPOINT,isProductionRegisterPage} from './register-config.js?v=20261217-17';
-import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=20261217-11';
+import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=20261220-8b';
 import {trackingEnabled} from './tracking-config.js';
 import {createTrackingStore,createTransport,trackingLink,savedListLink,finishTrackingBeforeWhatsApp} from './tracking-client.js';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
@@ -588,7 +588,7 @@ function registerMessage(code){
     PRICE_CHANGED:t('दाम, सामान या ऑफर बदले हैं। फिर जाँचें।','Prices, items or offers changed. Review them again.'),
     REQUEST_CONFLICT:t('पुरानी पर्ची से जानकारी मेल नहीं खाती। नया नंबर बनाएँ।','The earlier request differs. Create a new reference.'),
     REFERENCE_CONFLICT:t('यह पर्ची नंबर पहले से दर्ज है। नया नंबर बनाएँ।','This reference is already registered. Create a new reference.'),
-    RATE_LIMIT:t('अभी बहुत सारी पर्चियाँ दर्ज हुई हैं। कुछ देर बाद कोशिश करें।','Too many estimates were registered. Try again later.'),
+    RATE_LIMIT:t('अभी नए ऑर्डर की सीमा पूरी हो गई है। आपका सामान सूची में सुरक्षित है। कुछ देर बाद फिर कोशिश करें, या दुकान से संपर्क करें।','The order limit has been reached. Your items are still in your list. Please try again later or contact the shop.'),
     BAD_REQUEST:t('पर्ची की जानकारी जाँचें।','Check the estimate details.'),
     BAD_CONTACT:t('नाम, मोबाइल और पता जाँचें।','Check your contact details.'),
     DATA_UNAVAILABLE:t('दुकान के दाम या ऑफर अभी नहीं जाँच पाए।','Shop prices or offers could not be verified.'),
