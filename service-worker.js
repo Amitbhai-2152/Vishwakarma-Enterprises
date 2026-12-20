@@ -1,31 +1,48 @@
-const CACHE_NAME="vishwakarma-v6";
-const APP_SHELL=["/","/index.html","/products.html","/product.html","/offline.html","/manifest.json","/css/main.css","/css/components.css","/css/responsive.css","/css/animations.css","/css/product-detail.css","/css/sprint3.css","/css/production.css","/js/app.js","/js/layout.js","/js/translations.js","/js/products.js","/js/product.js","/js/product-repository.js","/images/logo.png","/images/app-icon.svg","/images/shop1.jpeg","/images/shop2.jpeg","/images/shop3.jpeg"];
-const isCacheable=response=>response&&response.ok&&response.type==="basic";
-self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting())));
-self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
-self.addEventListener("fetch",event=>{
-  if(event.request.method!=="GET")return;
-  if(event.request.mode==="navigate"){
-    event.respondWith(
-      fetch(event.request,{cache:"no-store"})
-        .then(response=>{
-          if(isCacheable(response)){
-            const copy=response.clone();
-            caches.open(CACHE_NAME).then(cache=>cache.put(event.request,copy));
-          }
-          return response;
-        })
-        .catch(async()=>await caches.match(event.request)||await caches.match(new URL(event.request.url).pathname)||await caches.match("/offline.html"))
-    );
-    return;
+// Scope-aware offline fallback. Never cache checkout, tracking, offers or catalogue data.
+const ROOT=new URL(self.registration.scope);
+const PREFIX='ve-pwa:'+ROOT.pathname+':';
+const CACHE=PREFIX+'v8b1';
+const OFFLINE=new URL('offline.html',ROOT).href;
+// Only fixed, public branding assets are eligible for reuse; no unbounded cache.
+const IMAGES=new Set(['images/logo.png','images/app-icon.svg','images/shop1.jpeg','images/shop2.jpeg','images/shop3.jpeg'].map(p=>new URL(p,ROOT).href));
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE);
+  const response=await fetch(OFFLINE,{cache:'reload'});
+  if(!response.ok)throw Error('Offline page unavailable');
+  await cache.put(OFFLINE,response);
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  // Never remove another project or service worker's cache.
+  for(const name of await caches.keys()){
+    if(name.startsWith(PREFIX)&&name!==CACHE)await caches.delete(name);
   }
-  event.respondWith(
-    caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{
-      if(isCacheable(response)){
-        const copy=response.clone();
-        caches.open(CACHE_NAME).then(cache=>cache.put(event.request,copy));
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if(request.method!=='GET')return;
+  const url=new URL(request.url);
+  if(url.origin!==ROOT.origin||!url.pathname.startsWith(ROOT.pathname))return;
+  if(request.mode==='navigate'){
+    event.respondWith((async()=>{
+      try{return await fetch(request,{cache:'no-cache'});}
+      catch{
+        const cache=await caches.open(CACHE);
+        return await cache.match(OFFLINE)||new Response('You are offline. Please reconnect.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}});
+      }
+    })());return;
+  }
+  // Respect explicit network-only calls. Scripts/styles/data all bypass this cache.
+  if(request.destination!=='image'||!IMAGES.has(url.href)||['no-store','reload','no-cache'].includes(request.cache))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    try{
+      const response=await fetch(request);
+      if(response.ok&&response.type==='basic'){
+        try{await cache.put(request,response.clone());}catch{}
       }
       return response;
-    }))
-  );
+    }catch{const cached=await cache.match(request);if(cached)return cached;throw Error('Offline');}
+  })());
 });
