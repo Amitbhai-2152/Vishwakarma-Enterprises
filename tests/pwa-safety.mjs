@@ -18,7 +18,7 @@ for(const root of ['https://example.test/Vishwakarma-Enterprises/','https://exam
   assert.deepEqual(deleted,['ve-pwa:'+new URL(root).pathname+':old']);
   assert(stored.has(root+'offline.html'));
   assert.equal(new URL(manifest.start_url,root+'manifest.json').href,root);
-  assert.equal(new URL(manifest.icons[0].src,root+'manifest.json').href,root+'images/app-icon.svg');
+  assert.equal(new URL(manifest.icons[0].src,root+'manifest.json').href,root+'images/app-icon-192.png');
   const respond=(path,options={})=>{let promise;handlers.fetch({request:{url:new URL(path,root).href,method:'GET',mode:'cors',destination:'',cache:'default',...options},respondWith:p=>promise=p});return promise;};
   for(const path of ['cart.html','track.html?private=example','products.html']){
     assert.equal((await respond(path,{mode:'navigate'})).label,root+path);
@@ -27,6 +27,12 @@ for(const root of ['https://example.test/Vishwakarma-Enterprises/','https://exam
   for(const path of ['js/bill.js','css/bill.css','data/offers.json','data/products.json','https://script.google.com/macros/s/example/exec','https://other.example/image.png']){
     assert.equal(respond(path),undefined);
   }
+  assert.equal((await respond('js/bill.js',{destination:'script'})).label,root+'js/bill.js');
+  assert.equal(requests.at(-1)[1].cache,'no-cache');
+  assert.equal((await respond('css/bill.css',{destination:'style'})).label,root+'css/bill.css');
+  assert.equal(requests.at(-1)[1].cache,'no-cache');
+  assert.equal(respond('js/bill.js',{destination:'script',cache:'no-store'}),undefined);
+  assert(!stored.has(root+'js/bill.js')&&!stored.has(root+'css/bill.css'));
   assert.equal(respond('cart.html',{method:'POST'}),undefined);
   assert.equal(respond('images/logo.png',{destination:'image',cache:'no-store'}),undefined);
   assert.equal(respond('images/logo.png?random=1',{destination:'image'}),undefined);

@@ -1,10 +1,10 @@
 // Scope-aware offline fallback. Never cache checkout, tracking, offers or catalogue data.
 const ROOT=new URL(self.registration.scope);
 const PREFIX='ve-pwa:'+ROOT.pathname+':';
-const CACHE=PREFIX+'v8b1';
+const CACHE=PREFIX+'v9pwa1';
 const OFFLINE=new URL('offline.html',ROOT).href;
 // Only fixed, public branding assets are eligible for reuse; no unbounded cache.
-const IMAGES=new Set(['images/logo.png','images/app-icon.svg','images/shop1.jpeg','images/shop2.jpeg','images/shop3.jpeg'].map(p=>new URL(p,ROOT).href));
+const IMAGES=new Set(['images/logo.png','images/app-icon.svg','images/app-icon-192.png','images/app-icon-512.png','images/app-icon-maskable.png','images/shop1.jpeg','images/shop2.jpeg','images/shop3.jpeg'].map(p=>new URL(p,ROOT).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   const response=await fetch(OFFLINE,{cache:'reload'});
@@ -33,12 +33,17 @@ self.addEventListener('fetch',event=>{
       }
     })());return;
   }
-  // Respect explicit network-only calls. Scripts/styles/data all bypass this cache.
+  // JS/CSS are revalidated online, never stored in CacheStorage. Preserve explicit no-store.
+  if(['script','style'].includes(request.destination)){
+    if(!['no-store','reload','no-cache'].includes(request.cache))event.respondWith(fetch(request,{cache:'no-cache'}));
+    return;
+  }
+  // All live data and requests to external order services bypass this cache.
   if(request.destination!=='image'||!IMAGES.has(url.href)||['no-store','reload','no-cache'].includes(request.cache))return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE);
     try{
-      const response=await fetch(request);
+      const response=await fetch(request,{cache:'no-cache'});
       if(response.ok&&response.type==='basic'){
         try{await cache.put(request,response.clone());}catch{}
       }
