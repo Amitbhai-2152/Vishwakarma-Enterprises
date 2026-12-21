@@ -23,3 +23,6 @@
 .family-brand-option,.family-brand-current{display:inline-flex;align-items:center;justify-content:center;border:1px solid #e1caca;border-radius:999px;padding:7px 12px;background:#fff;color:var(--primary);font-size:13px;font-weight:600;text-decoration:none}
 .family-brand-option:hover,.family-brand-option:focus-visible{background:#fff1f1;border-color:var(--primary);outline:none}
 .family-brand-current{background:#fff1f1;border-color:var(--primary);color:var(--primary)}
+
+/* Public catalogue: one-line product image reference notice. */
+.catalogue-range-title{margin-bottom:18px}.catalogue-reference-note{display:flex;align-items:flex-start;justify-content:center;gap:9px;max-width:900px;margin:0 auto 24px;padding:11px 16px;border:1px solid #efb7b7;border-radius:12px;background:#fff1f1;color:#9f2424;font-size:.9rem;line-height:1.65;text-align:start;box-sizing:border-box}.catalogue-reference-icon{flex:0 0 18px;width:18px;height:18px;display:grid;place-items:center;border:1.5px solid currentColor;border-radius:50%;font:bold 12px/1 system-ui,sans-serif;margin-top:3px;color:#b42323}@media(max-width:480px){.catalogue-reference-note{padding:10px 12px;gap:8px;font-size:.85rem;margin-bottom:20px}.catalogue-range-title{margin-bottom:14px}}

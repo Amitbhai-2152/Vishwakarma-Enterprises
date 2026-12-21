@@ -202,7 +202,7 @@ function receipt(info) {
     ${b.rows.map(line).join('')}
     <div class="summary">
       <div id="price-breakdown">${priceBreakdown(b)}</div>
-      <section class="estimate-terms"><h3>${b.termsTitle}</h3><ol>${b.terms.map(term=>'<li>'+esc(term)+'</li>').join('')}</ol></section>
+      <section class="estimate-terms"><h3>${b.termsTitle}</h3><ol>${b.terms.map(term=>'<li>'+esc(term)+'</li>').join('')}</ol><p class="ve-policy-links"><a href="terms.html" target="_blank" rel="noopener noreferrer">${t('पूरी नियमावली','Full business terms')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी नीति','Returns policy')}</a></p></section>
       <div class="stamp"><span>${b.legal}</span><b>${b.thanks}</b></div>
     </div>`;
 }
@@ -229,7 +229,7 @@ function orderButton(){
   // The normal site retains its WhatsApp button when the register is disabled.
   // In the register demo, the same click simulates order preparation locally.
   if(demo&&!registerDemo)return '';
-  return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button>`;
+  return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button><p class="ve-policy-links">${t('ऑर्डर से पहले पढ़ें:','Before ordering:')} <a href="terms.html" target="_blank" rel="noopener noreferrer">${t('नियम','Terms')}</a> · <a href="privacy.html" target="_blank" rel="noopener noreferrer">${t('गोपनीयता','Privacy')}</a> · <a href="delivery.html" target="_blank" rel="noopener noreferrer">${t('डिलीवरी','Delivery')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी','Returns')}</a></p>`;
 }
 function trackingPanel(){
   if(!trackingStore||!registered()||revisionNeeded()||stage!==2)return '';
