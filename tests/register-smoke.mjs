@@ -188,3 +188,21 @@ assert.equal(rows.length,beforeProd);assert.equal(restrictionRows.length,1);
 assert(post(envelope(list,'PRODUCTION')).ok);
 assert.equal(post(envelope(list,'TEST')).code,'DENIED');
 console.log('PASS: existing production register title, TEST isolation and production setup without altering existing orders.');
+
+
+// Version 2 is accepted only for a new pickup address, and does not change
+// version 1 fingerprints or the existing 21-column register contract.
+operational=defaults;now+=86400000;
+const pickupAddress=next('d','Y');pickupAddress.version=2;pickupAddress.contact.mobile='9876543213';pickupAddress.contact.address='=Fictional pickup address';
+const beforePickup=rows.length;
+const legacy=clone(pickupAddress);legacy.version=1;
+ctx.legacy=legacy;
+assert.equal(vm.runInContext('cleanRegistration(legacy).contact.address',ctx),'');
+const v2ack=post(pickupAddress);assert(v2ack.ok);assert.equal(v2ack.version,1);assert.equal(v2ack.pickupAddressSaved,true);assert.equal(rows.length,beforePickup+1);
+assert.equal(rows.at(-1)[8],"'=Fictional pickup address");assert.equal(rows.at(-1)[7],'pickup');assert.equal(rows.at(-1)[14],0);assert.equal(rows.at(-1).length,21);
+assert.deepEqual(post(pickupAddress),v2ack);assert.equal(rows.length,beforePickup+1);
+const changedAddress=clone(pickupAddress);changedAddress.contact.address='Another address';assert.equal(post(changedAddress).code,'REQUEST_CONFLICT');
+for(const bad of ['', 'x'.repeat(281), '\u0000']){const p=clone(pickupAddress);p.contact.address=bad;assert.equal(post(p).code,'BAD_REQUEST')}
+const wrongMethod=clone(pickupAddress);wrongMethod.estimate.delivery={method:'delivery',feePaise:null};assert.equal(post(wrongMethod).code,'BAD_REQUEST');
+assert.equal(rows.length,beforePickup+1);
+console.log('PASS: pickup address stored in existing safe literal cell, v2 exact retry, v1 compatibility, bad requests rejected, zero pickup fee.');

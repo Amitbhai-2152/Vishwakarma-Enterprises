@@ -200,7 +200,7 @@ const boundedText=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x08\x0b\x0c\
 const isPaise=v=>v===null||Number.isSafeInteger(v)&&v>=0;
 const dateISO=v=>typeof v==='string'&&v.length<=30&&Number.isFinite(Date.parse(v));
 function cleanRegistration(payload) {
-  if(!plainObject(payload)||payload.version!==REGISTER_VERSION||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
+  if(!plainObject(payload)||![REGISTER_VERSION,2].includes(payload.version)||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
   const e=payload.estimate,c=payload.contact;
   if(!plainObject(e)||e.schemaVersion!==2||typeof e.reference!=='string'||!/^VE-[0-9A-HJKMNP-TV-Z]{8}$/.test(e.reference)||
       !dateISO(e.createdAt)||!Array.isArray(e.items)||!e.items.length||e.items.length>REG_LIMITS.items||
@@ -208,7 +208,8 @@ function cleanRegistration(payload) {
       !boundedText(c.name,72)||!boundedText(c.mobile,24)||!boundedText(c.address,280)||!boundedText(c.note,180)||
       !isPaise(e.knownSubtotalPaise)||!isPaise(e.discountPaise)||!isPaise(e.netItemsPaise)||
       !Number.isSafeInteger(e.unpricedItems)||e.unpricedItems<0||e.unpricedItems>e.items.length)throw registerError('BAD_REQUEST');
-  const contact={name:c.name.trim(),mobile:normalizeMobile(c.mobile),address:e.delivery.method==='delivery'?c.address.trim():'',note:c.note.trim(),method:e.delivery.method};
+  if(payload.version===2&&(e.delivery.method!=='pickup'||!c.address.trim()))throw registerError('BAD_REQUEST');
+  const contact={name:c.name.trim(),mobile:normalizeMobile(c.mobile),address:e.delivery.method==='delivery'||payload.version===2?c.address.trim():'',note:c.note.trim(),method:e.delivery.method};
   if(contactIssues(contact).length)throw registerError('BAD_CONTACT');
   const keys=new Set();
   const items=e.items.map(r=>{
@@ -226,7 +227,7 @@ function cleanRegistration(payload) {
     (e.offer.code===null||boundedText(e.offer.code,24))&&['percent','fixed'].includes(e.offer.kind)&&Number.isSafeInteger(e.offer.value)&&e.offer.value>0?
     {id:e.offer.id,mode:e.offer.mode,code:e.offer.code,kind:e.offer.kind,value:e.offer.value}:undefined;
   if(offer===undefined)throw registerError('BAD_REQUEST');
-  return {version:REGISTER_VERSION,requestId:payload.requestId,estimate:{schemaVersion:2,reference:e.reference,createdAt:new Date(e.createdAt).toISOString(),currency:'INR',
+  return {version:payload.version,requestId:payload.requestId,estimate:{schemaVersion:2,reference:e.reference,createdAt:new Date(e.createdAt).toISOString(),currency:'INR',
     items,knownSubtotalPaise:e.knownSubtotalPaise,unpricedItems:e.unpricedItems,discountPaise:e.discountPaise,netItemsPaise:e.netItemsPaise,offer,
     delivery:{method:e.delivery.method,feePaise:e.delivery.method==='pickup'?0:null},status:'unconfirmed'},contact,requestedCode};
 }
@@ -293,7 +294,7 @@ function makeRegisterRow(request,sequence,keyHash,payloadHash,now){
     JSON.stringify(request.displayItems||e.items),keyHash,payloadHash];
 }
 function publicAck(request){
-  return {ok:true,version:REGISTER_VERSION,status:'registered',reference:request.estimate.reference,requestId:request.requestId};
+  return {ok:true,version:REGISTER_VERSION,status:'registered',reference:request.estimate.reference,requestId:request.requestId,...(request.version===2?{pickupAddressSaved:true}:{})};
 }
 
 

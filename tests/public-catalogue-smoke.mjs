@@ -108,7 +108,7 @@ console.log("Shopping list entry points passed.");
 
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
-assert.match(cartHtml, /css\/bill\.css\?v=phase11a4/);
+assert.match(cartHtml, /css\/bill\.css\?v=phase12pickup/);
 assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-10['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
@@ -346,3 +346,5 @@ await import('./pwa-safety.mjs');
 await import('./pwa-install.mjs');
 await import('./catalogue-controls.mjs');
 await import('./store-controls.mjs');
+
+await import('./delivery-contact.mjs');

@@ -456,3 +456,27 @@ textarea,#delivery input:not([type=radio]){display:block;width:100%;border:1px s
 .public-offers{margin-top:14px;border-top:1px solid #d4e3dc;padding-top:9px}.public-offers summary{display:list-item;cursor:pointer;color:#185b48;font-size:14px;font-weight:750;padding:8px 0;min-height:44px;line-height:1.5}.public-offer-count{display:inline-block;background:#e0efe8;border-radius:20px;color:#225a48;padding:2px 8px;font-size:12px;margin-left:3px}.public-offer-list{display:grid;gap:8px;max-height:320px;overflow-y:auto;overscroll-behavior:contain;padding:2px}.public-offer-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border:1px solid #c8ded3;border-radius:11px;background:#fff;padding:11px}.public-offer-card>div{min-width:0;overflow-wrap:anywhere}.public-offer-card strong{display:block;font-size:16px;color:#165f49;line-height:1.35}.public-code{display:inline-block;background:#eaf4ee;color:#1a5744;padding:3px 6px;margin:4px 0;border-radius:5px;font:700 13px monospace;max-width:100%;overflow-wrap:anywhere}.public-offer-card small{display:block;font-size:12px;line-height:1.45;color:#536c60}.public-offer-card button{background:#166750;color:white;border:1px solid #166750;border-radius:9px;min-height:44px;padding:8px 12px;font-weight:700;font-size:13px}.public-offer-card button:hover{background:#104f3d}.public-offer-card button:focus-visible,.public-offers summary:focus-visible{outline:3px solid #cb9432;outline-offset:2px}@media(prefers-reduced-motion:no-preference){.public-offer-card{animation:public-offer-enter .18s ease-out both}.public-offer-card button{transition:background .16s ease,transform .16s ease}.public-offer-card button:active{transform:scale(.97)}@keyframes public-offer-enter{from{opacity:.9;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}}
 
 .ve-store-notice{padding:12px 15px;margin:10px 0;border:1px solid #ead5a9;border-radius:10px;background:#fff4dc;color:#764b16;font-size:14px;font-weight:650;line-height:1.5;overflow-wrap:anywhere}.ve-store-notice[hidden]{display:none!important}.choice-unavailable{opacity:.6;cursor:not-allowed}.choice-unavailable small{font-size:12px;color:#8a4a24}.choice-unavailable input{cursor:not-allowed}
+
+/* Phase 12A.2 — simple bilingual address fields; no delivery fee promise. */
+#delivery .delivery-location{margin:20px 0 4px;padding:14px;border:1px solid #cedfe8;border-radius:15px;background:#f5f9fc;transition:border-color .2s,box-shadow .2s}
+#delivery .delivery-location[hidden]{display:none}
+#delivery .delivery-location:focus-within{border-color:#8eb9d2;box-shadow:0 4px 15px #214f7010}
+.delivery-location-head{display:flex;align-items:center;gap:11px;color:#154866}
+.delivery-location-head>svg{flex-shrink:0;background:#e2eef8;box-sizing:content-box;padding:10px;border-radius:11px;color:#1a5a84}
+.delivery-location-head strong,.delivery-location-head small,.delivery-fee-note strong,.delivery-fee-note small{display:block}
+.delivery-location-head strong{font-size:15px;line-height:1.4}
+.delivery-location-head small,.delivery-fee-note small{font-size:12px;color:#536b7b;line-height:1.45;margin-top:2px}
+#delivery .delivery-location input,#delivery .delivery-location textarea{width:100%;min-width:0;background:#fff}
+#delivery .delivery-location input[aria-invalid=true],#delivery .delivery-location textarea[aria-invalid=true]{background:#fff9f5}
+#delivery #customer-pin{font-variant-numeric:tabular-nums;letter-spacing:.1em}
+#delivery #customer-pin::placeholder{letter-spacing:normal}
+.delivery-fee-note{display:flex;align-items:center;gap:10px;background:#eaf3f6;color:#25495b;border:1px solid #d4e6ed;border-radius:12px;padding:10px 12px;margin-top:14px}
+.delivery-fee-note svg{flex-shrink:0;color:#37687c}
+.delivery-fee-note strong{font-size:13px}
+@media(max-width:420px){#delivery .delivery-location{padding:11px;margin-top:16px}.delivery-location-head{gap:8px}.delivery-location-head>svg{padding:8px}}
+@media(prefers-reduced-motion:reduce){#delivery .delivery-location{animation:none!important;transition:none!important}}
+
+/* Optional pickup address: no extra panel or required marker. */
+.pickup-location{display:grid;gap:7px;min-width:0}
+.pickup-location[hidden]{display:none!important}
+.pickup-location textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:68px}
