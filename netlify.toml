@@ -8,7 +8,7 @@
     X-Frame-Options = "SAMEORIGIN"
     Referrer-Policy = "no-referrer"
     X-Robots-Tag = "noindex, nofollow"
-    Content-Security-Policy = "connect-src 'self' https://raw.githubusercontent.com https://script.google.com https://script.googleusercontent.com https://ve-test-workspace--leafy-panda-558fad.netlify.app; object-src 'none'; frame-ancestors 'none'"
+    Content-Security-Policy = "connect-src 'self' https://raw.githubusercontent.com https://script.google.com https://script.googleusercontent.com https://ve-test-workspace--leafy-panda-558fad.netlify.app; object-src 'none'; frame-ancestors 'self'"
     Permissions-Policy = "geolocation=(), microphone=(), camera=()"
 
 [[headers]]
