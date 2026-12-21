@@ -12,7 +12,7 @@ class TestDate extends Date {constructor(...args){super(...(args.length?args:[no
 const rows=[];
 const props=new Map([['PRIVATE_REGISTER_SPREADSHEET_ID','TEST_SHEET']]);
 let held=false,locks=0,flushes=0,external=0,failAppend=false,failProperty=false,available=true;
-let mrp=450;
+let mrp=450,controlMode='inquire';
 const formats=[];
 function range(row,col,n=1,m=1){
   return {getValues(){return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>rows[row+i-1]?.[col+j-1]??''))},
@@ -30,7 +30,7 @@ const ctx=vm.createContext({console,Date:TestDate,JSON,Math,Set,Map,Number,Strin
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)??null,setProperty(k,v){if(failProperty&&k==='PRIVATE_REGISTER_HIGH_WATER'){failProperty=false;throw Error('ack lost');}props.set(k,v)}})},
   LockService:{getScriptLock(){return {tryLock(){assert(!held);held=true;locks++;return true},releaseLock(){assert(held);held=false}}}},
   Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'UTF-8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()]},
-  UrlFetchApp:{fetchAll(){external++;return [rawProducts(),offerConfig].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
+  UrlFetchApp:{fetchAll(){external++;return [rawProducts(),offerConfig,{schemaVersion:1,mrpMode:controlMode}].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
   ContentService:{MimeType:{JSON:'json'},createTextOutput(s){return{setMimeType(){return JSON.parse(s)}}}}
 });
 vm.runInContext(bundle,ctx);
@@ -99,3 +99,18 @@ assert.equal(decision(globalBurst,other,now+300001).sequence,31);
 const globalDaily=Array.from({length:300},(_,i)=>mk(i,String(8000000000+i),now-7200000));
 assert.equal(decision(globalDaily,other),'RATE_LIMIT');
 console.log('Anti-abuse: short burst, hourly/daily, global limits, other mobile, expiry and retry passed.');
+
+// Phase 11A.2: exercise the actual bundled order handler, not just UI flags.
+now+=86400000;mrp=0;
+const pending=next('f','Q');pending.estimate.items[0].unitMrpPaise=null;pending.estimate.items[0].amountPaise=null;
+pending.estimate.knownSubtotalPaise=0;pending.estimate.netItemsPaise=0;pending.estimate.unpricedItems=1;
+const before=rows.length;
+for(const mode of ['disable','hide']){
+  controlMode=mode;assert.equal(post(pending).code,'PRICE_CHANGED');assert.equal(rows.length,before);
+}
+controlMode='invalid';assert.equal(post(pending).code,'DATA_UNAVAILABLE');assert.equal(rows.length,before);
+controlMode='inquire';assert(post(pending).ok);assert.equal(rows.length,before+1);
+controlMode='disable';assert(post(pending).ok,'exact retry remains valid after disabling');assert.equal(rows.length,before+1);
+mrp=450;
+const restored=next('0','R');assert(post(restored).ok);assert.equal(rows.length,before+2);
+console.log('MRP availability: disable/hide block pending orders, invalid policy fails closed, inquiry accepted, exact retry safe, published price resumes ordering.');

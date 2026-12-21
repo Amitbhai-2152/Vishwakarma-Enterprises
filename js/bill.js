@@ -1,7 +1,7 @@
-import {refreshProducts} from './product-repository.js?v=20261206-1';
+import {refreshProducts} from './product-repository.js?v=phase11a2';
 
 import {ensureReference, readReference, referenceKey, renewReference} from './estimate-reference.js?v=20261217-13';
-import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=20261217-11';
+import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=phase11a2';
 import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20261217-11';
 import {validateOfferDisplay,publicCouponRules} from './offer-visibility.js?v=20261217-4';
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-4-vis';

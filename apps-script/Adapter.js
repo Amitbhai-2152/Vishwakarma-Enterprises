@@ -2,6 +2,8 @@
 const REG_SHEET='Estimate Register';
 const REG_ID_PROPERTY='PRIVATE_REGISTER_SPREADSHEET_ID';
 const REG_SEQ_PROPERTY='PRIVATE_REGISTER_HIGH_WATER';
+const REG_CONTROLS='https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/main/data/catalogue-controls.json';
+const REG_TEST_CONTROLS='https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/phase11a2-catalogue-controls/data/catalogue-controls.json';
 const REG_OFFERS='https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/main/data/offers.json';
 
 // Owner: run once from the private Sheet's Extensions > Apps Script editor.
@@ -65,13 +67,18 @@ function getHighWater(){
 }
 function loadPublishedData(){
   // Only these owner-controlled fixed URLs are ever fetched, never client URLs.
-  const urls=[CATALOGUE_URL,REG_OFFERS].map(url=>({url:url+'?v='+Date.now(),muteHttpExceptions:true,followRedirects:true}));
+  const props=PropertiesService.getScriptProperties();
+  const test=props.getProperty('CATALOGUE_CONTROLS_TEST');
+  // A test override cannot be enabled against the production register.
+  if(test!==null&&(test!=='true'||SpreadsheetApp.openById(props.getProperty(REG_ID_PROPERTY)).getName()!=='Vishwakarma Enterprises – Estimate Register (TEST)'))throw registerError('DATA_UNAVAILABLE');
+  const urls=[CATALOGUE_URL,REG_OFFERS,test==='true'?REG_TEST_CONTROLS:REG_CONTROLS].map(url=>({url:url+'?v='+Date.now(),muteHttpExceptions:true,followRedirects:true}));
   const replies=UrlFetchApp.fetchAll(urls);
   if(replies.some(r=>r.getResponseCode()!==200))throw registerError('DATA_UNAVAILABLE');
   const raw=JSON.parse(replies[0].getContentText());
   if(!Array.isArray(raw))throw registerError('DATA_UNAVAILABLE');
   const products=raw.map((item,index)=>normalizeProduct(item?.id||'P'+(index+1),item||{})).filter(p=>p.status!=='hidden');
-  return {products,rules:validateOffers(JSON.parse(replies[1].getContentText()))};
+  let mode;try{mode=validateCatalogueControls(JSON.parse(replies[2].getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
+  return {products:applyCatalogueControls(products,mode),rules:validateOffers(JSON.parse(replies[1].getContentText()))};
 }
 function doPost(event){
   try{
