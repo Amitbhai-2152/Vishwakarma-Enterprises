@@ -9,11 +9,9 @@
   const standalone = matchMedia('(display-mode: standalone)');
   const installed = () => standalone.matches || navigator.standalone === true;
   let promptEvent = null, installBusy = false, installedThisVisit = false, registration, updateAt = 0;
-  const dismissed = () => { try { return sessionStorage.getItem('ve-app-dismissed') === '1'; } catch { return false; } };
-  const remember = value => { try { if (value) sessionStorage.setItem('ve-app-dismissed','1'); else sessionStorage.removeItem('ve-app-dismissed'); } catch {} };
   const messages = {
-    hi: { label:'विश्वकर्मा ऐप', title:'आपकी दुकान, अब आपके फ़ोन में', desc:'सामान देखें, पर्ची बनाएँ और अपने ऑर्डर की स्थिति जानें — सीधे होम स्क्रीन से।', primary:'ऐप इंस्टॉल करें', guide:'होम स्क्रीन पर जोड़ें', later:'अभी नहीं', footer:'ऐप इंस्टॉल करें', android:'Android: Chrome के ⋮ मेनू में “Install app” या “Add to Home screen” चुनें।', ios:'iPhone: Safari में Share बटन दबाएँ और “Add to Home Screen” चुनें।', desktop:'कंप्यूटर: Chrome या Edge के एड्रेस बार या मेनू में Install App का विकल्प देखें।', note:'इंस्टॉल करना ज़रूरी नहीं। खरीदारी वेबसाइट पर भी कर सकते हैं।', offline:'नए दाम और ऑर्डर के लिए इंटरनेट चाहिए।', retry:'इंस्टॉल नहीं हुआ। आप बाद में कोशिश कर सकते हैं।', ready:'इंस्टॉल करने के लिए अपने ब्राउज़र का विकल्प चुनें।', test:'यह केवल परीक्षण वाला ऐप है।', busy:'इंस्टॉल हो रहा है…' },
-    en: { label:'Vishwakarma app', title:'Your hardware shop, one tap away', desc:'Browse products, prepare estimates and track orders right from your home screen.', primary:'Install app', guide:'Add to home screen', later:'Not now', footer:'Install our app', android:'Android: open Chrome’s ⋮ menu and choose “Install app” or “Add to Home screen”.', ios:'iPhone: tap Share in Safari and choose “Add to Home Screen”.', desktop:'Computer: look for Install app in Chrome or Edge’s address bar or menu.', note:'Installation is optional. Keep shopping on the website.', offline:'Latest prices and orders require internet.', retry:'Not installed. You can try again later.', ready:'Use your browser’s installation option.', test:'This is a test-preview app only.', busy:'Installing…' }
+    hi: { primary:'ऐप इंस्टॉल करें', guide:'होम स्क्रीन पर जोड़ें', close:'बंद करें', footer:'ऐप इंस्टॉल करें', android:'Android: Chrome के ⋮ मेनू में “Install app” या “Add to Home screen” चुनें।', ios:'iPhone: Safari में Share बटन दबाएँ और “Add to Home Screen” चुनें।', desktop:'कंप्यूटर: Chrome या Edge के एड्रेस बार या मेनू में Install App का विकल्प देखें।', offline:'नए दाम और ऑर्डर के लिए इंटरनेट चाहिए।', retry:'इंस्टॉल नहीं हुआ। आप बाद में कोशिश कर सकते हैं।', test:'यह केवल परीक्षण वाला ऐप है।', busy:'इंस्टॉल हो रहा है…' },
+    en: { primary:'Install app', guide:'Add to home screen', close:'Close', footer:'Install our app', android:'Android: open Chrome’s ⋮ menu and choose “Install app” or “Add to Home screen”.', ios:'iPhone: tap Share in Safari and choose “Add to Home Screen”.', desktop:'Computer: look for Install app in Chrome or Edge’s address bar or menu.', offline:'Latest prices and orders require internet.', retry:'Not installed. You can try again later.', test:'This is a test-preview app only.', busy:'Installing…' }
   };
   const copy = () => messages[document.documentElement.lang === 'en' ? 'en' : 'hi'];
   const ui = {};
@@ -22,24 +20,27 @@
   function fill() {
     if (footerLink) { footerLink.hidden = !shown(); footerLink.style.display=shown()?'':'none'; footerLink.textContent = copy().footer; }
     if (!card || !ui.primary) return;
-    card.hidden = !shown() || dismissed();
-    for (const key of ['label','title','desc','later','android','ios','desktop','note','offline','test']) {
+    card.hidden = !shown();
+    for (const key of ['close','android','ios','desktop','offline','test']) {
       if (ui[key]) ui[key].textContent = copy()[key];
     }
     ui.primary.textContent = installBusy ? copy().busy : promptEvent ? copy().primary : copy().guide;
     ui.primary.disabled = installBusy;
     ui.primary.setAttribute('aria-expanded', String(!ui.instructions.hidden));
-    if (ui.status.dataset.message) ui.status.textContent = copy()[ui.status.dataset.message] || '';
+    ui.status.textContent = copy()[ui.status.dataset.message] || '';
   }
   function status(key) { ui.status.dataset.message = key; fill(); }
   function showGuide() {
     ui.instructions.hidden = false;
-    status('ready');
+    status('');
     ui.instructions.focus({preventScroll:true});
+  }
+  function closeGuide() {
+    ui.instructions.hidden=true; status(''); ui.primary.focus({preventScroll:true});
   }
   async function install() {
     if (installBusy || !shown()) return;
-    if (!promptEvent) { showGuide(); return; }
+    if (!promptEvent) { if (ui.instructions.hidden) showGuide(); else closeGuide(); return; }
     // The browser prompt is called only from an explicit customer click.
     const event = promptEvent;
     promptEvent = null; installBusy = true; fill();
@@ -56,19 +57,17 @@
     if (!target) return;
     footerLink = document.createElement('a'); footerLink.href = new URL('index.html#ve-app', root).href;
     footerLink.addEventListener('click', event => {
-      remember(false);
       if (card) { event.preventDefault(); fill(); card.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'}); ui.primary.focus({preventScroll:true}); }
     });
     target.append(footerLink);
   }
   function init() {
     if (card) {
-      for (const key of ['label','title','desc','primary','later','instructions','android','ios','desktop','note','offline','status','test']) ui[key] = card.querySelector('[data-app="'+key+'"]');
+      for (const key of ['primary','close','instructions','android','ios','desktop','offline','status','test']) ui[key] = card.querySelector('[data-app="'+key+'"]');
       if (Object.values(ui).some(node=>!node)) return;
       ui.test.hidden = location.origin === 'https://amitbhai-2152.github.io' && root.pathname === '/Vishwakarma-Enterprises/';
       ui.primary.addEventListener('click', install);
-      ui.later.addEventListener('click', () => { remember(true); card.hidden=true; const next=card.nextElementSibling; if(next){next.tabIndex=-1;next.focus({preventScroll:true});} });
-      if (location.hash === '#ve-app') remember(false);
+      ui.close.addEventListener('click', closeGuide);
     }
     footer();
     fill();

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../js/pwa.js',import.meta.url),'utf8');
-const attr=['label','title','desc','primary','later','instructions','android','ios','desktop','note','offline','status','test'];
+const attr=['primary','close','instructions','android','ios','desktop','offline','status','test'];
 function simulate({home=true,standalone=false,ios=false,footer=true,secure=true}={}){
   const windowEvents={},docEvents={},listeners={},storage=new Map(),nodes=Object.fromEntries(attr.map(k=>[k,{dataset:{},hidden:k==='instructions',style:{},events:{},setAttribute(k,v){this[k]=v},addEventListener(k,fn){this.events[k]=fn},focus(){this.focused=true}}]));
   const next={focus(){this.focused=true}};
@@ -29,7 +29,7 @@ await x.nodes.primary.events.click();
 assert.equal(prompts,1);assert.equal(x.nodes.status.dataset.message,'retry');assert(!x.card.hidden);
 await x.nodes.primary.events.click();assert(!x.nodes.instructions.hidden);
 x.language('en');assert.equal(x.nodes.primary.textContent,'Add to home screen');assert.match(x.nodes.ios.textContent,/iPhone/);
-x.nodes.later.events.click();assert(x.card.hidden);assert(x.next.focused);
+x.nodes.close.events.click();assert(!x.card.hidden);assert(x.nodes.instructions.hidden);assert(x.nodes.primary.focused);
 x.foot.link.click({preventDefault(){}});assert(!x.card.hidden);assert(x.card.scrolled);assert(x.nodes.primary.focused);
 x.windowEvents.beforeinstallprompt({...event,userChoice:Promise.resolve({outcome:'accepted'})});
 await x.nodes.primary.events.click();assert(x.card.hidden);assert(x.foot.link.hidden);
@@ -50,6 +50,7 @@ for(const name of ['index.html','products.html','product.html','cart.html','trac
  assert.equal((page.match(/rel="manifest"/g)||[]).length,1);
  assert.equal((page.match(/src="js\/pwa.js\?/g)||[]).length,1);
  assert.equal(page.includes('id="ve-app"'),name==='index.html');
+ if(name==='index.html'){assert.match(page, /class="hero-note"[^>]*>[^<]+<\/p><div id="ve-app" class="ve-app-entry" hidden>/); assert(!page.includes('ve-app-card'));}
 }
 assert(!source.includes('location.reload('));assert(!source.includes('setInterval('));
-console.log('PASS: explicit native install, dismissal and retry, fallback instructions, bilingual copy, installed mode, footer reopening, no checkout prompt, throttled online update, no forced reload.');
+console.log('PASS: explicit native install, cancel and retry, compact fallback instructions, bilingual copy, installed mode, footer reopening, no checkout prompt, throttled online update, no forced reload.');

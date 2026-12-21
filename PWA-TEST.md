@@ -3,9 +3,9 @@
 The app uses the existing HTTPS public website. No separate app server, account, or store listing is required. There is no automatic install popup and no install promotion inside cart or tracking. An installed app always needs internet for live prices, orders and tracking.
 
 ## Preview
-- Open the deploy preview on a Chromium Android browser that supports installation. The card is marked as a test-only app outside the canonical public origin.
-- Verify the homepage card and footer link in Hindi and English at phone and desktop widths.
-- Tap Not now. The card is hidden for this browser session; the footer link reopens it.
+- Open the deploy preview on a Chromium Android browser that supports installation. The button is marked as a test-only app outside the canonical public origin.
+- Verify the compact homepage install button and footer link in Hindi and English at phone and desktop widths.
+- Tap the button to open browser instructions or the native prompt. Close instructions, verify the compact button remains, and check the footer link scrolls back to it.
 - Tap Install app only when ready; cancel once and retry via the browser menu if needed. On browsers without a native prompt, check the manual instructions.
 - Verify native installation, launcher icon, launch URL, standalone display and hidden install marketing. Remove the preview installation before testing production.
 - Navigate products, product detail, cart and tracking. Do not submit real orders or tracking credentials in preview.
