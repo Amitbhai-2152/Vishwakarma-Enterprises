@@ -10,6 +10,7 @@ import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistr
 import {trackingEnabled} from './tracking-config.js';
 import {createTrackingStore,createTransport,trackingLink,savedListLink,finishTrackingBeforeWhatsApp} from './tracking-client.js';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
+import {normalizePin,deliveryAddress,deliveryFieldIssues,clearDeliveryFields,legacyExactDelivery} from './delivery-contact.js?v=phase12a2';
 const $ = selector => document.querySelector(selector);
 const query=new URLSearchParams(location.search);
 const demo=query.get('offer-demo')==='1';
@@ -42,7 +43,7 @@ const fetchCatalogue=async()=>demo?{products:demoProducts(),controls:await getSt
 let list = [], catalogue = [], stage = 0, undo, estimate, busy = false;
 let confirmingNew = false, loadSequence=0, catalogueVerified=false;
 const sessionKey=demo?'ve-offer-demo-form-v1':'ve-estimate-form-v1';
-const details = {method:'pickup', name:'', mobile:'', address:'', note:''};
+const details = {method:'pickup', name:'', mobile:'', village:'', pin:'', address:'', note:''};
 const lang = () => document.documentElement.lang;
 const t = (hi,en) => lang() === 'en' ? en : hi;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -88,8 +89,14 @@ function methodIssue(method,info=totals()){if(!storeControls)return 'ORDER_UNAVA
 function orderIssue(info=totals()){return storeOrderIssue(storeControls,info.rows.map(r=>({quantity:r.qty})),details.method,info.offer.netPaise);}
 function pendingExactAttempt(){return registryEnabled&&!!registration?.requestId&&registration.fingerprint===registrationFingerprint();}
 const canProceed=info=>catalogueVerified&&!info.blocked&&!info.changed&&!info.overflow;
-const canIssue=()=>list.length>0&&stage===2&&contactIssues(details).length===0&&canProceed(totals());
-const clearDetails=()=>{requestedCode='';registration=null;Object.assign(details,{method:'pickup',name:'',mobile:'',address:'',note:''});};
+// Only an unchanged, previously attempted legacy delivery may resume without new fields.
+function checkoutIssues(allowLegacy=false){
+  const base=contactIssues(details);
+  if(allowLegacy&&legacyExactDelivery(details,registration,registrationFingerprint()))return base;
+  return [...new Set([...base.filter(k=>k!=='address'),...deliveryFieldIssues(details),...base.filter(k=>k==='address')])];
+}
+const canIssue=()=>list.length>0&&stage===2&&checkoutIssues(true).length===0&&canProceed(totals());
+const clearDetails=()=>{requestedCode='';registration=null;Object.assign(details,{method:'pickup',name:'',mobile:'',village:'',pin:'',address:'',note:''});};
 function rememberSession() {
   try {
     if(!estimate || !list.length){sessionStorage.removeItem(sessionKey);return;}
@@ -106,13 +113,13 @@ function restoreSession() {
     const d=saved.details;
     if(d&&typeof d==='object'){
       details.method=d.method==='delivery'?'delivery':'pickup';
-      for(const [key,limit] of [['name',72],['mobile',24],['address',280],['note',180]])
+      for(const [key,limit] of [['name',72],['mobile',24],['village',72],['pin',12],['address',280],['note',180]])
         details[key]=typeof d[key]==='string'?d[key].slice(0,limit):'';
-      if(!delivery())details.address='';
+      if(!delivery())clearDeliveryFields(details);
     }
     if(saved.list===JSON.stringify(list)&&canProceed(totals())){
       if(saved.stage===1)stage=1;
-      if(saved.stage===2 && (saved.offerFingerprint===offerFingerprint(totals())||!saved.offerFingerprint&&!totals().offer.discountPaise))stage=contactIssues(details).length===0?2:1;
+      if(saved.stage===2 && (saved.offerFingerprint===offerFingerprint(totals())||!saved.offerFingerprint&&!totals().offer.discountPaise))stage=checkoutIssues(true).length===0?2:1;
     }
   } catch {clearDetails();}
 }
@@ -122,7 +129,7 @@ function deliveryLines(compact=false) {
   const mobileLine=mobile && t('मोबाइल – ','Mobile – ')+'+91 '+mobile;
   const contact=compact && nameLine && mobileLine ? [nameLine+'  |  '+mobileLine] : [nameLine,mobileLine];
   return [t('ग्राहक का विवरण','Billed to'),...contact,
-          delivery() && t('पता – ','Address – ')+details.address.trim(),
+          delivery() && t('पता – ','Address – ')+deliveryAddress(details),
           details.note.trim() && t('खास बात – ','Note – ')+details.note.trim()].filter(Boolean);
 }
 function line(r,i) {
@@ -217,7 +224,7 @@ function offerFingerprint(info) {
 function registrationPayload(id=''){
   const info=totals();
   return {version:1,requestId:id,estimate:estimateRecord(estimate,info.rows,details.method,info.offer),
-    contact:{name:details.name.trim(),mobile:normalizeMobile(details.mobile),address:delivery()?details.address.trim():'',note:details.note.trim()},requestedCode};
+    contact:{name:details.name.trim(),mobile:normalizeMobile(details.mobile),address:deliveryAddress(details),note:details.note.trim()},requestedCode};
 }
 function registrationFingerprint(){
   return estimate?JSON.stringify(registrationPayload()):'';
@@ -372,10 +379,20 @@ function options(info) {
       <input id="customer-mobile" type="tel" inputmode="tel" name="mobile" autocomplete="tel" maxlength="24" required aria-describedby="mobile-error mobile-hint" placeholder="${t('10 अंकों का मोबाइल नंबर','10-digit mobile number')}" value="${esc(details.mobile)}">
       <small class="field-hint" id="mobile-hint">${t('दुकान आपसे इसी नंबर पर संपर्क करेगी।','The shop will use this number to contact you.')}</small>
       <small class="field-error" id="mobile-error" hidden></small>
-      <div id="place" ${delivery()?'':'hidden'}>
-        <label for="customer-address">${t('गाँव, पूरा पता और पास की पहचान','Village, full address and landmark')} <span class="required-mark" aria-hidden="true">*</span></label>
-        <textarea id="customer-address" name="address" maxlength="280" rows="3" autocomplete="street-address" aria-describedby="address-error" ${delivery()?'required':'disabled'} placeholder="${t('गाँव, मोहल्ला या पास का मंदिर','Village, locality or nearby landmark')}">${esc(details.address)}</textarea>
+      <div id="place" class="delivery-location" ${delivery()?'':'hidden'}>
+        <div class="delivery-location-head">${icon('truck')}<div><strong>${t('डिलीवरी का पता','Delivery address')}</strong><small>${t('गाँव और पिन कोड सही भरें।','Enter your village and correct PIN code.')}</small></div></div>
+        <label for="customer-village">${t('गाँव का नाम','Village name')} <span class="required-mark" aria-hidden="true">*</span></label>
+        <input id="customer-village" name="village" maxlength="72" autocomplete="address-level3" aria-describedby="village-error" ${delivery()?'required':'disabled'} placeholder="${t('अपना गाँव लिखें','Enter your village')}" value="${esc(details.village)}">
+        <small class="field-error" id="village-error" hidden></small>
+        <label for="customer-pin">${t('पिन कोड','PIN code')} <span class="required-mark" aria-hidden="true">*</span></label>
+        <input id="customer-pin" name="pin" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" aria-describedby="pin-error pin-hint" ${delivery()?'required':'disabled'} placeholder="${t('6 अंकों का पिन कोड','6-digit PIN code')}" value="${esc(details.pin)}">
+        <small class="field-hint" id="pin-hint">${t('डिलीवरी का सही क्षेत्र बताने में मदद मिलेगी।','Use the PIN code of your delivery address.')}</small>
+        <small class="field-error" id="pin-error" hidden></small>
+        <label for="customer-address">${t('पूरा पता और पास की पहचान','Full address and nearby landmark')} <span class="required-mark" aria-hidden="true">*</span></label>
+        <textarea id="customer-address" name="address" maxlength="280" rows="3" autocomplete="street-address" aria-describedby="address-error address-hint" ${delivery()?'required':'disabled'} placeholder="${t('मोहल्ला, मकान या पास का मंदिर','Locality, house or nearby landmark')}">${esc(details.address)}</textarea>
         <small class="field-error" id="address-error" hidden></small>
+        <small class="field-hint" id="address-hint">${t('गाँव, पिन और पता कुल 280 अक्षरों के भीतर रखें।','Keep the combined village, PIN and address within 280 characters.')}</small>
+        <div class="delivery-fee-note">${icon('check')}<div><strong>${t('डिलीवरी शुल्क','Delivery charge')}</strong><small>${t('दुकान से पुष्टि के बाद तय होगा।','To be confirmed by the shop.')}</small></div></div>
       </div>
     </div>
     <label>${t('समय या खास बात (ज़रूरी नहीं)','Time or instructions (optional)')}
@@ -463,7 +480,7 @@ function animateStep() {
 }
 function move(next) {
   stage = next;
-  if(next===1&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';if(!delivery())details.address='';}
+  if(next===1&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';if(!delivery())clearDeliveryFields(details);}
   undo = null;
   confirmingNew = false;
   notice();
@@ -551,7 +568,7 @@ async function load() {
     } else {estimate=null;catalogueVerified=false;clearDetails();}
     stage=0;
     if(estimate)restoreSession();
-    if(stage!==2&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';if(!delivery())details.address='';}
+    if(stage!==2&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';if(!delivery())clearDeliveryFields(details);}
     notice();
     show();
     if(list.length&&!catalogueVerified)
@@ -574,13 +591,15 @@ function fieldError(field,message=''){
   else{input.removeAttribute('aria-invalid');}
 }
 function showContactErrors(){
-  const issues=contactIssues(details);
+  const issues=checkoutIssues();
   const messages={
     name:t('कृपया अपना पूरा नाम लिखें।','Enter your full name.'),
     mobile:t('कृपया सही 10 अंकों का भारतीय मोबाइल नंबर लिखें।','Enter a valid 10-digit Indian mobile number.'),
-    address:t('घर पर डिलीवरी के लिए अपना पूरा पता लिखें।','Enter your full address for home delivery.')
+    village:t('कृपया गाँव का सही नाम लिखें।','Enter your village name.'),
+    pin:t('कृपया सही 6 अंकों का पिन कोड लिखें।','Enter a valid 6-digit PIN code.'),
+    address:t('पूरा पता लिखें और गाँव, पिन व पता कुल 280 अक्षरों के भीतर रखें।','Enter the full address and keep the combined address within 280 characters.')
   };
-  for(const field of ['name','mobile','address'])fieldError(field,issues.includes(field)?messages[field]:'');
+  for(const field of ['name','mobile','village','pin','address'])fieldError(field,issues.includes(field)?messages[field]:'');
   if(issues.length){
     const first=$('#delivery [name="'+issues[0]+'"]');
     first?.focus();
@@ -592,7 +611,7 @@ function requireCompleteEstimate(){
   if(canIssue())return true;
   if(list.length && canProceed(totals()) && stage!==1){
     move(1);
-    notice(t('बिल बनाने के लिए नाम, मोबाइल और ज़रूरी पता भरें।','Complete your name, mobile number and required address to generate the estimate.'));
+    notice(t('बिल बनाने के लिए नाम, मोबाइल और डिलीवरी का ज़रूरी पता भरें।','Complete your name, mobile number and required delivery details to generate the estimate.'));
   }
   return false;
 }
@@ -729,15 +748,19 @@ document.addEventListener('input', ({target:f}) => {
     return;
   }
   if(!f.closest('#delivery')) return;
+  if(!['method','name','mobile','village','pin','address','note'].includes(f.name))return;
   details[f.name] = f.value;
   if(f.name === 'method') {
     $('#place').hidden = !delivery();
-    const address = $('#place textarea');
-    address.disabled = !delivery();
-    address.required = delivery();
-    if(!delivery()){details.address='';address.value='';fieldError('address');}
+    if(!delivery())clearDeliveryFields(details);
+    for(const key of ['village','pin','address']){
+      const input=$('#delivery [name="'+key+'"]');
+      input.disabled=!delivery();input.required=delivery();
+      if(!delivery()){input.value='';fieldError(key);}
+    }
   }
-  if(['name','mobile','address'].includes(f.name))fieldError(f.name);
+  if(['name','mobile','village','pin','address'].includes(f.name))fieldError(f.name);
+  if(['village','pin'].includes(f.name))fieldError('address');
   rememberSession();
 });
 function waitingButton(button, label) {
@@ -769,15 +792,16 @@ document.addEventListener('submit',async e=>{
   if(e.target.id==='offer-form'){if(!busy&&stage===0)applyCode(new FormData(e.target).get('code'));return;}
   if (busy || e.target.id!=='delivery' || stage!==1) return;
   const data = new FormData(e.target);
-  for (const k of ['name','mobile','address','note','method']) {
+  for (const k of ['name','mobile','village','pin','address','note','method']) {
     if (data.has(k)) details[k]=String(data.get(k));
   }
-  if(!delivery())details.address='';
+  if(!delivery())clearDeliveryFields(details);
   if(methodIssue(details.method)||!data.has('method')){notice(registerMessage(methodIssue(details.method)||'FULFILMENT_UNAVAILABLE'));return;}
   if(!showContactErrors())return;
   details.name=details.name.trim();
   details.mobile=normalizeMobile(details.mobile);
   details.address=details.address.trim();
+  if(delivery()){details.village=details.village.trim();details.pin=normalizePin(details.pin);}
   rememberSession();
   const form = e.target;
   const done=waitingButton(form.querySelector('[type=submit]'),t('जाँच रहे हैं…','Checking…'));
@@ -786,7 +810,7 @@ document.addEventListener('submit',async e=>{
   const verified = await refresh();
   inputs.forEach(f=>{ f.disabled=false; });
   done();
-  if(verified && stage===1 && !methodIssue(details.method) && contactIssues(details).length===0) move(2);
+  if(verified && stage===1 && !methodIssue(details.method) && checkoutIssues().length===0) move(2);
 });
 document.addEventListener('change',({target:f})=>{
   if (f.matches('[data-qty]') && f.isConnected && !busy) {

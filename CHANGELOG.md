@@ -2,6 +2,12 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-21 — Phase 12A.2: Delivery contact fields
+- **Scope:** Checkout only: village and six-digit PIN for home delivery; pickup clears these fields. Canonical combined existing delivery address, including estimate and WhatsApp. No change to product editor, catalogue data, fees, order number, or register schema.
+- **Verification:** New deterministic helper and checkout-wiring checks pass on both review and TEST snapshots; live fictional TEST order and owner review pending. See [release notes](PHASE-12A2.md).
+- **Compatibility / rollback:** Existing address field bounded to 280 characters; exact legacy in-tab retry remains possible. No automatic delivery fees or server-side PIN enforcement yet. Revert this PR or separate TEST commit; no data migration.
+- **Related:** [Admin delivery draft PR #19](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/19).
+
 ## Unreleased — 2026-12-21 — Change-record standard
 - **Scope:** Documentation only. Add this changelog, repository change-management instructions and the pull-request template.
 - **Reason:** Keep a durable record of the purpose, implementation, checks and recovery of each change, even across future sessions.
