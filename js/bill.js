@@ -6,11 +6,11 @@ import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20
 import {validateOfferDisplay,publicCouponRules} from './offer-visibility.js?v=20261217-4';
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-4-vis';
 import {REGISTER_ENDPOINT,isProductionRegisterPage,isTestRegisterPage} from './register-config.js?v=20261217-17';
-import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=20261220-8b';
+import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=phase12pickup';
 import {trackingEnabled} from './tracking-config.js';
 import {createTrackingStore,createTransport,trackingLink,savedListLink,finishTrackingBeforeWhatsApp} from './tracking-client.js';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
-import {normalizePin,deliveryAddress,deliveryFieldIssues,clearDeliveryFields,legacyExactDelivery} from './delivery-contact.js?v=phase12a2';
+import {normalizePin,deliveryAddress,deliveryFieldIssues,clearInactiveAddress,registrationVersion,legacyExactDelivery} from './delivery-contact.js?v=phase12pickup';
 const $ = selector => document.querySelector(selector);
 const query=new URLSearchParams(location.search);
 const demo=query.get('offer-demo')==='1';
@@ -44,7 +44,7 @@ const fetchCatalogue=async()=>demo?{products:demoProducts(),controls:await getSt
 let list = [], catalogue = [], stage = 0, undo, estimate, busy = false;
 let confirmingNew = false, loadSequence=0, catalogueVerified=false;
 const sessionKey=demo?'ve-offer-demo-form-v1':'ve-estimate-form-v1';
-const details = {method:'pickup', name:'', mobile:'', village:'', pin:'', address:'', note:''};
+const details = {method:'pickup', name:'', mobile:'', village:'', pin:'', pickupAddress:'', address:'', note:''};
 const lang = () => document.documentElement.lang;
 const t = (hi,en) => lang() === 'en' ? en : hi;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c =>
@@ -97,7 +97,7 @@ function checkoutIssues(allowLegacy=false){
   return [...new Set([...base.filter(k=>k!=='address'),...deliveryFieldIssues(details),...base.filter(k=>k==='address')])];
 }
 const canIssue=()=>list.length>0&&stage===2&&checkoutIssues(true).length===0&&canProceed(totals());
-const clearDetails=()=>{requestedCode='';registration=null;Object.assign(details,{method:'pickup',name:'',mobile:'',village:'',pin:'',address:'',note:''});};
+const clearDetails=()=>{requestedCode='';registration=null;Object.assign(details,{method:'pickup',name:'',mobile:'',village:'',pin:'',pickupAddress:'',address:'',note:''});};
 function rememberSession() {
   try {
     if(!estimate || !list.length){sessionStorage.removeItem(sessionKey);return;}
@@ -114,9 +114,9 @@ function restoreSession() {
     const d=saved.details;
     if(d&&typeof d==='object'){
       details.method=d.method==='delivery'?'delivery':'pickup';
-      for(const [key,limit] of [['name',72],['mobile',24],['village',72],['pin',12],['address',280],['note',180]])
+      for(const [key,limit] of [['name',72],['mobile',24],['village',72],['pin',12],['pickupAddress',280],['address',280],['note',180]])
         details[key]=typeof d[key]==='string'?d[key].slice(0,limit):'';
-      if(!delivery())clearDeliveryFields(details);
+      clearInactiveAddress(details);
     }
     if(saved.list===JSON.stringify(list)&&canProceed(totals())){
       if(saved.stage===1)stage=1;
@@ -130,7 +130,7 @@ function deliveryLines(compact=false) {
   const mobileLine=mobile && t('मोबाइल – ','Mobile – ')+'+91 '+mobile;
   const contact=compact && nameLine && mobileLine ? [nameLine+'  |  '+mobileLine] : [nameLine,mobileLine];
   return [t('ग्राहक का विवरण','Billed to'),...contact,
-          delivery() && t('पता – ','Address – ')+deliveryAddress(details),
+          deliveryAddress(details) && t('पता – ','Address – ')+deliveryAddress(details),
           details.note.trim() && t('खास बात – ','Note – ')+details.note.trim()].filter(Boolean);
 }
 function line(r,i) {
@@ -224,7 +224,7 @@ function offerFingerprint(info) {
 }
 function registrationPayload(id=''){
   const info=totals();
-  return {version:1,requestId:id,estimate:estimateRecord(estimate,info.rows,details.method,info.offer),
+  return {version:registrationVersion(details),requestId:id,estimate:estimateRecord(estimate,info.rows,details.method,info.offer),
     contact:{name:testMode?('TEST '+details.name.trim()).slice(0,72):details.name.trim(),mobile:normalizeMobile(details.mobile),address:deliveryAddress(details),note:testMode?('TEST ONLY - DO NOT FULFIL. '+details.note.trim()).slice(0,180):details.note.trim()},requestedCode};
 }
 function registrationFingerprint(){
@@ -381,6 +381,12 @@ function options(info) {
       <input id="customer-mobile" type="tel" inputmode="tel" name="mobile" autocomplete="tel" maxlength="24" required aria-describedby="mobile-error mobile-hint" placeholder="${t('10 अंकों का मोबाइल नंबर','10-digit mobile number')}" value="${esc(details.mobile)}">
       <small class="field-hint" id="mobile-hint">${t('दुकान आपसे इसी नंबर पर संपर्क करेगी।','The shop will use this number to contact you.')}</small>
       <small class="field-error" id="mobile-error" hidden></small>
+      <div id="pickup-place" class="pickup-location" ${delivery()?'hidden':''}>
+        <label for="pickup-address">${t('पूरा पता (वैकल्पिक)','Full address (optional)')}</label>
+        <textarea id="pickup-address" name="pickupAddress" maxlength="280" rows="2" autocomplete="street-address" aria-describedby="pickupAddress-error pickup-address-hint" ${delivery()?'disabled':''} placeholder="${t('गाँव या अपना पता लिखें','Enter your village or address')}">${esc(details.pickupAddress)}</textarea>
+        <small class="field-error" id="pickupAddress-error" hidden></small>
+        <small class="field-hint" id="pickup-address-hint">${t('चाहें तो लिखें, खाली भी छोड़ सकते हैं।','You may leave this blank.')}</small>
+      </div>
       <div id="place" class="delivery-location" ${delivery()?'':'hidden'}>
         <div class="delivery-location-head">${icon('truck')}<div><strong>${t('डिलीवरी का पता','Delivery address')}</strong><small>${t('गाँव और पिन कोड सही भरें।','Enter your village and correct PIN code.')}</small></div></div>
         <label for="customer-village">${t('गाँव का नाम','Village name')} <span class="required-mark" aria-hidden="true">*</span></label>
@@ -482,7 +488,7 @@ function animateStep() {
 }
 function move(next) {
   stage = next;
-  if(next===1&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';if(!delivery())clearDeliveryFields(details);}
+  if(next===1&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';clearInactiveAddress(details);}
   undo = null;
   confirmingNew = false;
   notice();
@@ -570,7 +576,7 @@ async function load() {
     } else {estimate=null;catalogueVerified=false;clearDetails();}
     stage=0;
     if(estimate)restoreSession();
-    if(stage!==2&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';if(!delivery())clearDeliveryFields(details);}
+    if(stage!==2&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';clearInactiveAddress(details);}
     notice();
     show();
     if(list.length&&!catalogueVerified)
@@ -597,11 +603,12 @@ function showContactErrors(){
   const messages={
     name:t('कृपया अपना पूरा नाम लिखें।','Enter your full name.'),
     mobile:t('कृपया सही 10 अंकों का भारतीय मोबाइल नंबर लिखें।','Enter a valid 10-digit Indian mobile number.'),
+    pickupAddress:t('पता 280 अक्षरों के भीतर और सही रूप में लिखें।','Use a valid address of up to 280 characters.'),
     village:t('कृपया गाँव का सही नाम लिखें।','Enter your village name.'),
     pin:t('कृपया सही 6 अंकों का पिन कोड लिखें।','Enter a valid 6-digit PIN code.'),
     address:t('पूरा पता लिखें और गाँव, पिन व पता कुल 280 अक्षरों के भीतर रखें।','Enter the full address and keep the combined address within 280 characters.')
   };
-  for(const field of ['name','mobile','village','pin','address'])fieldError(field,issues.includes(field)?messages[field]:'');
+  for(const field of ['name','mobile','village','pin','address','pickupAddress'])fieldError(field,issues.includes(field)?messages[field]:'');
   if(issues.length){
     const first=$('#delivery [name="'+issues[0]+'"]');
     first?.focus();
@@ -635,6 +642,7 @@ function registerMessage(code){
     BAD_REQUEST:t('पर्ची की जानकारी जाँचें।','Check the estimate details.'),
     BAD_CONTACT:t('नाम, मोबाइल और पता जाँचें।','Check your contact details.'),
     DATA_UNAVAILABLE:t('दुकान के दाम या ऑफर अभी नहीं जाँच पाए।','Shop prices or offers could not be verified.'),
+    PICKUP_ADDRESS_UNAVAILABLE:t('वैकल्पिक पता अभी दर्ज नहीं हो सका। फिर कोशिश करें या दुकान से संपर्क करें।','The optional pickup address could not be registered yet. Retry or contact the shop.'),
     REGISTER_UNAVAILABLE:t('दुकान का रजिस्टर अभी उपलब्ध नहीं है।','The shop register is temporarily unavailable.')
   };
   return dictionary[code]||t('पर्ची दर्ज होने की पुष्टि नहीं मिली। फिर कोशिश करें; डुप्लिकेट नहीं बनना चाहिए।','Registration could not be confirmed. Retry the same request; it will not create a second record.');
@@ -670,7 +678,7 @@ async function registerCurrent(button,autoRetryConflict=false){
     response=registerDemo?await demoRegistration(payload,catalogue,rules):await sendRegistration(REGISTER_ENDPOINT,payload);
     if(registration!==active||estimate?.number!==reference)return;
     if(matchingAck(response,payload)){active.ack=response;}
-    else {code=response?.code||'RETRY';if(['REFERENCE_CONFLICT','REQUEST_CONFLICT'].includes(code))active.conflict=true;}
+    else {code=response?.code||'RETRY';if(payload.version===2&&code==='BAD_REQUEST')code='PICKUP_ADDRESS_UNAVAILABLE';if(['REFERENCE_CONFLICT','REQUEST_CONFLICT'].includes(code))active.conflict=true;}
   }catch(err){
     code=err?.code||err?.message||'RETRY';
     if(active&&['REFERENCE_CONFLICT','REQUEST_CONFLICT'].includes(code))active.conflict=true;
@@ -750,18 +758,21 @@ document.addEventListener('input', ({target:f}) => {
     return;
   }
   if(!f.closest('#delivery')) return;
-  if(!['method','name','mobile','village','pin','address','note'].includes(f.name))return;
+  if(!['method','name','mobile','village','pin','address','pickupAddress','note'].includes(f.name))return;
   details[f.name] = f.value;
   if(f.name === 'method') {
     $('#place').hidden = !delivery();
-    if(!delivery())clearDeliveryFields(details);
+    $('#pickup-place').hidden = delivery();
+    clearInactiveAddress(details);
+    const pickupInput=$('#pickup-address');pickupInput.disabled=delivery();
+    if(delivery()){pickupInput.value='';fieldError('pickupAddress');}
     for(const key of ['village','pin','address']){
       const input=$('#delivery [name="'+key+'"]');
       input.disabled=!delivery();input.required=delivery();
       if(!delivery()){input.value='';fieldError(key);}
     }
   }
-  if(['name','mobile','village','pin','address'].includes(f.name))fieldError(f.name);
+  if(['name','mobile','village','pin','address','pickupAddress'].includes(f.name))fieldError(f.name);
   if(['village','pin'].includes(f.name))fieldError('address');
   rememberSession();
 });
@@ -794,15 +805,15 @@ document.addEventListener('submit',async e=>{
   if(e.target.id==='offer-form'){if(!busy&&stage===0)applyCode(new FormData(e.target).get('code'));return;}
   if (busy || e.target.id!=='delivery' || stage!==1) return;
   const data = new FormData(e.target);
-  for (const k of ['name','mobile','village','pin','address','note','method']) {
+  for (const k of ['name','mobile','village','pin','address','pickupAddress','note','method']) {
     if (data.has(k)) details[k]=String(data.get(k));
   }
-  if(!delivery())clearDeliveryFields(details);
+  clearInactiveAddress(details);
   if(methodIssue(details.method)||!data.has('method')){notice(registerMessage(methodIssue(details.method)||'FULFILMENT_UNAVAILABLE'));return;}
   if(!showContactErrors())return;
   details.name=details.name.trim();
   details.mobile=normalizeMobile(details.mobile);
-  details.address=details.address.trim();
+  details.address=details.address.trim();details.pickupAddress=details.pickupAddress.trim();
   if(delivery()){details.village=details.village.trim();details.pin=normalizePin(details.pin);}
   rememberSession();
   const form = e.target;
@@ -828,7 +839,7 @@ document.addEventListener('click',async e=>{
   const d = b.dataset;
   if (b.id==='jump') return reveal($('#actions'));
   if (busy||orderInFlight) return;
-  if ('fillTest' in d&&testMode){for(const [id,value] of [['customer-name','Fictional buyer'],['customer-mobile','6000000001'],['customer-village','TEST village'],['customer-pin','123456'],['customer-address','Fictional address only']]){const field=document.getElementById(id);if(field&&!field.disabled){field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));}}return;}
+  if ('fillTest' in d&&testMode){for(const [id,value] of [['customer-name','Fictional buyer'],['customer-mobile','6000000001'],['customer-village','TEST village'],['customer-pin','123456'],['customer-address','Fictional address only'],['pickup-address','Fictional pickup address only']]){const field=document.getElementById(id);if(field&&!field.disabled){field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));}}return;}
   if ('trackRetry' in d&&trackingStore){void beginTracking()?.catch(()=>{});return;}
   if ('trackOpen' in d&&trackingStore&&registered()&&!revisionNeeded()){const entry=trackingStore.read(estimate.number);if(entry?.state==='ready')location.assign(trackingLink(entry.token));return;}
   if ('removeOffer' in d && stage===0){requestedCode='';show();return;}

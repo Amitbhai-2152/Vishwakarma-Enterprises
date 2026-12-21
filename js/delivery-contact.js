@@ -10,6 +10,7 @@ const trim=v=>typeof v==='string'?v.trim():'';
 const badControl=/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/;
 const validVillage=v=>!!trim(v)&&trim(v).length<=72&&!/[\x00-\x1f\x7f]/.test(v);
 export function deliveryAddress(d){
+ if(d?.method==='pickup')return trim(d.pickupAddress);
  if(d?.method!=='delivery')return '';
  const village=trim(d.village),pin=normalizePin(d.pin),address=trim(d.address);
  // An old unchanged request needs exactly the same address bytes for its
@@ -18,6 +19,7 @@ export function deliveryAddress(d){
  return 'Village: '+village+' | PIN: '+(pin??trim(d.pin))+' | Address: '+address;
 }
 export function deliveryFieldIssues(d){
+ if(d?.method==='pickup'){const address=trim(d.pickupAddress);return address.length>ADDRESS_LIMIT||badControl.test(address)?['pickupAddress']:[];}
  if(d?.method!=='delivery')return [];
  const issues=[];
  if(!validVillage(d.village))issues.push('village');
@@ -27,6 +29,10 @@ export function deliveryFieldIssues(d){
  return issues;
 }
 export function clearDeliveryFields(d){d.village='';d.pin='';d.address='';return d}
+export function clearInactiveAddress(d){if(d.method==='pickup')clearDeliveryFields(d);else d.pickupAddress='';return d}
+// Version 2 is deliberately limited to pickup requests with an address. Older
+// deployments reject it rather than silently dropping the address.
+export function registrationVersion(d){return d?.method==='pickup'&&trim(d.pickupAddress)?2:1}
 export function legacyExactDelivery(d,registration,fingerprint){
  return d?.method==='delivery'&&!trim(d.village)&&!trim(d.pin)&&!!trim(d.address)&&
   typeof registration?.requestId==='string'&&/^[a-f0-9]{32}$/.test(registration.requestId)&&

@@ -2,6 +2,12 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-21 — Pickup address (Phase 12A.2 follow-up)
+- **Scope:** Add a bilingual optional pickup address, independent of delivery fields. Estimate, WhatsApp, and private register use the existing address column; no column changes, fees, catalogue updates or new secrets.
+- **Compatibility:** Non-empty pickup address uses request v2; old servers safely reject it. Existing v1 pickup/delivery and exact retries keep their original fingerprints; successful v2 responses keep tracking-compatible acknowledgement v1 with a confirmation flag. 
+- **Verification:** Both checkout snapshots passed local validation/ack tests; full public suite and mocked register (including v2 literal cell, exact retry, unchanged fee/sequence schema) passed. Actual TEST deployment and tracking verification pending.
+- **Release / rollback:** See [pickup address deployment](PICKUP-ADDRESS-SETUP.md). Update the existing TEST register script first, test, then update the existing PRODUCTION script before merging public UI. Roll back UI independently; retain v2 server acceptance once v2 orders exist.
+
 ## Unreleased — 2026-12-21 — Phase 12A.2: Delivery contact fields
 - **Scope:** TEST-only checkout: village and six-digit PIN for home delivery; pickup clears these fields. Canonical combined existing delivery address, including estimate and WhatsApp. No change to product editor, catalogue data, fees, order number, or register schema.
 - **Verification:** New deterministic helper and checkout-wiring checks pass on both review and TEST snapshots; live fictional TEST order and owner review pending. See [release notes](PHASE-12A2.md).
