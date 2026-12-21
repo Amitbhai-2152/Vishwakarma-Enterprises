@@ -1,3 +1,4 @@
+import {deliveryDefaults,validateDeliverySettings,validDeliveryLocation,formattedDeliveryLocation,authoritativeDeliveryQuote,validDeliveryQuote} from './delivery-pricing.js';
 import {estimateRecord,priceRow,estimateTotals,normalizeMobile,contactIssues} from './estimate-model.js';
 import {normalizeCode,evaluateOffers} from './offer-model.js';
 // Shared with the Google Apps Script build. No browser, Sheet, or network API.
@@ -10,7 +11,7 @@ const boundedText=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x08\x0b\x0c\
 const isPaise=v=>v===null||Number.isSafeInteger(v)&&v>=0;
 const dateISO=v=>typeof v==='string'&&v.length<=30&&Number.isFinite(Date.parse(v));
 export function cleanRegistration(payload) {
-  if(!plainObject(payload)||![REGISTER_VERSION,2].includes(payload.version)||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
+  if(!plainObject(payload)||![REGISTER_VERSION,2,3].includes(payload.version)||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
   const e=payload.estimate,c=payload.contact;
   if(!plainObject(e)||e.schemaVersion!==2||typeof e.reference!=='string'||!/^VE-[0-9A-HJKMNP-TV-Z]{8}$/.test(e.reference)||
       !dateISO(e.createdAt)||!Array.isArray(e.items)||!e.items.length||e.items.length>REG_LIMITS.items||
@@ -19,6 +20,7 @@ export function cleanRegistration(payload) {
       !isPaise(e.knownSubtotalPaise)||!isPaise(e.discountPaise)||!isPaise(e.netItemsPaise)||
       !Number.isSafeInteger(e.unpricedItems)||e.unpricedItems<0||e.unpricedItems>e.items.length)throw registerError('BAD_REQUEST');
   if(payload.version===2&&(e.delivery.method!=='pickup'||!c.address.trim()))throw registerError('BAD_REQUEST');
+  if(payload.version===3&&(e.delivery.method!=='delivery'||!validDeliveryLocation(payload.deliveryLocation)||c.address!==formattedDeliveryLocation(payload.deliveryLocation)||!isPaise(e.delivery.feePaise)))throw registerError('BAD_REQUEST');
   const contact={name:c.name.trim(),mobile:normalizeMobile(c.mobile),address:e.delivery.method==='delivery'||payload.version===2?c.address.trim():'',note:c.note.trim(),method:e.delivery.method};
   if(contactIssues(contact).length)throw registerError('BAD_CONTACT');
   const keys=new Set();
@@ -39,15 +41,25 @@ export function cleanRegistration(payload) {
   if(offer===undefined)throw registerError('BAD_REQUEST');
   return {version:payload.version,requestId:payload.requestId,estimate:{schemaVersion:2,reference:e.reference,createdAt:new Date(e.createdAt).toISOString(),currency:'INR',
     items,knownSubtotalPaise:e.knownSubtotalPaise,unpricedItems:e.unpricedItems,discountPaise:e.discountPaise,netItemsPaise:e.netItemsPaise,offer,
-    delivery:{method:e.delivery.method,feePaise:e.delivery.method==='pickup'?0:null},status:'unconfirmed'},contact,requestedCode};
+    delivery:{method:e.delivery.method,feePaise:e.delivery.method==='pickup'?0:payload.version===3?e.delivery.feePaise:null},status:'unconfirmed'},contact,requestedCode,...(payload.version===3?{deliveryLocation:{village:payload.deliveryLocation.village,pin:payload.deliveryLocation.pin,address:payload.deliveryLocation.address}}:{})};
 }
-export function verifyRegistration(request,catalogue,rules,now=Date.now()){
+export function verifyRegistration(request,catalogue,rules,now=Date.now(),deliverySettings=deliveryDefaults(),globalMinPaise=0){
   const e=request.estimate;
   const rows=e.items.map(r=>priceRow({id:r.productId,brand:r.brand,size:r.size,occurrence:r.occurrence,unit:r.unit,qty:r.quantity,price:r.unitMrpPaise===null?0:r.unitMrpPaise/100},catalogue,true));
   const summary=estimateTotals(rows);
   if(summary.blocked||summary.changed||summary.overflow)throw registerError('PRICE_CHANGED');
   const offer=evaluateOffers(rules,request.requestedCode,summary,true,now);
   const verified=estimateRecord({number:e.reference,createdAt:e.createdAt},rows,e.delivery.method,offer);
+  if(e.delivery.method==='delivery'){
+    let settings;try{settings=validateDeliverySettings(deliverySettings)}catch{throw registerError('DATA_UNAVAILABLE')}
+    if(settings.enabled&&request.version!==3||!settings.enabled&&request.version===3)throw registerError('DELIVERY_CHANGED');
+    if(request.version===3){
+      const q=authoritativeDeliveryQuote(settings,request.deliveryLocation,verified.netItemsPaise,verified.unpricedItems,globalMinPaise);
+      if(!validDeliveryQuote(q))throw registerError(q.code);
+      if(q.feePaise!==e.delivery.feePaise)throw registerError('DELIVERY_CHANGED');
+      verified.delivery.feePaise=q.feePaise;
+    }
+  }
   if(JSON.stringify(verified)!==JSON.stringify(e))throw registerError('PRICE_CHANGED');
   // Product description is for the private register only and taken from the catalogue.
   const displayItems=verified.items.map((r,i)=>({...r,name:rows[i].name?.en||rows[i].name?.hi||String(rows[i].name||r.productId)}));
@@ -97,12 +109,12 @@ export function safeCell(value){
 export function makeRegisterRow(request,sequence,keyHash,payloadHash,now){
   const e=request.estimate,c=request.contact;
   const rupees=n=>n===null?'':n/100;
-  const final=e.delivery.method==='pickup'&&!e.unpricedItems?rupees(e.netItemsPaise):'Pending confirmation';
+  const final=e.delivery.feePaise!==null&&!e.unpricedItems?rupees(e.netItemsPaise+e.delivery.feePaise):'Pending confirmation';
   return [privateNumber(sequence),sequence,e.reference,new Date(now),new Date(e.createdAt),safeCell(c.name),safeCell(c.mobile),
     c.method,safeCell(c.address),safeCell(c.note),rupees(e.knownSubtotalPaise),e.unpricedItems,rupees(e.discountPaise),rupees(e.netItemsPaise),
-    e.delivery.feePaise===null?'Pending confirmation':0,final,e.offer?.code||e.offer?.id||'','UNCONFIRMED',
+    e.delivery.feePaise===null?'Pending confirmation':rupees(e.delivery.feePaise),final,e.offer?.code||e.offer?.id||'','UNCONFIRMED',
     JSON.stringify(request.displayItems||e.items),keyHash,payloadHash];
 }
 export function publicAck(request){
-  return {ok:true,version:REGISTER_VERSION,status:'registered',reference:request.estimate.reference,requestId:request.requestId,...(request.version===2?{pickupAddressSaved:true}:{})};
+  return {ok:true,version:REGISTER_VERSION,status:'registered',reference:request.estimate.reference,requestId:request.requestId,...(request.version===2?{pickupAddressSaved:true}:request.version===3?{deliveryPricingSaved:true}:{})};
 }

@@ -80,6 +80,17 @@ function loadPublishedData(){
   let controls;try{controls=validateStoreControls(JSON.parse(replies[2].getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
   return {products:applyCatalogueControls(products,controls.mrpMode),controls,rules:validateOffers(JSON.parse(replies[1].getContentText()))};
 }
+// Only the existing bound register's exact title chooses the fixed configuration URL.
+function loadDeliverySettings(method){
+  if(method!=='delivery')return deliveryDefaults();
+  const props=PropertiesService.getScriptProperties();
+  const book=SpreadsheetApp.openById(props.getProperty(REG_ID_PROPERTY));
+  const title=book.getName();
+  if(!['Vishwakarma Enterprises – Estimate Register','Vishwakarma Enterprises – Estimate Register (TEST)'].includes(title))throw registerError('DATA_UNAVAILABLE');
+  const branch=title.endsWith(' (TEST)')?'ve-test-customer':'main';
+  const url='https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/'+branch+'/data/delivery-settings.json?v='+Date.now();
+  try{const response=UrlFetchApp.fetch(url,{muteHttpExceptions:true,followRedirects:true});if(response.getResponseCode()!==200)throw Error();return validateDeliverySettings(JSON.parse(response.getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
+}
 function doPost(event){
   try{
     const raw=event?.postData?.contents;
@@ -98,14 +109,15 @@ function doPost(event){
     });
     if(already)return result(publicAck(request));
     const published=loadPublishedData();
-    const verified=verifyRegistration(request,published.products,published.rules,Date.now());
+    const deliverySettings=loadDeliverySettings(request.estimate.delivery.method);
+    verifyRegistration(request,published.products,published.rules,Date.now(),deliverySettings,published.controls.minDelivery*100);
     return withRegisterLock(()=>{
       const sheet=registerSheet(),now=Date.now();
       const decision=registerDecision(readIndex(sheet),request,keyHash,payloadHash,now,getHighWater());
       if(!decision.existing){
         rstOrderCheck(request.contact.mobile,now);
         // Revalidate time-limited promotions after waiting for the lock.
-        const record=verifyRegistration(request,published.products,published.rules,now);
+        const record=verifyRegistration(request,published.products,published.rules,now,deliverySettings,published.controls.minDelivery*100);
         const issue=storeOrderIssue(published.controls,record.estimate.items,record.estimate.delivery.method,record.estimate.netItemsPaise);if(issue)throw registerError(issue);
         const row=makeRegisterRow(record,decision.sequence,keyHash,payloadHash,now);
         const next=sheet.getLastRow()+1;
@@ -123,7 +135,7 @@ function doPost(event){
       return result(publicAck(request));
     });
   }catch(err){
-    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
+    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','DELIVERY_CHANGED','PIN_MISMATCH','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
     return result({ok:false,version:REGISTER_VERSION,code:allowed.includes(err?.code)?err.code:'REGISTER_UNAVAILABLE'});
   }
 }

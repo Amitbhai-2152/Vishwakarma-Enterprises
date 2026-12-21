@@ -190,6 +190,45 @@ function evaluateOffers(rules,requestedCode,summary,verified,now=Date.now()) {
 }
 
 
+// Shared browser / Apps Script contract. No network or caller-provided rate.
+const dpMax=100000000,dpExact=(v,k)=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===k.length&&k.every(x=>Object.prototype.hasOwnProperty.call(v,x));
+const dpAmount=v=>Number.isSafeInteger(v)&&v>=0&&v<=dpMax;
+const dpPin=v=>typeof v==='string'&&/^[1-9][0-9]{5}$/.test(v);
+const dpName=v=>typeof v==='string'&&v===v.trim()&&v.length>=1&&v.length<=72&&!/[\x00-\x1f\x7f<>]/.test(v);
+const dpNorm=v=>v.normalize('NFKC').toLowerCase().replace(/\s+/g,' ').trim();
+function deliveryDefaults(){return {schemaVersion:1,enabled:false,unknownVillage:'request',freeDeliveryEnabled:false,freeDeliveryMinPaise:null,villages:[]}}
+function validateDeliverySettings(d){
+ if(!dpExact(d,['schemaVersion','enabled','unknownVillage','freeDeliveryEnabled','freeDeliveryMinPaise','villages'])||d.schemaVersion!==1||typeof d.enabled!=='boolean'||!['request','block'].includes(d.unknownVillage)||typeof d.freeDeliveryEnabled!=='boolean'||!(d.freeDeliveryMinPaise===null||dpAmount(d.freeDeliveryMinPaise)&&d.freeDeliveryMinPaise>0)||d.freeDeliveryEnabled&&d.freeDeliveryMinPaise===null||!Array.isArray(d.villages)||d.villages.length>200)throw Error('Invalid delivery settings');
+ const ids=new Set(),aliases=new Set();
+ for(const v of d.villages){
+  if(!dpExact(v,['id','nameEn','nameHi','pin','available','pricing','feePaise','minPaise'])||typeof v.id!=='string'||!/^v-[a-f0-9]{32}$/.test(v.id)||!dpName(v.nameEn)||!dpName(v.nameHi)||!dpPin(v.pin)||typeof v.available!=='boolean'||!['fixed','manual'].includes(v.pricing)||!(v.pricing==='fixed'?dpAmount(v.feePaise):v.feePaise===null)||!dpAmount(v.minPaise)||ids.has(v.id))throw Error('Invalid delivery village');
+  ids.add(v.id);
+  for(const key of new Set([dpNorm(v.nameEn)+'|'+v.pin,dpNorm(v.nameHi)+'|'+v.pin])){if(aliases.has(key))throw Error('Ambiguous village name/PIN');aliases.add(key)}
+ }
+ return d;
+}
+function validDeliveryLocation(v){return dpExact(v,['village','pin','address'])&&dpName(v.village)&&dpPin(v.pin)&&typeof v.address==='string'&&v.address===v.address.trim()&&v.address.length>0&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v.address)&&formattedDeliveryLocation(v).length<=280}
+function formattedDeliveryLocation(v){return 'Village: '+v.village+' | PIN: '+v.pin+' | Address: '+v.address}
+function authoritativeDeliveryQuote(settings,location,netPaise,missing=0,globalMinPaise=0){
+ const d=validateDeliverySettings(settings);
+ if(!d.enabled)return {code:'LEGACY',feePaise:null};
+ if(!validDeliveryLocation(location))return {code:'BAD_CONTACT',feePaise:null};
+ if(!Number.isSafeInteger(netPaise)||netPaise<0||!Number.isSafeInteger(missing)||missing<0||!Number.isSafeInteger(globalMinPaise)||globalMinPaise<0)return {code:'DATA_UNAVAILABLE',feePaise:null};
+ const name=dpNorm(location.village);
+ const matches=d.villages.filter(v=>dpNorm(v.nameEn)===name||dpNorm(v.nameHi)===name);
+ const v=matches.find(v=>v.pin===location.pin);
+ if(!v&&matches.length)return {code:'PIN_MISMATCH',feePaise:null};
+ if(v&&!v.available||!v&&d.unknownVillage==='block')return {code:'FULFILMENT_UNAVAILABLE',feePaise:null};
+ const min=Math.max(globalMinPaise,v?.minPaise??0);
+ if(netPaise<min)return {code:'DELIVERY_MINIMUM',feePaise:null};
+ if(!v||v.pricing==='manual'||missing)return {code:'MANUAL',feePaise:null};
+ const fee=d.freeDeliveryEnabled&&netPaise>=d.freeDeliveryMinPaise?0:v.feePaise;
+ if(!Number.isSafeInteger(netPaise+fee))return {code:'DATA_UNAVAILABLE',feePaise:null};
+ return {code:fee===0?'FREE':'FIXED',feePaise:fee};
+}
+function validDeliveryQuote(q){return ['LEGACY','MANUAL','FIXED','FREE'].includes(q?.code)}
+
+
 // Shared with the Google Apps Script build. No browser, Sheet, or network API.
 const REGISTER_VERSION=1;
 const REGISTER_HEADERS=['Private estimate no.','Sequence','Public reference','Registered at (IST)','Draft created (IST)','Buyer name','Mobile','Fulfilment','Delivery address','Instructions','Items MRP (INR)','Missing prices','Discount (INR)','Net items (INR)','Delivery fee (INR)','Final amount (INR)','Applied offer','Status','Items JSON','Request key hash','Payload hash'];
@@ -200,7 +239,7 @@ const boundedText=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x08\x0b\x0c\
 const isPaise=v=>v===null||Number.isSafeInteger(v)&&v>=0;
 const dateISO=v=>typeof v==='string'&&v.length<=30&&Number.isFinite(Date.parse(v));
 function cleanRegistration(payload) {
-  if(!plainObject(payload)||![REGISTER_VERSION,2].includes(payload.version)||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
+  if(!plainObject(payload)||![REGISTER_VERSION,2,3].includes(payload.version)||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
   const e=payload.estimate,c=payload.contact;
   if(!plainObject(e)||e.schemaVersion!==2||typeof e.reference!=='string'||!/^VE-[0-9A-HJKMNP-TV-Z]{8}$/.test(e.reference)||
       !dateISO(e.createdAt)||!Array.isArray(e.items)||!e.items.length||e.items.length>REG_LIMITS.items||
@@ -209,6 +248,7 @@ function cleanRegistration(payload) {
       !isPaise(e.knownSubtotalPaise)||!isPaise(e.discountPaise)||!isPaise(e.netItemsPaise)||
       !Number.isSafeInteger(e.unpricedItems)||e.unpricedItems<0||e.unpricedItems>e.items.length)throw registerError('BAD_REQUEST');
   if(payload.version===2&&(e.delivery.method!=='pickup'||!c.address.trim()))throw registerError('BAD_REQUEST');
+  if(payload.version===3&&(e.delivery.method!=='delivery'||!validDeliveryLocation(payload.deliveryLocation)||c.address!==formattedDeliveryLocation(payload.deliveryLocation)||!isPaise(e.delivery.feePaise)))throw registerError('BAD_REQUEST');
   const contact={name:c.name.trim(),mobile:normalizeMobile(c.mobile),address:e.delivery.method==='delivery'||payload.version===2?c.address.trim():'',note:c.note.trim(),method:e.delivery.method};
   if(contactIssues(contact).length)throw registerError('BAD_CONTACT');
   const keys=new Set();
@@ -229,15 +269,25 @@ function cleanRegistration(payload) {
   if(offer===undefined)throw registerError('BAD_REQUEST');
   return {version:payload.version,requestId:payload.requestId,estimate:{schemaVersion:2,reference:e.reference,createdAt:new Date(e.createdAt).toISOString(),currency:'INR',
     items,knownSubtotalPaise:e.knownSubtotalPaise,unpricedItems:e.unpricedItems,discountPaise:e.discountPaise,netItemsPaise:e.netItemsPaise,offer,
-    delivery:{method:e.delivery.method,feePaise:e.delivery.method==='pickup'?0:null},status:'unconfirmed'},contact,requestedCode};
+    delivery:{method:e.delivery.method,feePaise:e.delivery.method==='pickup'?0:payload.version===3?e.delivery.feePaise:null},status:'unconfirmed'},contact,requestedCode,...(payload.version===3?{deliveryLocation:{village:payload.deliveryLocation.village,pin:payload.deliveryLocation.pin,address:payload.deliveryLocation.address}}:{})};
 }
-function verifyRegistration(request,catalogue,rules,now=Date.now()){
+function verifyRegistration(request,catalogue,rules,now=Date.now(),deliverySettings=deliveryDefaults(),globalMinPaise=0){
   const e=request.estimate;
   const rows=e.items.map(r=>priceRow({id:r.productId,brand:r.brand,size:r.size,occurrence:r.occurrence,unit:r.unit,qty:r.quantity,price:r.unitMrpPaise===null?0:r.unitMrpPaise/100},catalogue,true));
   const summary=estimateTotals(rows);
   if(summary.blocked||summary.changed||summary.overflow)throw registerError('PRICE_CHANGED');
   const offer=evaluateOffers(rules,request.requestedCode,summary,true,now);
   const verified=estimateRecord({number:e.reference,createdAt:e.createdAt},rows,e.delivery.method,offer);
+  if(e.delivery.method==='delivery'){
+    let settings;try{settings=validateDeliverySettings(deliverySettings)}catch{throw registerError('DATA_UNAVAILABLE')}
+    if(settings.enabled&&request.version!==3||!settings.enabled&&request.version===3)throw registerError('DELIVERY_CHANGED');
+    if(request.version===3){
+      const q=authoritativeDeliveryQuote(settings,request.deliveryLocation,verified.netItemsPaise,verified.unpricedItems,globalMinPaise);
+      if(!validDeliveryQuote(q))throw registerError(q.code);
+      if(q.feePaise!==e.delivery.feePaise)throw registerError('DELIVERY_CHANGED');
+      verified.delivery.feePaise=q.feePaise;
+    }
+  }
   if(JSON.stringify(verified)!==JSON.stringify(e))throw registerError('PRICE_CHANGED');
   // Product description is for the private register only and taken from the catalogue.
   const displayItems=verified.items.map((r,i)=>({...r,name:rows[i].name?.en||rows[i].name?.hi||String(rows[i].name||r.productId)}));
@@ -287,14 +337,14 @@ function safeCell(value){
 function makeRegisterRow(request,sequence,keyHash,payloadHash,now){
   const e=request.estimate,c=request.contact;
   const rupees=n=>n===null?'':n/100;
-  const final=e.delivery.method==='pickup'&&!e.unpricedItems?rupees(e.netItemsPaise):'Pending confirmation';
+  const final=e.delivery.feePaise!==null&&!e.unpricedItems?rupees(e.netItemsPaise+e.delivery.feePaise):'Pending confirmation';
   return [privateNumber(sequence),sequence,e.reference,new Date(now),new Date(e.createdAt),safeCell(c.name),safeCell(c.mobile),
     c.method,safeCell(c.address),safeCell(c.note),rupees(e.knownSubtotalPaise),e.unpricedItems,rupees(e.discountPaise),rupees(e.netItemsPaise),
-    e.delivery.feePaise===null?'Pending confirmation':0,final,e.offer?.code||e.offer?.id||'','UNCONFIRMED',
+    e.delivery.feePaise===null?'Pending confirmation':rupees(e.delivery.feePaise),final,e.offer?.code||e.offer?.id||'','UNCONFIRMED',
     JSON.stringify(request.displayItems||e.items),keyHash,payloadHash];
 }
 function publicAck(request){
-  return {ok:true,version:REGISTER_VERSION,status:'registered',reference:request.estimate.reference,requestId:request.requestId,...(request.version===2?{pickupAddressSaved:true}:{})};
+  return {ok:true,version:REGISTER_VERSION,status:'registered',reference:request.estimate.reference,requestId:request.requestId,...(request.version===2?{pickupAddressSaved:true}:request.version===3?{deliveryPricingSaved:true}:{})};
 }
 
 
@@ -488,6 +538,17 @@ function loadPublishedData(){
   let controls;try{controls=validateStoreControls(JSON.parse(replies[2].getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
   return {products:applyCatalogueControls(products,controls.mrpMode),controls,rules:validateOffers(JSON.parse(replies[1].getContentText()))};
 }
+// Only the existing bound register's exact title chooses the fixed configuration URL.
+function loadDeliverySettings(method){
+  if(method!=='delivery')return deliveryDefaults();
+  const props=PropertiesService.getScriptProperties();
+  const book=SpreadsheetApp.openById(props.getProperty(REG_ID_PROPERTY));
+  const title=book.getName();
+  if(!['Vishwakarma Enterprises – Estimate Register','Vishwakarma Enterprises – Estimate Register (TEST)'].includes(title))throw registerError('DATA_UNAVAILABLE');
+  const branch=title.endsWith(' (TEST)')?'ve-test-customer':'main';
+  const url='https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/'+branch+'/data/delivery-settings.json?v='+Date.now();
+  try{const response=UrlFetchApp.fetch(url,{muteHttpExceptions:true,followRedirects:true});if(response.getResponseCode()!==200)throw Error();return validateDeliverySettings(JSON.parse(response.getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
+}
 function doPost(event){
   try{
     const raw=event?.postData?.contents;
@@ -506,14 +567,15 @@ function doPost(event){
     });
     if(already)return result(publicAck(request));
     const published=loadPublishedData();
-    const verified=verifyRegistration(request,published.products,published.rules,Date.now());
+    const deliverySettings=loadDeliverySettings(request.estimate.delivery.method);
+    verifyRegistration(request,published.products,published.rules,Date.now(),deliverySettings,published.controls.minDelivery*100);
     return withRegisterLock(()=>{
       const sheet=registerSheet(),now=Date.now();
       const decision=registerDecision(readIndex(sheet),request,keyHash,payloadHash,now,getHighWater());
       if(!decision.existing){
         rstOrderCheck(request.contact.mobile,now);
         // Revalidate time-limited promotions after waiting for the lock.
-        const record=verifyRegistration(request,published.products,published.rules,now);
+        const record=verifyRegistration(request,published.products,published.rules,now,deliverySettings,published.controls.minDelivery*100);
         const issue=storeOrderIssue(published.controls,record.estimate.items,record.estimate.delivery.method,record.estimate.netItemsPaise);if(issue)throw registerError(issue);
         const row=makeRegisterRow(record,decision.sequence,keyHash,payloadHash,now);
         const next=sheet.getLastRow()+1;
@@ -531,7 +593,7 @@ function doPost(event){
       return result(publicAck(request));
     });
   }catch(err){
-    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
+    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','DELIVERY_CHANGED','PIN_MISMATCH','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
     return result({ok:false,version:REGISTER_VERSION,code:allowed.includes(err?.code)?err.code:'REGISTER_UNAVAILABLE'});
   }
 }
