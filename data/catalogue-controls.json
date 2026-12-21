@@ -1,14 +1,14 @@
 {
   "schemaVersion": 2,
   "mrpMode": "inquire",
-  "orders": true,
+  "orders": false,
   "delivery": true,
   "pickup": true,
   "offers": true,
   "install": true,
   "tracking": true,
   "announcement": false,
-  "announcementText": "",
+  "announcementText": "रविवार को दुकान बंद रहेगी।",
   "maxQuantity": 9999,
   "minDelivery": 0
 }
