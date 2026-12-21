@@ -6,11 +6,12 @@ import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20
 import {validateOfferDisplay,publicCouponRules} from './offer-visibility.js?v=20261217-4';
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-4-vis';
 import {REGISTER_ENDPOINT,isProductionRegisterPage,isTestRegisterPage} from './register-config.js?v=20261217-17';
-import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=phase12pickup';
+import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=phase12a3b';
 import {trackingEnabled} from './tracking-config.js';
 import {createTrackingStore,createTransport,trackingLink,savedListLink,finishTrackingBeforeWhatsApp} from './tracking-client.js';
 import {illustration, storefront} from './bill-art.js?v=20261217-3';
 import {normalizePin,deliveryAddress,deliveryFieldIssues,clearInactiveAddress,registrationVersion,legacyExactDelivery} from './delivery-contact.js?v=phase12pickup';
+import {deliveryDefaults,validateDeliverySettings,authoritativeDeliveryQuote,validDeliveryQuote} from './delivery-pricing.js?v=phase12a3b';
 const $ = selector => document.querySelector(selector);
 const query=new URLSearchParams(location.search);
 const demo=query.get('offer-demo')==='1';
@@ -39,7 +40,29 @@ async function fetchRules(){
     return {rules:validateOfferDisplay(await response.json(),validateOffers),verified:true};
   }catch{return {rules:[],verified:false};}finally{clearTimeout(timer);}
 }
-let storeControls=null;
+let storeControls=null,deliverySettings=null;
+async function fetchDeliverySettings(){
+  if(demo){const d=deliveryDefaults();if(query.get('delivery-demo')==='1')return {...d,enabled:true,freeDeliveryEnabled:true,freeDeliveryMinPaise:500000,villages:[{id:'v-'+'a'.repeat(32),nameEn:'Fictional TEST village',nameHi:'काल्पनिक गाँव',pin:'123456',available:true,pricing:'fixed',feePaise:5000,minPaise:0}]};return d;}
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
+  try{const url=new URL('../data/delivery-settings.json',import.meta.url);url.searchParams.set('v',String(Date.now()));const r=await fetch(url,{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error();return validateDeliverySettings(await r.json());}catch{return null;}finally{clearTimeout(timer)}
+}
+function deliveryLocation(){return {village:details.village.trim(),pin:normalizePin(details.pin),address:details.address.trim()};}
+function currentDeliveryQuote(info=totals()){
+  if(!delivery())return {code:'PICKUP',feePaise:0};
+  if(!deliverySettings)return {code:'DATA_UNAVAILABLE',feePaise:null};
+  return authoritativeDeliveryQuote(deliverySettings,deliveryLocation(),info.offer.netPaise,info.missing,(storeControls?.minDelivery??0)*100);
+}
+function deliveryQuoteAllowed(info=totals()){return !delivery()||validDeliveryQuote(currentDeliveryQuote(info));}
+function quotedEstimate(info,method=details.method){
+  const record=estimateRecord(estimate,info.rows,method,info.offer);
+  if(method==='delivery'&&deliverySettings?.enabled)record.delivery.feePaise=currentDeliveryQuote(info).feePaise;
+  return record;
+}
+function feeCopy(q){return q.feePaise===null?t('दुकान से पुष्टि के बाद तय होगा।','To be confirmed by the shop.'):q.feePaise===0?t('मुफ्त डिलीवरी','Free delivery'):money(q.feePaise);}
+function updateDeliveryFeeFeedback(){
+  const el=$('#delivery-fee-feedback');if(!el)return;
+  const q=currentDeliveryQuote();el.textContent=validDeliveryQuote(q)?feeCopy(q):q.code==='BAD_CONTACT'?t('गाँव, पिन और पता भरें।','Enter village, PIN and address.'):registerMessage(q.code);
+}
 const fetchCatalogue=async()=>demo?{products:demoProducts(),controls:await getStoreControls(true)}:refreshCatalogueSnapshot();
 let list = [], catalogue = [], stage = 0, undo, estimate, busy = false;
 let confirmingNew = false, loadSequence=0, catalogueVerified=false;
@@ -87,7 +110,7 @@ function totals() {
 }
 const quantityLimit=()=>storeControls?.maxQuantity??9999;
 function methodIssue(method,info=totals()){if(!storeControls)return 'ORDER_UNAVAILABLE';return storeOrderIssue({...storeControls,orders:true,maxQuantity:9999},[],method,info.offer.netPaise);}
-function orderIssue(info=totals()){return storeOrderIssue(storeControls,info.rows.map(r=>({quantity:r.qty})),details.method,info.offer.netPaise);}
+function orderIssue(info=totals()){const issue=storeOrderIssue(storeControls,info.rows.map(r=>({quantity:r.qty})),details.method,info.offer.netPaise);return issue||(!deliveryQuoteAllowed(info)?currentDeliveryQuote(info).code:'');}
 function pendingExactAttempt(){return registryEnabled&&!!registration?.requestId&&registration.fingerprint===registrationFingerprint();}
 const canProceed=info=>catalogueVerified&&!info.blocked&&!info.changed&&!info.overflow;
 // Only an unchanged, previously attempted legacy delivery may resume without new fields.
@@ -96,7 +119,7 @@ function checkoutIssues(allowLegacy=false){
   if(allowLegacy&&legacyExactDelivery(details,registration,registrationFingerprint()))return base;
   return [...new Set([...base.filter(k=>k!=='address'),...deliveryFieldIssues(details),...base.filter(k=>k==='address')])];
 }
-const canIssue=()=>list.length>0&&stage===2&&checkoutIssues(true).length===0&&canProceed(totals());
+const canIssue=()=>list.length>0&&stage===2&&checkoutIssues(true).length===0&&deliveryQuoteAllowed(totals())&&canProceed(totals());
 const clearDetails=()=>{requestedCode='';registration=null;Object.assign(details,{method:'pickup',name:'',mobile:'',village:'',pin:'',pickupAddress:'',address:'',note:''});};
 function rememberSession() {
   try {
@@ -155,7 +178,7 @@ function line(r,i) {
     </div>`;
 }
 function billData(info) {
-  const record=estimateRecord(estimate,info.rows,stage===2?details.method:'pickup',info.offer);
+  const record=quotedEstimate(info,stage===2?details.method:'pickup');
   const waiting=record.unpricedItems;
   const shipping=record.delivery.method==='delivery';
   return {
@@ -175,9 +198,9 @@ function billData(info) {
     netLabel:shipping?t('छूट के बाद सामान का जोड़','Items after discount'):t('छूट के बाद कुल राशि','Total after discount'),
     netValue:info.offer.discountPaise?money(info.offer.netPaise):'',
     freight:shipping ? t('डिलीवरी शुल्क','Delivery charge') : '',
-    freightValue:t('तय होना बाकी','To be confirmed'),
-    finalLabel:t('अंतिम राशि','Final amount'),
-    finalValue:t('दुकान से पुष्टि के बाद','After shop confirmation'),
+    freightValue:record.delivery.feePaise===null?t('तय होना बाकी','To be confirmed'):record.delivery.feePaise===0?t('मुफ्त','Free'):money(record.delivery.feePaise),
+    finalLabel:shipping&&record.delivery.feePaise!==null?t('अनुमानित कुल','Estimated total'):t('अंतिम राशि','Final amount'),
+    finalValue:record.delivery.feePaise!==null&&!waiting?money(record.netItemsPaise+record.delivery.feePaise):t('दुकान से पुष्टि के बाद','After shop confirmation'),
     note:t('दाम और उपलब्धता दुकान से पक्की करें।','Confirm prices and stock with the shop.'),
     termsTitle:t('नियम व शर्तें','Terms & conditions'),
     terms:[
@@ -224,8 +247,9 @@ function offerFingerprint(info) {
 }
 function registrationPayload(id=''){
   const info=totals();
-  return {version:registrationVersion(details),requestId:id,estimate:estimateRecord(estimate,info.rows,details.method,info.offer),
-    contact:{name:testMode?('TEST '+details.name.trim()).slice(0,72):details.name.trim(),mobile:normalizeMobile(details.mobile),address:deliveryAddress(details),note:testMode?('TEST ONLY - DO NOT FULFIL. '+details.note.trim()).slice(0,180):details.note.trim()},requestedCode};
+  const pricedDelivery=delivery()&&deliverySettings?.enabled;
+  return {version:pricedDelivery?3:registrationVersion(details),requestId:id,estimate:quotedEstimate(info),
+    contact:{name:testMode?('TEST '+details.name.trim()).slice(0,72):details.name.trim(),mobile:normalizeMobile(details.mobile),address:deliveryAddress(details),note:testMode?('TEST ONLY - DO NOT FULFIL. '+details.note.trim()).slice(0,180):details.note.trim()},requestedCode,...(pricedDelivery?{deliveryLocation:deliveryLocation()}:{})};
 }
 function registrationFingerprint(){
   return estimate?JSON.stringify(registrationPayload()):'';
@@ -390,8 +414,9 @@ function options(info) {
       <div id="place" class="delivery-location" ${delivery()?'':'hidden'}>
         <div class="delivery-location-head">${icon('truck')}<div><strong>${t('डिलीवरी का पता','Delivery address')}</strong><small>${t('गाँव और पिन कोड सही भरें।','Enter your village and correct PIN code.')}</small></div></div>
         <label for="customer-village">${t('गाँव का नाम','Village name')} <span class="required-mark" aria-hidden="true">*</span></label>
-        <input id="customer-village" name="village" maxlength="72" autocomplete="address-level3" aria-describedby="village-error" ${delivery()?'required':'disabled'} placeholder="${t('अपना गाँव लिखें','Enter your village')}" value="${esc(details.village)}">
+        <input id="customer-village" name="village" maxlength="72" autocomplete="address-level3" aria-describedby="village-error" ${deliverySettings?.enabled?'list="delivery-villages"':''} ${delivery()?'required':'disabled'} placeholder="${t('अपना गाँव लिखें','Enter your village')}" value="${esc(details.village)}">
         <small class="field-error" id="village-error" hidden></small>
+        ${deliverySettings?.enabled?'<datalist id="delivery-villages">'+deliverySettings.villages.map(v=>'<option value="'+esc(lang()==='en'?v.nameEn:v.nameHi)+'">'+esc(v.pin)+'</option>').join('')+'</datalist>':''}
         <label for="customer-pin">${t('पिन कोड','PIN code')} <span class="required-mark" aria-hidden="true">*</span></label>
         <input id="customer-pin" name="pin" type="text" inputmode="numeric" autocomplete="postal-code" maxlength="6" aria-describedby="pin-error pin-hint" ${delivery()?'required':'disabled'} placeholder="${t('6 अंकों का पिन कोड','6-digit PIN code')}" value="${esc(details.pin)}">
         <small class="field-hint" id="pin-hint">${t('डिलीवरी का सही क्षेत्र बताने में मदद मिलेगी।','Use the PIN code of your delivery address.')}</small>
@@ -400,7 +425,7 @@ function options(info) {
         <textarea id="customer-address" name="address" maxlength="280" rows="3" autocomplete="street-address" aria-describedby="address-error address-hint" ${delivery()?'required':'disabled'} placeholder="${t('मोहल्ला, मकान या पास का मंदिर','Locality, house or nearby landmark')}">${esc(details.address)}</textarea>
         <small class="field-error" id="address-error" hidden></small>
         <small class="field-hint" id="address-hint">${t('गाँव, पिन और पता कुल 280 अक्षरों के भीतर रखें।','Keep the combined village, PIN and address within 280 characters.')}</small>
-        <div class="delivery-fee-note">${icon('check')}<div><strong>${t('डिलीवरी शुल्क','Delivery charge')}</strong><small>${t('दुकान से पुष्टि के बाद तय होगा।','To be confirmed by the shop.')}</small></div></div>
+        <div class="delivery-fee-note">${icon('check')}<div><strong>${t('डिलीवरी शुल्क','Delivery charge')}</strong><small id="delivery-fee-feedback">${esc(deliverySettings?.enabled?t('गाँव, पिन और पता भरें।','Enter village, PIN and address.'):t('दुकान से पुष्टि के बाद तय होगा।','To be confirmed by the shop.'))}</small></div></div>
       </div>
     </div>
     <label>${t('समय या खास बात (ज़रूरी नहीं)','Time or instructions (optional)')}
@@ -425,7 +450,7 @@ function message() {
     '',label+' — '+total,
     ...(offer.discountPaise?[offerLabel(offer)+' — −'+money(offer.discountPaise),(delivery()?t('छूट के बाद सामान का जोड़','Items after discount'):t('छूट के बाद कुल राशि','Total after discount'))+' — '+money(offer.netPaise)]:[]),
     ...deliveryLines(),t('सामान प्राप्ति','Fulfilment')+' — '+methodLabel(),
-    delivery()?t('डिलीवरी शुल्क व अंतिम राशि की पुष्टि करें।','Please confirm delivery charges and final amount.'):''].join('\n');
+    delivery()?(currentDeliveryQuote().feePaise===null?t('डिलीवरी शुल्क व अंतिम राशि की पुष्टि करें।','Please confirm delivery charges and final amount.'):t('अनुमानित डिलीवरी शुल्क – ','Estimated delivery fee – ')+money(currentDeliveryQuote().feePaise)+'\n'+t('अनुमानित कुल – ','Estimated total – ')+money(offer.netPaise+currentDeliveryQuote().feePaise)):''].join('\n');
 }
 function notice(msg='') {
   $('#alerts').textContent = msg;
@@ -527,16 +552,16 @@ async function refresh() {
   if (busy) return false;
   busy=true;
   const operationalKey=c=>JSON.stringify(c&&[c.mrpMode,c.orders,c.delivery,c.pickup,c.maxQuantity,c.minDelivery]);
-  const previousControls=operationalKey(storeControls),before=JSON.stringify(totals()),old=JSON.stringify(list),prior=estimate?.number,seen=displayedOffer;
+  const previousDelivery=JSON.stringify(deliverySettings),previousControls=operationalKey(storeControls),before=JSON.stringify(totals()),old=JSON.stringify(list),prior=estimate?.number,seen=displayedOffer;
   try {
-    const [snapshot,promos]=await Promise.all([fetchCatalogue(),fetchRules()]);
-    catalogue=snapshot.products;storeControls=snapshot.controls;catalogueVerified=true;rules=promos.rules;offerVerified=promos.verified;list=read();
+    const [snapshot,promos,fees]=await Promise.all([fetchCatalogue(),fetchRules(),fetchDeliverySettings()]);
+    deliverySettings=fees;catalogue=snapshot.products;storeControls=snapshot.controls;catalogueVerified=true;rules=promos.rules;offerVerified=promos.verified;list=read();
     estimate=list.length?await ensureReference(refStorage):null;
     if(prior!==estimate?.number)clearDetails();
     const info=totals();
-    if(previousControls!==operationalKey(storeControls)||prior!==estimate?.number || old!==JSON.stringify(list) || before!==JSON.stringify(info) || seen!==offerFingerprint(info) || !canProceed(info)){
+    if(previousDelivery!==JSON.stringify(deliverySettings)||previousControls!==operationalKey(storeControls)||prior!==estimate?.number || old!==JSON.stringify(list) || before!==JSON.stringify(info) || seen!==offerFingerprint(info) || !canProceed(info)){
       move(0);
-      notice(t('पर्ची, दाम या छूट बदली है। फिर जाँचें।','Your list, prices or offers changed. Review them again.'));
+      notice(t('पर्ची, दाम, छूट या डिलीवरी बदली है। फिर जाँचें।','Your list, prices, offers or delivery settings changed. Review them again.'));
       return false;
     }
     return true;
@@ -559,9 +584,9 @@ async function load() {
       if(prior&&prior!==estimate.number)clearDetails();
       notice(t('दाम जाँच रहे हैं…','Checking prices…'));
       try{
-        const [snapshot,promos]=await Promise.all([fetchCatalogue(),fetchRules()]);
+        const [snapshot,promos,fees]=await Promise.all([fetchCatalogue(),fetchRules(),fetchDeliverySettings()]);
         if(seq!==loadSequence)return;
-        catalogue=snapshot.products;storeControls=snapshot.controls;catalogueVerified=true;rules=promos.rules;offerVerified=promos.verified;
+        deliverySettings=fees;catalogue=snapshot.products;storeControls=snapshot.controls;catalogueVerified=true;rules=promos.rules;offerVerified=promos.verified;
       }catch{
         if(seq!==loadSequence)return;
         catalogueVerified=false;storeControls=null;catalogue=[];
@@ -631,6 +656,8 @@ function requireRegistered(){
 }
 function registerMessage(code){
   const dictionary={
+    DELIVERY_CHANGED:t('डिलीवरी शुल्क बदल गया है। पर्ची फिर जाँचें।','Delivery settings changed. Review the estimate again.'),
+    PIN_MISMATCH:t('इस गाँव का सही पिन कोड लिखें।','Enter the correct PIN code for this village.'),
     PRICE_CHANGED:t('दाम, सामान या ऑफर बदले हैं। फिर जाँचें।','Prices, items or offers changed. Review them again.'),
     REQUEST_CONFLICT:t('पुरानी पर्ची से जानकारी मेल नहीं खाती। नया नंबर बनाएँ।','The earlier request differs. Create a new reference.'),
     REFERENCE_CONFLICT:t('यह पर्ची नंबर पहले से दर्ज है। नया नंबर बनाएँ।','This reference is already registered. Create a new reference.'),
@@ -675,7 +702,7 @@ async function registerCurrent(button,autoRetryConflict=false){
     const hash=await digest(active.requestId+'|'+fingerprint);
     refStorage.setItem(attemptKey,JSON.stringify({reference,requestId:active.requestId,hash}));
     rememberSession();
-    response=registerDemo?await demoRegistration(payload,catalogue,rules):await sendRegistration(REGISTER_ENDPOINT,payload);
+    response=registerDemo?await demoRegistration(payload,catalogue,rules,deliverySettings,(storeControls?.minDelivery??0)*100):await sendRegistration(REGISTER_ENDPOINT,payload);
     if(registration!==active||estimate?.number!==reference)return;
     if(matchingAck(response,payload)){active.ack=response;}
     else {code=response?.code||'RETRY';if(payload.version===2&&code==='BAD_REQUEST')code='PICKUP_ADDRESS_UNAVAILABLE';if(['REFERENCE_CONFLICT','REQUEST_CONFLICT'].includes(code))active.conflict=true;}
@@ -774,6 +801,7 @@ document.addEventListener('input', ({target:f}) => {
   }
   if(['name','mobile','village','pin','address','pickupAddress'].includes(f.name))fieldError(f.name);
   if(['village','pin'].includes(f.name))fieldError('address');
+  updateDeliveryFeeFeedback();
   rememberSession();
 });
 function waitingButton(button, label) {
@@ -811,6 +839,7 @@ document.addEventListener('submit',async e=>{
   clearInactiveAddress(details);
   if(methodIssue(details.method)||!data.has('method')){notice(registerMessage(methodIssue(details.method)||'FULFILMENT_UNAVAILABLE'));return;}
   if(!showContactErrors())return;
+  if(!deliveryQuoteAllowed()){notice(registerMessage(currentDeliveryQuote().code));updateDeliveryFeeFeedback();return;}
   details.name=details.name.trim();
   details.mobile=normalizeMobile(details.mobile);
   details.address=details.address.trim();details.pickupAddress=details.pickupAddress.trim();
@@ -823,7 +852,7 @@ document.addEventListener('submit',async e=>{
   const verified = await refresh();
   inputs.forEach(f=>{ f.disabled=false; });
   done();
-  if(verified && stage===1 && !methodIssue(details.method) && checkoutIssues().length===0) move(2);
+  if(verified && stage===1 && !methodIssue(details.method) && checkoutIssues().length===0&&deliveryQuoteAllowed()) move(2);
 });
 document.addEventListener('change',({target:f})=>{
   if (f.matches('[data-qty]') && f.isConnected && !busy) {

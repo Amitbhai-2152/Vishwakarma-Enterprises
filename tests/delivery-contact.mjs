@@ -38,7 +38,7 @@ assert.deepEqual(deliveryFieldIssues({...pickupWith,pickupAddress:'x'.repeat(281
 assert.deepEqual(deliveryFieldIssues({...pickupWith,pickupAddress:'\u0000'}),['pickupAddress']);
 clearInactiveAddress(pickupWith);assert.equal(pickupWith.pickupAddress,' Sample pickup village ');assert.equal(pickupWith.address,'');
 pickupWith.method='delivery';clearInactiveAddress(pickupWith);assert.equal(pickupWith.pickupAddress,'');
-assert.ok(bill.includes('name="pickupAddress"'));assert.ok(bill.includes('version:registrationVersion(details)'));
+assert.ok(bill.includes('name="pickupAddress"'));assert.ok(bill.includes('version:pricedDelivery?3:registrationVersion(details)'));
 console.log('PASS: optional pickup address, separate address drafts and safe request version.');
 
 const {matchingAck}=await import('../js/register-client.js');
