@@ -1,1 +1,14 @@
-{"schemaVersion":2,"mrpMode":"disable","orders":true,"delivery":true,"pickup":false,"offers":false,"install":false,"tracking":false,"announcement":true,"announcementText":"केवल परीक्षण: होम डिलीवरी के लिए न्यूनतम ऑर्डर ₹500 है।","maxQuantity":100,"minDelivery":500}
+{
+  "schemaVersion": 2,
+  "mrpMode": "disable",
+  "orders": true,
+  "delivery": true,
+  "pickup": false,
+  "offers": false,
+  "install": false,
+  "tracking": false,
+  "announcement": true,
+  "announcementText": "यह केवल वेबसाइट का परीक्षण है।",
+  "maxQuantity": 100,
+  "minDelivery": 500
+}
