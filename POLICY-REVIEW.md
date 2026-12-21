@@ -1,12 +1,13 @@
-# Policy preview — not approved for production
+# Business policies v1.0 — publication review
 
-The four customer policy pages are drafts. The user confirmed case-by-case voluntary returns, fixed village/distance-based delivery charges and shop confirmation after stock/price/delivery agreement. Do not merge until the proprietor confirms:
-- voluntary returns and exchange eligibility, conditions, time limit (if any), transport/return cost and refund arrangements;
-- price/stock/customer confirmation and delivery cost/time/service area;
-- accepted payment arrangements, warranty handling, applicable invoicing and required product disclosures;
-- grievance officer name/designation/contact, complaint ticket/record handling, acknowledgment and resolution process;
-- customer data retention, access control, correction/deletion workflow, and external services.
+Confirmed by Amit Raj: Cash and UPI; proprietor Jitendra Kumar as grievance officer; fixed village/distance-based delivery rates; confirmed stock, price, delivery and customer agreement before order confirmation; 7-day voluntary return of unused standard goods with proof of purchase; special/cut goods conditions disclosed in advance; transport agreed case by case without limiting statutory rights; free cancellation before confirmation and case-by-case special-order handling afterwards; retain only needed records with periodic deletion; complaint register, acknowledgment within 48 hours and resolution within one month.
 
-Verify applicability with a qualified Indian legal/accounting professional. Consumer Protection (E-Commerce) Rules 2020 cover digital sales; the September 2026 amendment is effective 1 January 2027. Review remaining operational requirements such as complaint copies, National Consumer Helpline convergence, prior-price disclosures, and dark-pattern audit separately. DPDP Act and Rules commencement is phased. Do not describe this draft as fully compliant.
+## Owner checklist before publication
+- Proprietor approves wording, shop contact details and actual payment details; quote total price, delivery fee, time and any lawful charges before confirmation.
+- Maintain a **private** complaint register (separate from public order tracking): complaint reference, date/time received, order reference, contact details, issue, recorded complaint copy sent, acknowledgement time, owner, resolution deadline, status, action and closure date. Provide the complaint number and copy to customer; track by phone/WhatsApp/email. Acknowledge within 48 hours, resolve within one month. Escalate unresolved cases promptly. Do not put customer complaints in the public repository.
+- Verify actual retention/deletion process, access restrictions and backups; do not delete mandatory business/tax records.
+- Verify product disclosures, applicable invoicing, return arrangements and consumer law applicability with qualified Indian legal/accounting professional. Under the E-Commerce Rules 2020 and amendment effective January 1, 2027, review complaint copies, National Consumer Helpline convergence, prior-price disclosures, dark-pattern audit and other applicable requirements. DPDP Act/Rules commencement is phased. This is not certification of full legal compliance.
+- Check Hindi and English policy navigation, home and cart links in deploy preview; no real orders in test.
+- Do not merge until proprietor approves operational readiness; user controls merging. Policy takes effect upon publication, and remains excluded from indexing until deliberate SEO review.
 
-The checkout button, estimate registration, price calculation, offer, order tracking and Sheet schema are unchanged; only policy links are added. All links open independently so the active estimate stays open. No forced popups or pre-checked consent. On approval, replace the preview label with the date of effect and recheck the legal and business details before merging.
+No changes to customer registration, estimate calculations, offers, order tracking, Sheets schema, catalogue data or admin repository. Only policy content and the review document are finalized in this revision. The original policy branch includes footer and estimate policy links.
