@@ -353,6 +353,10 @@ function options(info) {
     <button class="primary" data-stage="1" ${ready?'':'disabled'}>${t('डिलीवरी चुनें','Choose delivery')}${icon('next')}</button>
     ${demo?`<button class="plain" data-reset-demo>${t('नमूना फिर शुरू करें','Reset sample')}</button>`:`<a class="plain" href="products.html">＋ ${t('और सामान जोड़ें','Add more items')}</a>`}
     ${ready?`<p class="draft-export-note">${t('नाम और मोबाइल भरकर बिल डाउनलोड या प्रिंट करें।','Complete your name and mobile number to download or print the estimate.')}</p>`:''}${demo?'':newButton()}`;
+  if(stage===1&&methodIssue('pickup',info)&&methodIssue('delivery',info)){
+    const minimum=storeControls?.delivery&&storeControls.minDelivery>0&&methodIssue('delivery',info)==='DELIVERY_MINIMUM';
+    return `${head(2,t('सामान कैसे लेंगे?','How will you get it?'))}<p class="ve-store-notice" role="status">${minimum?t('होम डिलीवरी के लिए छूट के बाद सामान का जोड़ कम से कम ','For home delivery, your items total after discounts must be at least ')+money(storeControls.minDelivery*100)+'. '+t('और सामान जोड़ें या दुकान से पूछें।','Add more items or contact the shop.'):t('अभी डिलीवरी या पिकअप उपलब्ध नहीं है। दुकान से संपर्क करें।','Delivery and pickup are currently unavailable. Contact the shop.')}</p>${edit}`;
+  }
   if (stage===1) return `${head(2,t('सामान कैसे लेंगे?','How will you get it?'))}
     <form id="delivery" novalidate>
     ${storeControls?.delivery&&storeControls.minDelivery>0?`<p class="ve-store-notice">${t('होम डिलीवरी के लिए छूट के बाद सामान का न्यूनतम जोड़ ' ,'Minimum items total after discounts for home delivery: ')}${money(storeControls.minDelivery*100)}</p>`: ''}
