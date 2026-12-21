@@ -1,20 +1,24 @@
-/* Small in-flow install action, not a banner, sticky button or pop-up. */
+/* Compact optional install action, with the actual VE brand artwork. */
 #ve-app[hidden],#ve-app [hidden]{display:none!important}
-.ve-app-entry{display:flex;flex-direction:column;align-items:flex-start;max-width:100%;margin-top:4px;scroll-margin-top:120px}
-.ve-app-primary{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:9px;isolation:isolate;max-width:100%;min-height:46px;padding:7px 16px 7px 8px;border:1px solid #b8cfe7;border-radius:999px;background:linear-gradient(115deg,#fff 15%,#eef6ff 100%);color:#103c6f;font:inherit;font-size:.9rem;font-weight:700;line-height:1.35;text-align:left;cursor:pointer;box-shadow:0 3px 12px #1c578014;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;animation:veInstallCue 1.55s ease 2}
-.ve-app-primary::before{content:"";display:block;flex:0 0 29px;width:29px;height:29px;border-radius:8px;background:#fff url('../images/app-icon-192.png') center/contain no-repeat;box-shadow:0 0 0 1px #b3cde5}
-.ve-app-primary::after{content:"↓";display:block;flex:0 0 auto;font-size:1.1em;line-height:1;color:#1565c0;margin-left:1px}
-.ve-app-primary:hover{transform:translateY(-2px);border-color:#1565c0;box-shadow:0 6px 16px #1c57802d}
-.ve-app-primary:active{transform:translateY(1px)}
+.ve-app-entry{display:flex;flex-direction:column;align-items:flex-start;max-width:100%;margin-top:7px;scroll-margin-top:120px}
+.ve-app-primary{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:11px;isolation:isolate;max-width:100%;min-height:54px;padding:6px 14px 6px 7px;border:1px solid #4273ab;border-radius:18px;background:linear-gradient(120deg,#0b2448 0%,#174d86 35%,#2273b5 47%,#174d86 59%,#0b2448 100%);background-size:250% 100%;background-position:100% 0;color:#fff;font:inherit;font-size:.94rem;font-weight:700;line-height:1.4;text-align:left;cursor:pointer;box-shadow:0 4px 0 #0a254b,0 8px 18px #082d5640;transition:transform .22s cubic-bezier(.2,.75,.25,1),box-shadow .22s ease,border-color .22s ease;animation:veInstallArrival .48s ease-out both,veInstallShine 1.65s 1s ease-in-out 2}
+.ve-app-primary::before{content:"";display:block;flex:0 0 40px;width:40px;height:40px;border-radius:12px;background:#fff url('../images/app-icon-192.png') center/contain no-repeat;box-shadow:0 0 0 1px #ffffff75,0 2px 7px #07234740}
+.ve-app-primary::after{content:"";display:block;flex:0 0 9px;width:9px;height:9px;border-right:2px solid #ffe2a1;border-bottom:2px solid #ffe2a1;transform:rotate(45deg);margin:0 3px 4px 4px;transition:transform .22s ease}
+.ve-app-primary:hover{transform:translateY(-3px);border-color:#f2ce82;box-shadow:0 6px 0 #0a254b,0 12px 24px #082d5655}
+.ve-app-primary:hover::after{transform:translateY(2px) rotate(45deg)}
+.ve-app-primary[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:-4px}
+.ve-app-primary:active{transform:translateY(3px);box-shadow:0 1px 0 #0a254b,0 3px 8px #082d5640}
 .ve-app-primary:disabled{cursor:wait;opacity:.7;transform:none;animation:none}
-.ve-app-primary:focus-visible,.ve-app-close:focus-visible,.ve-app-guide:focus-visible{outline:3px solid #1565c0;outline-offset:3px}
-@keyframes veInstallCue{0%,100%{box-shadow:0 3px 12px #1c578014}50%{box-shadow:0 0 0 5px #1565c017,0 3px 12px #1c578029;border-color:#8eb7dc}}
-#ve-app .ve-app-test,#ve-app .ve-app-status{font-size:.75rem;line-height:1.5;color:#566776;margin:5px 0 0}
+.ve-app-primary:focus-visible,.ve-app-close:focus-visible,.ve-app-guide:focus-visible{outline:3px solid #1565c0;outline-offset:4px}
+@keyframes veInstallArrival{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
+@keyframes veInstallShine{0%,100%{background-position:100% 0;box-shadow:0 4px 0 #0a254b,0 8px 18px #082d5640}50%{background-position:0% 0;box-shadow:0 4px 0 #0a254b,0 0 0 5px #d3b05c26,0 8px 20px #082d5640}}
+#ve-app .ve-app-test,#ve-app .ve-app-status{font-size:.75rem;line-height:1.5;color:#566776;margin:9px 0 0}
 #ve-app .ve-app-status:empty{display:none}
 #ve-app .ve-app-test{color:#805e24}
-.ve-app-guide{width:min(100%,420px);margin-top:10px;padding:13px 15px;border:1px solid #b8cfe7;background:#fff;border-radius:13px;box-shadow:0 5px 16px #1c578011;text-align:left;overflow-wrap:anywhere}
+.ve-app-guide{width:min(100%,420px);margin-top:12px;padding:15px 16px;border:1px solid #b8cfe7;background:#fff;border-radius:15px;box-shadow:0 5px 16px #1c578011;text-align:left;overflow-wrap:anywhere}
+.ve-app-guide:not([hidden]){animation:veInstallArrival .25s ease-out both}
 #ve-app .ve-app-guide p{font-size:.85rem;line-height:1.6;color:#38516a;margin:0 0 8px}
 #ve-app .ve-app-guide .ve-app-offline{color:#617284;font-size:.78rem}
-.ve-app-close{font:inherit;font-size:.84rem;font-weight:700;min-height:40px;border:1px solid #b8cfe7;border-radius:9px;padding:7px 14px;cursor:pointer;background:#f5f9ff;color:#103c6f}
-@media(max-width:768px){.ve-app-entry{scroll-margin-top:90px}.ve-app-primary{font-size:.86rem;min-height:46px}}
-@media(prefers-reduced-motion:reduce){.ve-app-primary{animation:none;transition:none}.ve-app-primary:hover{transform:none}}
+.ve-app-close{font:inherit;font-size:.84rem;font-weight:700;min-height:44px;border:1px solid #b8cfe7;border-radius:10px;padding:7px 14px;cursor:pointer;background:#f5f9ff;color:#103c6f}
+@media(max-width:768px){.ve-app-entry{scroll-margin-top:90px}.ve-app-primary{font-size:.9rem;min-height:54px;gap:8px}}
+@media(prefers-reduced-motion:reduce){.ve-app-primary,.ve-app-guide:not([hidden]){animation:none;transition:none}.ve-app-primary::after{transition:none}.ve-app-primary:hover,.ve-app-primary:active{transform:none}}

@@ -3,6 +3,7 @@
 The app uses the existing HTTPS public website. No separate app server, account, or store listing is required. There is no automatic install popup and no install promotion inside cart or tracking. An installed app always needs internet for live prices, orders and tracking.
 
 ## Preview
+- Check the original business logo is preserved on the button and launcher icons, including a maskable launcher crop.
 - Open the deploy preview on a Chromium Android browser that supports installation. The button is marked as a test-only app outside the canonical public origin.
 - Verify the compact homepage install button and footer link in Hindi and English at phone and desktop widths.
 - Tap the button to open browser instructions or the native prompt. Close instructions, verify the compact button remains, and check the footer link scrolls back to it.
