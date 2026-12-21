@@ -59,7 +59,7 @@ export async function getStoreControls(force=false){
   if(!force&&controlCache&&Date.now()-controlTime<30000)return controlCache;
   if(controlsRequest)return controlsRequest;
   controlsRequest=(async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6500);
-    try{const url=new URL("../data/catalogue-controls.json",import.meta.url);url.searchParams.set("v",String(Date.now()));const r=await fetch(url,{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("Catalogue controls unavailable");const c=validateStoreControls(await r.json());controlCache=c;controlTime=Date.now();return c;}
+    try{const url=new URL("https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/phase11a2-catalogue-controls/data/catalogue-controls.json");url.searchParams.set("v",String(Date.now()));const r=await fetch(url,{cache:"no-store",signal:controller.signal});if(!r.ok)throw Error("Catalogue controls unavailable");const c=validateStoreControls(await r.json());controlCache=c;controlTime=Date.now();return c;}
     finally{clearTimeout(timer);}})().finally(()=>{controlsRequest=null;});
   return controlsRequest;
 }
@@ -81,3 +81,4 @@ export function refreshProducts(){return loadCatalogue(true)}
 
 export async function refreshCatalogueSnapshot(){const products=await loadCatalogue(true);if(!catalogueControls)throw Error("Store controls unavailable");return {products,controls:catalogueControls};}
 export {storeOrderIssue};
+

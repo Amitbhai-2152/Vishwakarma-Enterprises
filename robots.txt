@@ -1,5 +1,2 @@
 User-agent: *
-Allow: /
-
-# This project is hosted in a subdirectory; submit the sitemap directly in Search Console.
-Sitemap: https://amitbhai-2152.github.io/Vishwakarma-Enterprises/sitemap.xml
+Disallow: /

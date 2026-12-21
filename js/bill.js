@@ -5,7 +5,7 @@ import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} fr
 import {normalizeCode,validateOffers,evaluateOffers} from './offer-model.js?v=20261217-11';
 import {validateOfferDisplay,publicCouponRules} from './offer-visibility.js?v=20261217-4';
 import {demoList,demoProducts,demoOffers,createDemoStorage} from './offer-demo.js?v=20261217-4-vis';
-import {REGISTER_ENDPOINT,isProductionRegisterPage} from './register-config.js?v=20261217-17';
+import {REGISTER_ENDPOINT,isProductionRegisterPage,isTestRegisterPage} from './register-config.js?v=20261217-17';
 import {validRegisterEndpoint,requestId,matchingAck,sendRegistration,demoRegistration,digest} from './register-client.js?v=20261220-8b';
 import {trackingEnabled} from './tracking-config.js';
 import {createTrackingStore,createTransport,trackingLink,savedListLink,finishTrackingBeforeWhatsApp} from './tracking-client.js';
@@ -14,11 +14,12 @@ const $ = selector => document.querySelector(selector);
 const query=new URLSearchParams(location.search);
 const demo=query.get('offer-demo')==='1';
 const staging=!demo&&!isProductionRegisterPage(location);
+const testMode=!demo&&isTestRegisterPage(location);
 let trackingStore=null;
-try{if(!demo&&!staging&&trackingEnabled(location,'cart'))trackingStore=createTrackingStore({storage:localStorage,transport:createTransport({timeout:3500})});}catch{}
+try{if(!demo&&testMode&&trackingEnabled(location,'cart'))trackingStore=createTrackingStore({storage:localStorage,transport:createTransport({timeout:3500})});}catch{}
 const trackingJobs=new Map();
 const registerDemo=demo&&query.get('register-demo')==='1';
-const registryEnabled=registerDemo||!demo&&!staging&&REGISTER_ENDPOINT!=='';
+const registryEnabled=registerDemo||testMode&&REGISTER_ENDPOINT!=='';
 let registration=null;
 let orderInFlight=false;
 const attemptKey='ve-register-attempt-v1';
@@ -31,7 +32,7 @@ async function fetchRules(){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),6500);
   try{
-    const url=new URL('../data/offers.json',import.meta.url);url.searchParams.set('v',String(Date.now()));
+    const url=new URL('https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/main/data/offers.json');url.searchParams.set('v',String(Date.now()));
     const response=await fetch(url,{cache:'no-store',signal:controller.signal});
     if(!response.ok)throw Error('Offers unavailable');
     return {rules:validateOfferDisplay(await response.json(),validateOffers),verified:true};
@@ -156,7 +157,7 @@ function billData(info) {
     shop:t('विश्वकर्मा एंटरप्राइजेज','Vishwakarma Enterprises'),
     proprietor:t('प्रो: जितेंद्र कुमार','Proprietor: Jitendra Kumar'),
     addressLines:[t('शिव मंदिर के पास, कजपा, जाखिम','Near Shiv Temple, Kajpa, Jakhim'),t('रफीगंज, औरंगाबाद, बिहार','Rafiganj, Aurangabad, Bihar')],
-    phone:'+91 90060 73802', title:demo?t('नमूना अनुमानित बिल','Sample price estimate'):t('अनुमानित बिल','Price estimate'),
+    phone:'+91 90060 73802', title:testMode?'TEST · '+t('अनुमानित बिल','Price estimate'):demo?t('नमूना अनुमानित बिल','Sample price estimate'):t('अनुमानित बिल','Price estimate'),
     status:demo?t('केवल नमूना — असली ऑफर नहीं','DEMO — not a real offer'):!catalogueVerified?t('दाम सत्यापित नहीं','Prices not verified'):registryEnabled&&stage===2&&registered()?t('दर्ज · पुष्टि बाकी','Registered · awaiting confirmation'):t('पुष्टि बाकी','Awaiting confirmation'),
     countText:t(`${info.rows.length} तरह के सामान`,`${info.rows.length} ${info.rows.length===1?'item':'items'}`),
     buyer:stage===2 ? deliveryLines() : [],
@@ -178,7 +179,7 @@ function billData(info) {
       t('घर पर डिलीवरी का खर्च और समय दुकान से पहले तय करें।','Agree on delivery charges and timing with the shop before ordering.'),
       t('सामान लेते समय साइज़, संख्या और हालत जाँचें। समस्या होने पर दुकान से संपर्क करें।','Check size, quantity and condition on receipt. Contact the shop if there is an issue.')
     ],
-    legal:demo?t('केवल नमूना — खरीदारी के लिए मान्य नहीं।','DEMO ONLY — not valid for purchase.'):t('यह टैक्स इनवॉइस या भुगतान की रसीद नहीं है।','Estimate only. Not a tax invoice or proof of payment.'),
+    legal:testMode?'TEST ONLY — NOT VALID FOR PURCHASE':demo?t('केवल नमूना — खरीदारी के लिए मान्य नहीं।','DEMO ONLY — not valid for purchase.'):t('यह टैक्स इनवॉइस या भुगतान की रसीद नहीं है।','Estimate only. Not a tax invoice or proof of payment.'),
     thanks:t('धन्यवाद','Thank you'),
     ask:t('दाम पूछें','Ask shop')
   };
@@ -189,7 +190,7 @@ function receipt(info) {
     ${storefront}
     <div class="brand"><img crossorigin="anonymous" alt="" width="72" height="64" src="images/logo.png">
       <div><h1>${b.shop}</h1><p class="proprietor">${b.proprietor}</p><p class="shop-address">${b.addressLines.join('<br>')}</p>
-      <a href="tel:9006073802">${icon('phone')}${b.phone}</a></div></div>
+      <a href="#test-contact-disabled">${icon('phone')}${b.phone}</a></div></div>
     </div>
     <div class="meta">
       <div><h2>${b.title}</h2><span class="estimate-status">${b.status}</span><span>${b.countText}</span></div>
@@ -217,7 +218,7 @@ function offerFingerprint(info) {
 function registrationPayload(id=''){
   const info=totals();
   return {version:1,requestId:id,estimate:estimateRecord(estimate,info.rows,details.method,info.offer),
-    contact:{name:details.name.trim(),mobile:normalizeMobile(details.mobile),address:delivery()?details.address.trim():'',note:details.note.trim()},requestedCode};
+    contact:{name:testMode?('TEST '+details.name.trim()).slice(0,72):details.name.trim(),mobile:normalizeMobile(details.mobile),address:delivery()?details.address.trim():'',note:testMode?('TEST ONLY - DO NOT FULFIL. '+details.note.trim()).slice(0,180):details.note.trim()},requestedCode};
 }
 function registrationFingerprint(){
   return estimate?JSON.stringify(registrationPayload()):'';
@@ -236,7 +237,7 @@ function orderButton(){
   if(demo&&!registerDemo)return '';
   const issue=orderIssue();
   if(issue&&!pendingExactAttempt()&&(!registryEnabled||!registered()))return `<p class="ve-store-notice" role="status">${esc(registerMessage(issue))}</p><button class="primary send" disabled>${t('अभी ऑनलाइन ऑर्डर नहीं कर सकते','Online ordering unavailable')}</button>`;
-  return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button><p class="ve-policy-links">${t('ऑर्डर से पहले पढ़ें:','Before ordering:')} <a href="terms.html" target="_blank" rel="noopener noreferrer">${t('नियम','Terms')}</a> · <a href="privacy.html" target="_blank" rel="noopener noreferrer">${t('गोपनीयता','Privacy')}</a> · <a href="delivery.html" target="_blank" rel="noopener noreferrer">${t('डिलीवरी','Delivery')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी','Returns')}</a></p>`;
+  return `<button class="primary send" data-send>${icon('chat')}${(testMode?t('टेस्ट ऑर्डर दर्ज करें','Register TEST order'):t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp'))}</button><p class="ve-policy-links">${t('ऑर्डर से पहले पढ़ें:','Before ordering:')} <a href="terms.html" target="_blank" rel="noopener noreferrer">${t('नियम','Terms')}</a> · <a href="privacy.html" target="_blank" rel="noopener noreferrer">${t('गोपनीयता','Privacy')}</a> · <a href="delivery.html" target="_blank" rel="noopener noreferrer">${t('डिलीवरी','Delivery')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी','Returns')}</a></p>`;
 }
 function trackingPanel(){
   if(!trackingStore||!registered()||revisionNeeded()||stage!==2)return '';
@@ -365,6 +366,7 @@ function options(info) {
     <div class="contact-fields">
       <h3>${t('आपकी जानकारी','Your details')}</h3>
       <p class="required-hint">${t('* ज़रूरी जानकारी','* Required information')}</p>
+      ${testMode?'<button class="plain" type="button" data-fill-test>Fill fictional TEST details</button>':''}
       <label for="customer-name">${t('पूरा नाम','Full name')} <span class="required-mark" aria-hidden="true">*</span></label>
       <input id="customer-name" name="name" autocomplete="name" maxlength="72" required aria-describedby="name-error" placeholder="${t('अपना नाम लिखें','Enter your name')}" value="${esc(details.name)}">
       <small class="field-error" id="name-error" hidden></small>
@@ -394,7 +396,7 @@ function options(info) {
 }
 function message() {
   const {rows,label,total,offer} = totals();
-  return [t('नमस्ते, कृपया दाम और उपलब्धता बताएं।','Please confirm prices and stock.'),
+  return [...(testMode?['TEST ONLY — DO NOT FULFIL']:[]),t('नमस्ते, कृपया दाम और उपलब्धता बताएं।','Please confirm prices and stock.'),
     'Vishwakarma Enterprises · '+estimate.number+' · '+issueDate(),'',
     ...rows.map((r,i) => (i+1)+'. '+[r.title,r.brand,r.size,r.id].filter(Boolean).join(' · ')+' — '+r.qty+' '+unit(r.unit)+(r.rate ? ' × '+money(r.rate)+' = '+money(r.amount) : t(' · दाम पूछें',' · Ask for price'))),
     '',label+' — '+total,
@@ -434,7 +436,7 @@ function show() {
   const info = totals();
   $('#paper').innerHTML = (demo?`<div class="demo-banner">${t('केवल नमूना · कीमतें और छूट उदाहरण हैं','DEMO ONLY · Sample prices and discounts')}</div>`:'')+receipt(info);
   $('#actions').innerHTML = `<section>${options(info)}</section>
-     ${demo?'':`<a class="help" href="tel:9006073802">${icon('phone')}${t('दुकान पर कॉल करें','Call the shop')}</a>`}`;
+     ${demo?'':`<a class="help" href="#test-contact-disabled">${icon('phone')}${t('दुकान पर कॉल करें','Call the shop')}</a>`}`;
 }
 // The mobile shortcut only moves focus. It never opens WhatsApp or submits a form.
 const actions = $('#actions');
@@ -802,6 +804,7 @@ document.addEventListener('click',async e=>{
   const d = b.dataset;
   if (b.id==='jump') return reveal($('#actions'));
   if (busy||orderInFlight) return;
+  if ('fillTest' in d&&testMode){for(const [id,value] of [['customer-name','Fictional buyer'],['customer-mobile','6000000001'],['customer-address','TEST village, fictional address']]){const field=document.getElementById(id);if(field&&!field.disabled){field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));}}return;}
   if ('trackRetry' in d&&trackingStore){void beginTracking()?.catch(()=>{});return;}
   if ('trackOpen' in d&&trackingStore&&registered()&&!revisionNeeded()){const entry=trackingStore.read(estimate.number);if(entry?.state==='ready')location.assign(trackingLink(entry.token));return;}
   if ('removeOffer' in d && stage===0){requestedCode='';show();return;}
@@ -895,7 +898,7 @@ document.addEventListener('click',async e=>{
       notice();
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob);
-      a.download=data.reference+(demo?'-DEMO':'')+'.pdf';
+      a.download=data.reference+(testMode?'-TEST':demo?'-DEMO':'')+'.pdf';
       document.body.append(a);
       a.click();
       a.remove();
@@ -924,7 +927,7 @@ document.addEventListener('click',async e=>{
     catch {b.textContent=t('चुना हुआ मैसेज कॉपी करें','Copy the selected text');}
   }
   if ('send' in d) {
-    if(staging){notice(t('यह प्रीव्यू है। ऑर्डर के लिए दुकान की असली वेबसाइट खोलें।','This is a preview. Use the shop’s live website to place an order.'));return;}
+    if(staging&&!testMode){notice(t('यह प्रीव्यू है। ऑर्डर के लिए दुकान की असली वेबसाइट खोलें।','This is a preview. Use the shop’s live website to place an order.'));return;}
     if((demo&&!registerDemo)||!requireCompleteEstimate())return;
     const policyIssue=orderIssue();if(policyIssue&&!pendingExactAttempt()&&(!registryEnabled||!registered())){notice(registerMessage(policyIssue));return;}
     orderInFlight=true;
@@ -951,25 +954,13 @@ document.addEventListener('click',async e=>{
       }
     if(!registered()||!canIssue()||revisionNeeded()||readReference(refStorage)?.number!==estimate?.number||JSON.stringify(read())!==JSON.stringify(list))return;
     if(demo||staging){
+      if(testMode&&trackingStore&&registration?.ack){try{await finishTrackingBeforeWhatsApp(()=>beginTracking(),3500);}catch{}}
       notice(t('टेस्ट पर्ची दर्ज हुई। WhatsApp मैसेज नीचे देखें।','Test estimate registered. Preview the WhatsApp message below.'));
       const preview=$('#message');if(preview){preview.open=true;preview.scrollIntoView({block:'nearest'});}
       return;
     }
-    if(trackingStore&&registration?.ack){
-      const ref=estimate.number;
-      const done=waitingButton($('[data-send]')||b,t('ऑर्डर तैयार हो रहा है…','Preparing order…'));
-      try{await finishTrackingBeforeWhatsApp(()=>beginTracking(),3500);}finally{done();}
-      if(estimate?.number!==ref||!registered()||!canIssue()||revisionNeeded()||readReference(refStorage)?.number!==ref||JSON.stringify(read())!==JSON.stringify(list))return;
-    }
-    notice();
-    const url = 'https://wa.me/918709820193?text='+encodeURIComponent(message());
-    if(url.length>7500) {
-      $('#message').open = true;
-      if (!$('#message a')) $('#message').insertAdjacentHTML('beforeend','<a class="plain" href="https://wa.me/918709820193">WhatsApp →</a>');
-      notice(t('लंबी पर्ची है। मैसेज कॉपी करके WhatsApp में पेस्ट करें।','Long list. Copy the message and paste it in WhatsApp.'));
-      $('#message summary').textContent = t('मैसेज कॉपी करके WhatsApp में पेस्ट करें।','Copy and paste the message in WhatsApp.');
-      $('#message').scrollIntoView();
-    } else location.assign(url);
+    // Fail closed: there is no actual WhatsApp navigation in this TEST build.
+    return;
     }finally{orderInFlight=false;}
   }
 });
@@ -977,3 +968,4 @@ try {document.documentElement.lang = localStorage.getItem('ve-language') === 'en
 window.addEventListener('storage',e=>{if(!demo&&(e.key===key || e.key===referenceKey || !e.key)) {stage=0;undo=null;confirmingNew=false;load();}});
 window.addEventListener('pageshow',e=>{if(e.persisted){stage=0;load();}});
 load();
+

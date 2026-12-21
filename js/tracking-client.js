@@ -1,4 +1,4 @@
-// Production tracking. Only the canonical store origin and configured endpoint can send requests.
+// TEST tracking only; preserve the existing TEST Apps Script protocol.
 import {TRACKING_ENDPOINT,TRACKING_MODE,productionPage,trackingEnabled} from './tracking-config.js';
 export const prefix='ve-order-tracking-v1:';
 export const validRef=v=>typeof v==='string'&&/^VE-[0-9A-HJKMNP-TV-Z]{8}$/.test(v);
@@ -61,7 +61,7 @@ export function createTransport({page=location,endpoint=TRACKING_ENDPOINT,fetche
     if(!trackingEnabled(page,undefined,endpoint))throw fail('UNAVAILABLE');
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
     try{
-      const response=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({...body,mode:TRACKING_MODE}),credentials:'omit',redirect:'follow',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
+      const response=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body),credentials:'omit',redirect:'follow',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
       if(!response.ok)throw fail('RETRY');return await response.json();
     }catch(e){throw fail('RETRY');}finally{clearTimeout(timer);}
   };
@@ -158,3 +158,4 @@ export function createTrackingStore({storage,transport,lock=storageLock,random=g
 export async function finishTrackingBeforeWhatsApp(work,ms=3500){
   let timer;try{return await Promise.race([Promise.resolve().then(work).then(()=>true,()=>false),new Promise(resolve=>{timer=setTimeout(()=>resolve(false),ms);})]);}finally{clearTimeout(timer);}
 }
+

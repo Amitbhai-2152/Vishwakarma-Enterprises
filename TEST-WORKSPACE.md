@@ -1,0 +1,13 @@
+# Phase 11B — Dedicated customer TEST build
+
+**This branch is TEST-only. Never merge it into main, configure it as the existing production project, or redirect real shoppers here.** The public site's live address stays GitHub Pages. No private keys, spreadsheet IDs, or customer data belong in this repository.
+
+Owner setup: in Netlify create a separate project from this repository, with the production branch of the **new TEST project** set to `ve-test-customer`. Name it **vishwakarma-enterprises-test** so the origin is exactly https://vishwakarma-enterprises-test.netlify.app . No new environment variables are needed on the new public test project. If the site name is unavailable, stop and request an allowlist update instead of choosing an unapproved name. Do not change the live public project or admin project's production branch. Netlify usage limits still apply.
+
+The TEST site reuses the existing TEST estimate and tracking Apps Script deployments, live READ-ONLY product and offer data (same sources the TEST estimate register validates), and TEST catalogue-control configuration from the existing `phase11a2-catalogue-controls` branch. The complaint form calls the dedicated TEST admin branch bridge with the existing TEST complaint key on its server. No production register endpoints are enabled. The TEST site will only submit on the exact approved origin; raw previews are visual only.
+
+All estimates, WhatsApp message previews and complaints are marked TEST. No real WhatsApp navigation; call, email and WhatsApp contact links are disabled. Installation and offline caching are turned off here to avoid confusing a test app with the live customer app. Search indexing is disabled by metadata and response headers (not an access control). Use fictional contacts only.
+
+Verify: open approved address, browse products, add a product, open checkout, fill fictional details, choose pickup, register TEST order. Confirm one new row in the TEST estimate register and in TEST admin Orders (do not fulfil). Confirm the private tracking link resolves and an admin TEST status update appears. Submit one clearly marked fictional complaint, verify TEST complaint inbox; restrictions can be tested using a fictional mobile. Do not submit any real customer information. Verify no production row was created. The actual Apps Script endpoints and site deployment must be tested by the owner; all local checks mock network calls.
+
+Maintenance: reviewed changes from public main should be applied to this branch without overwriting TEST routing and safeguards. Products/offers and TEST settings read the existing data sources; other code changes must be intentionally synchronized. Never merge the TEST-only branch into main.
