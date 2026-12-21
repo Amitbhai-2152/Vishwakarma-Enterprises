@@ -1,10 +1,10 @@
 // Scope-aware offline fallback. Never cache checkout, tracking, offers or catalogue data.
 const ROOT=new URL(self.registration.scope);
 const PREFIX='ve-pwa:'+ROOT.pathname+':';
-const CACHE=PREFIX+'v9pwa2';
+const CACHE=PREFIX+'v9pwa3';
 const OFFLINE=new URL('offline.html',ROOT).href;
 // Only fixed, public branding assets are eligible for reuse; no unbounded cache.
-const IMAGES=new Set(['images/logo.png','images/app-icon.svg','images/app-icon-192.png','images/app-icon-512.png','images/app-icon-maskable.png','images/shop1.jpeg','images/shop2.jpeg','images/shop3.jpeg'].map(p=>new URL(p,ROOT).href));
+const IMAGES=new Set(['images/logo.png','images/app-icon.svg','images/app-icon-192.png','images/app-icon-512.png','images/app-icon-maskable.png','images/apple-touch-icon.png','images/shop1.jpeg','images/shop2.jpeg','images/shop3.jpeg'].map(p=>new URL(p,ROOT).href));
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
   const response=await fetch(OFFLINE,{cache:'reload'});

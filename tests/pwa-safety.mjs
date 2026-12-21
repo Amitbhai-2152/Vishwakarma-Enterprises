@@ -3,6 +3,17 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
 const manifest=JSON.parse(fs.readFileSync(new URL('../manifest.json',import.meta.url),'utf8'));
+const expectedIcons = [...manifest.icons.map(icon=>[icon.src,Number(icon.sizes.split('x')[0])]),['images/apple-touch-icon.png',180]];
+for(const [path,size] of expectedIcons){
+  const png=fs.readFileSync(new URL('../'+path,import.meta.url));
+  assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  assert.equal(png.readUInt32BE(16),size);
+  assert.equal(png.readUInt32BE(20),size);
+}
+for(const page of ['index.html','products.html','product.html','cart.html','track.html']){
+  assert.match(fs.readFileSync(new URL('../'+page,import.meta.url),'utf8'), /rel="apple-touch-icon" href="images\/apple-touch-icon\.png"/);
+}
+
 for(const root of ['https://example.test/Vishwakarma-Enterprises/','https://example.test/','https://example.test/preview/commit/']){
   const handlers={}, deleted=[], requests=[], stored=new Map(), cachesByName=new Map([['another-project',new Map()],['ve-pwa:'+new URL(root).pathname+':old',new Map()],['ve-pwa:/unrelated/:old',new Map()]]);
   let online=true,claimed=false,skipped=false;
