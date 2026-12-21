@@ -1,0 +1,52 @@
+# Change log — Vishwakarma Enterprises (Public website)
+
+This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
+
+## Unreleased — 2026-12-21 — Phase 12A.2: Delivery contact fields
+- **Scope:** TEST-only checkout: village and six-digit PIN for home delivery; pickup clears these fields. Canonical combined existing delivery address, including estimate and WhatsApp. No change to product editor, catalogue data, fees, order number, or register schema.
+- **Verification:** New deterministic helper and checkout-wiring checks pass on both review and TEST snapshots; live fictional TEST order and owner review pending. See [release notes](PHASE-12A2.md).
+- **Compatibility / rollback:** Existing address field bounded to 280 characters; exact legacy in-tab retry remains possible. No automatic delivery fees or server-side PIN enforcement yet. Revert this PR or separate TEST commit; no data migration.
+- **Related:** [Admin delivery draft PR #19](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/19).
+
+## Unreleased — 2026-12-21 — Change-record standard
+- **Scope:** Documentation only. Add this changelog, repository change-management instructions and the pull-request template.
+- **Reason:** Keep a durable record of the purpose, implementation, checks and recovery of each change, even across future sessions.
+- **Verification:** Existing main documentation and recent commit history inspected; PR diff should contain only the three new documentation files. No website, catalogue, Apps Script or deployment setting is changed by this PR.
+- **Rollback:** Revert the documentation PR if necessary. No runtime or external data migration.
+
+## 2026-12-21 — Phase 11B: Dedicated TEST customer and admin destinations
+- **Scope:** Dedicated public TEST-only branch [ve-test-customer](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/tree/ve-test-customer), separate from production main. Companion [Admin PR #16](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/16).
+- **Verification:** Owner reported successful operation after deployment; independent comprehensive live retesting is not recorded here. See [TEST workspace notes](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/blob/ve-test-customer/TEST-WORKSPACE.md).
+- **Rollback:** Restore a verified prior TEST-only commit through a reviewed change on that branch if required; keep production main unaffected. Never merge the dedicated TEST branch into main.
+
+## Historical baseline — selected existing main milestones
+The following entries are taken from recent GitHub commit titles and UTC commit dates, not a reconstruction of test results. A milestone title describes what that commit claimed; it does not prove a particular deployment or external configuration succeeded. Earlier history, individual fixes and routine publishing are preserved in the [full commit history](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commits/main/).
+
+| Commit date (UTC) | Recorded title | Commit |
+| --- | --- | --- |
+| 2026-12-21 | Match restriction guard to established production register title (#19) | [bf8df5a313](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/bf8df5a313c2e9cb499f34ef1eab0ccfbb1216f6) |
+| 2026-12-21 | Phase 11A.2 — MRP availability (TEST preview only) (#18) | [fae5228645](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/fae52286454c5eead348cc556e6fa073ba19bd70) |
+| 2026-12-21 | Phase 10A.2 — Customer complaint form (#17) | [41025da2e4](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/41025da2e4b59e087364b30b725f34d2a5754497) |
+| 2026-12-21 | Phase 10A.1 — Finalized business policies v1.0 (#16) | [51b1efb7ef](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/51b1efb7efd4d8d104690c3555d05c3482cf86a7) |
+| 2026-12-21 | Add Google Search Console site verification file (#15) | [e0e7b4ac14](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/e0e7b4ac14826d1bb390a043c82d06e4612d908c) |
+| 2026-12-21 | Phase 10A — Essential Google Search SEO and sitemap (#14) | [9656a9f8c1](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/9656a9f8c17eddd301ac900f190cb7ed0f2b4a4c) |
+| 2026-12-21 | Phase 9 PWA — Optional app installation and fresh updates (#13) | [a699fa6107](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/a699fa6107d92f61f5bf65e485d1b75361e6505a) |
+| 2026-12-20 | Phase 8B — Safe PWA caching and order abuse protection (#12) | [8f25320849](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/8f2532084968757ef6c19f7c83fd3fd9462466a0) |
+| 2026-12-18 | Phase 7A — Account-free order tracking design preview (#11) | [129cfac001](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/129cfac001080c2f2915597a340d0ccf92deb013) |
+| 2026-12-18 | Phase 5 — Public coupon visibility in checkout (#10) | [8b6b4ab401](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/8b6b4ab40152c636fa609f71c1d39c401c1a74c1) |
+| 2026-12-17 | Phase 4: private estimate register and sequential numbering (#9) | [60549e221e](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/60549e221e4279c30a7877ad1f4349a51ce0570b) |
+| 2026-12-17 | Phases 1–3: final customer estimate experience (#8) | [6e053d53f7](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/6e053d53f7a8817fb1544c7e7d67ae9364e839d0) |
+| 2026-12-17 | Sequential estimate references, business terms and polished invoice (#7) | [143b00006c](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/143b00006c16a7977a838fe6787d04e318e647f1) |
+| 2026-12-17 | मेरी पर्ची — branded estimates, direct PDF download and subtle checkout animations (#6) | [c04bf4abbe](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/c04bf4abbe69f9da080ea89ae7ebcbf850386843) |
+| 2026-12-17 | मेरी पर्ची — review a printable shop estimate before choosing delivery (#5) | [3f7f35925b](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/3f7f35925b82a2fd3b1bf58bea3d7de319cb061e) |
+| 2026-12-06 | Merge pull request #4 from Amitbhai-2152/feat/product-family-groups-20261206 | [b8c4da8130](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/b8c4da8130fd45f6bac22037a2c43285cb67d781) |
+| 2026-12-05 | Merge pull request #3 from Amitbhai-2152/improve/public-category-dropdown-20261205 | [89e029a353](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/89e029a353be0992df9bb0648dea42642f7e5372) |
+| 2026-12-05 | Merge pull request #2 from Amitbhai-2152/improve/public-category-navigation-20261205 | [3709f463ed](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/3709f463ed7b5b9244a01726b97296f7daaea595) |
+| 2026-12-05 | Merge pull request #1 from Amitbhai-2152/improve/public-catalogue-reliability-20261205 | [5bdfaae334](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises/commit/5bdfaae334cb95322528befedd570971267fb109) |
+
+## Entry format for future changes
+- Date (IST), phase/title and target environment
+- Purpose, behaviour and affected files/components
+- Related PR/commit links
+- Tests performed/results, pending checks and limitations
+- External setup/migration (non-sensitive), compatibility and rollback
