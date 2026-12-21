@@ -27,7 +27,7 @@ document.addEventListener("DOMContentLoaded",async()=>{
   updateLabels();
   showState(target,copy[language()].loading);
   try{
-    const {getProducts}=await import("./product-repository.js?v=phase11a2");
+    const {getProducts}=await import("./product-repository.js?v=phase11a4");
     const products=await getProducts();
     if(!Array.isArray(products))throw new Error("Products data is not an array");
     const requestedId=new URLSearchParams(location.search).get("id");

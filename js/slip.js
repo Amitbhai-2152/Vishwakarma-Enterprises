@@ -78,8 +78,9 @@
       try {
         const list = read();
         const match = list.find(r => ['id','brand','size','occurrence','unit'].every(k => r[k] === row[k]));
-        if (row.qty + (match?.qty || 0) > 9999) {
-          status.textContent = hi() ? 'अधिकतम मात्रा 9999 है।' : 'The maximum quantity is 9999.';
+        const limit=product.maxOrderQuantity||9999;
+        if (row.qty + (match?.qty || 0) > limit) {
+          status.textContent = hi() ? 'अधिकतम मात्रा '+limit+' है।' : 'The maximum quantity is '+limit+'.';
           return;
         }
         if (match) match.qty += row.qty;

@@ -8,7 +8,7 @@
   const card = document.getElementById('ve-app');
   const standalone = matchMedia('(display-mode: standalone)');
   const installed = () => standalone.matches || navigator.standalone === true;
-  let promptEvent = null, installBusy = false, installedThisVisit = false, registration, updateAt = 0;
+  let installAllowed = false, promptEvent = null, installBusy = false, installedThisVisit = false, registration, updateAt = 0;
   const messages = {
     hi: { primary:'ऐप इंस्टॉल करें', guide:'होम स्क्रीन पर जोड़ें', close:'बंद करें', footer:'ऐप इंस्टॉल करें', android:'Android: Chrome के ⋮ मेनू में “Install app” या “Add to Home screen” चुनें।', ios:'iPhone: Safari में Share बटन दबाएँ और “Add to Home Screen” चुनें।', desktop:'कंप्यूटर: Chrome या Edge के एड्रेस बार या मेनू में Install App का विकल्प देखें।', offline:'नए दाम और ऑर्डर के लिए इंटरनेट चाहिए।', retry:'इंस्टॉल नहीं हुआ। आप बाद में कोशिश कर सकते हैं।', test:'यह केवल परीक्षण वाला ऐप है।', busy:'इंस्टॉल हो रहा है…' },
     en: { primary:'Install app', guide:'Add to home screen', close:'Close', footer:'Install our app', android:'Android: open Chrome’s ⋮ menu and choose “Install app” or “Add to Home screen”.', ios:'iPhone: tap Share in Safari and choose “Add to Home Screen”.', desktop:'Computer: look for Install app in Chrome or Edge’s address bar or menu.', offline:'Latest prices and orders require internet.', retry:'Not installed. You can try again later.', test:'This is a test-preview app only.', busy:'Installing…' }
@@ -16,7 +16,7 @@
   const copy = () => messages[document.documentElement.lang === 'en' ? 'en' : 'hi'];
   const ui = {};
   let footerLink;
-  const shown = () => !installed() && !installedThisVisit;
+  const shown = () => installAllowed && !installed() && !installedThisVisit;
   function fill() {
     if (footerLink) { footerLink.hidden = !shown(); footerLink.style.display=shown()?'':'none'; footerLink.textContent = copy().footer; }
     if (!card || !ui.primary) return;
@@ -71,6 +71,7 @@
     }
     footer();
     fill();
+    import("./product-repository.js?v=phase11a4").then(({getStoreControls})=>getStoreControls()).then(c=>{installAllowed=c.install;fill();}).catch(()=>{installAllowed=false;fill();});
     new MutationObserver(fill).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   }
   window.addEventListener('beforeinstallprompt', event => {

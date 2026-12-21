@@ -2,9 +2,28 @@
 
 
 // One validated public setting; no customer-supplied policy.
-function validateCatalogueControls(raw){
-  if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length!==2||raw.schemaVersion!==1||!['inquire','disable','hide'].includes(raw.mrpMode))throw Error('Catalogue controls invalid');
-  return raw.mrpMode;
+const STORE_DEFAULTS=Object.freeze({schemaVersion:2,mrpMode:'inquire',orders:true,delivery:true,pickup:true,offers:true,install:true,tracking:true,announcement:false,announcementText:'',maxQuantity:9999,minDelivery:0});
+function validateStoreControls(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)||!['inquire','disable','hide'].includes(raw.mrpMode))throw Error('Catalogue controls invalid');
+  if(raw.schemaVersion===1&&Object.keys(raw).length===2)return {...STORE_DEFAULTS,mrpMode:raw.mrpMode};
+  const keys=Object.keys(STORE_DEFAULTS);
+  if(raw.schemaVersion!==2||Object.keys(raw).length!==keys.length||!keys.every(k=>Object.prototype.hasOwnProperty.call(raw,k))||
+    !['orders','delivery','pickup','offers','install','tracking','announcement'].every(k=>typeof raw[k]==='boolean')||
+    raw.orders&&!raw.delivery&&!raw.pickup||!Number.isInteger(raw.maxQuantity)||raw.maxQuantity<1||raw.maxQuantity>9999||
+    !Number.isInteger(raw.minDelivery)||raw.minDelivery<0||raw.minDelivery>1000000||
+    typeof raw.announcementText!=='string'||raw.announcementText.length>180||/[\x00-\x1f\x7f]/.test(raw.announcementText)||raw.announcement&&!raw.announcementText.trim())throw Error('Catalogue controls invalid');
+  return {...raw};
+}
+function validateCatalogueControls(raw){return validateStoreControls(raw).mrpMode;}
+// Amount is verified net item amount in integer paise, excluding delivery.
+function storeOrderIssue(c,items,method,net){
+  if(!c||!c.orders)return 'ORDER_UNAVAILABLE';
+  if(items.some(r=>r.quantity>c.maxQuantity))return 'QUANTITY_LIMIT';
+  if(method!==null){
+    if(method==='pickup'&&!c.pickup||method==='delivery'&&!c.delivery||!['pickup','delivery'].includes(method))return 'FULFILMENT_UNAVAILABLE';
+    if(method==='delivery'&&c.minDelivery>0&&(!Number.isSafeInteger(net)||net<c.minDelivery*100))return 'DELIVERY_MINIMUM';
+  }
+  return '';
 }
 function validCatalogueMrp(value){
   if(typeof value!=='number'&&!(typeof value==='string'&&value.trim()))return 0;
@@ -465,8 +484,8 @@ function loadPublishedData(){
   const raw=JSON.parse(replies[0].getContentText());
   if(!Array.isArray(raw))throw registerError('DATA_UNAVAILABLE');
   const products=raw.map((item,index)=>normalizeProduct(item?.id||'P'+(index+1),item||{})).filter(p=>p.status!=='hidden');
-  let mode;try{mode=validateCatalogueControls(JSON.parse(replies[2].getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
-  return {products:applyCatalogueControls(products,mode),rules:validateOffers(JSON.parse(replies[1].getContentText()))};
+  let controls;try{controls=validateStoreControls(JSON.parse(replies[2].getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
+  return {products:applyCatalogueControls(products,controls.mrpMode),controls,rules:validateOffers(JSON.parse(replies[1].getContentText()))};
 }
 function doPost(event){
   try{
@@ -494,6 +513,7 @@ function doPost(event){
         rstOrderCheck(request.contact.mobile,now);
         // Revalidate time-limited promotions after waiting for the lock.
         const record=verifyRegistration(request,published.products,published.rules,now);
+        const issue=storeOrderIssue(published.controls,record.estimate.items,record.estimate.delivery.method,record.estimate.netItemsPaise);if(issue)throw registerError(issue);
         const row=makeRegisterRow(record,decision.sequence,keyHash,payloadHash,now);
         const next=sheet.getLastRow()+1;
         if(next>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),Math.max(100,next-sheet.getMaxRows()));
@@ -510,7 +530,7 @@ function doPost(event){
       return result(publicAck(request));
     });
   }catch(err){
-    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
+    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
     return result({ok:false,version:REGISTER_VERSION,code:allowed.includes(err?.code)?err.code:'REGISTER_UNAVAILABLE'});
   }
 }

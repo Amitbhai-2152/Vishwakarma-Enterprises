@@ -12,7 +12,7 @@ class TestDate extends Date {constructor(...args){super(...(args.length?args:[no
 const rows=[];
 const props=new Map([['PRIVATE_REGISTER_SPREADSHEET_ID','TEST_SHEET']]);
 let held=false,locks=0,flushes=0,external=0,failAppend=false,failProperty=false,available=true;
-let mrp=450,controlMode='inquire';
+let mrp=450,controlMode='inquire',operational=null;
 const formats=[];
 function range(row,col,n=1,m=1,data=rows){
   return {getValues(){return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>data[row+i-1]?.[col+j-1]??''))},
@@ -32,7 +32,7 @@ const ctx=vm.createContext({console,Date:TestDate,JSON,Math,Set,Map,Number,Strin
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)??null,setProperty(k,v){if(failProperty&&k==='PRIVATE_REGISTER_HIGH_WATER'){failProperty=false;throw Error('ack lost');}props.set(k,v)}})},
   LockService:{getScriptLock(){return {tryLock(){assert(!held);held=true;locks++;return true},releaseLock(){assert(held);held=false}}}},
   Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'UTF-8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],computeHmacSha256Signature:(s,k)=>[...crypto.createHmac('sha256',k).update(s).digest()]},
-  UrlFetchApp:{fetchAll(){external++;return [rawProducts(),offerConfig,{schemaVersion:1,mrpMode:controlMode}].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
+  UrlFetchApp:{fetchAll(){external++;return [rawProducts(),offerConfig,operational??{schemaVersion:1,mrpMode:controlMode}].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
   ContentService:{MimeType:{JSON:'json'},createTextOutput(s){return{setMimeType(){return JSON.parse(s)}}}}
 });
 vm.runInContext(bundle,ctx);
@@ -150,3 +150,20 @@ const permanentOrder=next('4','W');permanentOrder.requestId='40'.repeat(16);asse
 assert.equal(post(envelope(list)).active,1);
 props.set('RESTRICTIONS_BOUND_MODE','PRODUCTION');assert.equal(post(permanentOrder).code,'REGISTER_UNAVAILABLE');props.set('RESTRICTIONS_BOUND_MODE','TEST');
 assert(!held);console.log('Restrictions: signed access, replay, context, setup, blocked/new/other phone/exact retry, stale revision, lift, expiry, permanent and fail-closed schema passed.');
+
+// Operational settings are authoritative for new orders, never exact retries.
+now+=86400000;
+const defaults=JSON.parse(vm.runInContext('JSON.stringify(STORE_DEFAULTS)',ctx));
+const opOrder=next('5','X');opOrder.requestId='50'.repeat(16);opOrder.contact.mobile='9876543212';
+const beforeOp=rows.length;
+operational={...defaults,orders:false};assert.equal(post(opOrder).code,'ORDER_UNAVAILABLE');
+operational={...defaults,maxQuantity:3};assert.equal(post(opOrder).code,'QUANTITY_LIMIT');
+operational={...defaults,pickup:false};assert.equal(post(opOrder).code,'FULFILMENT_UNAVAILABLE');
+const deliveryOrder=clone(opOrder);deliveryOrder.estimate.delivery={method:'delivery',feePaise:null};deliveryOrder.contact.address='Fictional test address';
+operational={...defaults,delivery:false};assert.equal(post(deliveryOrder).code,'FULFILMENT_UNAVAILABLE');
+operational={...defaults,minDelivery:1801};assert.equal(post(deliveryOrder).code,'DELIVERY_MINIMUM');
+operational={...defaults,maxQuantity:10000};assert.equal(post(deliveryOrder).code,'DATA_UNAVAILABLE');
+assert.equal(rows.length,beforeOp);
+operational={...defaults,minDelivery:1800,offers:false};assert(post(deliveryOrder).ok);assert.equal(rows.length,beforeOp+1);
+operational={...defaults,orders:false};assert(post(deliveryOrder).ok);assert.equal(rows.length,beforeOp+1);
+console.log('Operational controls: pause, quantity cap, pickup/delivery, exact minimum, malformed settings, and exact retry validated on bundled order handler.');

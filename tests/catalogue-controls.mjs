@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const ctx=vm.createContext({});
-vm.runInContext(read('js/product-repository.js').split('async function requestCatalogue()')[0]+'\n'+read('js/estimate-model.js').replace(/^export /gm,''),ctx);
+vm.runInContext(read('js/product-repository.js').split('/* BROWSER_ONLY */')[0]+'\n'+read('js/estimate-model.js').replace(/^export /gm,''),ctx);
 const run=s=>vm.runInContext(s,ctx);
 run(`const raw=[
  {id:'P001',brand:'Prince',unit:'piece',sizes:[{name:'20 mm',mrp:0},{name:'20 mm',mrp:25},{name:'25 mm',mrp:null}]},

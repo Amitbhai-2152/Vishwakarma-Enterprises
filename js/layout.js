@@ -7,6 +7,9 @@ document.addEventListener('DOMContentLoaded',async()=>{
   try{
     const {trackingEnabled}=await import('./tracking-config.js');
     if(!trackingEnabled(location,'site'))return;
+    const {getStoreControls}=await import('./product-repository.js?v=phase11a4');
+    const controls=await getStoreControls().catch(()=>null);
+    if(controls?.tracking===false)return;
     const nav=document.querySelector('.nav-links');if(!nav||nav.querySelector('[data-ve-orders]'))return;
     const link=document.createElement('a');link.href='track.html';link.dataset.i18n='navOrders';link.dataset.veOrders='1';
     link.textContent=document.documentElement.lang==='en'?'My orders':'मेरे ऑर्डर';
@@ -15,4 +18,26 @@ document.addEventListener('DOMContentLoaded',async()=>{
     if(footer)footer.append(link.cloneNode(true));
     applyTranslations(localStorage.getItem('ve-language')||'hi');
   }catch{} // Existing navigation is unaffected by tracking configuration failures.
+});
+
+// Presentation-only business controls. Messages are always literal text.
+document.addEventListener('DOMContentLoaded',async()=>{
+  try{
+    const {getStoreControls}=await import('./product-repository.js?v=phase11a4');
+    const c=await getStoreControls();
+    if(!c.delivery){
+      Object.assign(translations.hi,{heroNote:'✓ असली उत्पाद · ✓ उचित मूल्य',aboutPartnerText:'असली उत्पाद और बेहतर ग्राहक सेवा।',featureDeliveryTitle:'✓ दुकान से संपर्क करें',featureDeliveryText:'डिलीवरी की उपलब्धता के लिए दुकान से पूछें।',faqDeliveryA:'अभी ऑनलाइन होम डिलीवरी उपलब्ध नहीं है। दुकान से संपर्क करें।'});
+      Object.assign(translations.en,{heroNote:'✓ Genuine products · ✓ Fair prices',aboutPartnerText:'Genuine products and excellent customer service.',featureDeliveryTitle:'✓ Contact the shop',featureDeliveryText:'Ask the shop about delivery availability.',faqDeliveryA:'Online home delivery is currently unavailable. Contact the shop.'});
+      applyTranslations(document.documentElement.lang);
+    }
+    if(c.announcement||!c.orders){
+      const host=document.querySelector('#site-header');if(!host)return;
+      const note=document.createElement('div');note.className='ve-business-announcement';note.setAttribute('role','status');
+      const icon=document.createElement('span');icon.textContent='ⓘ';icon.setAttribute('aria-hidden','true');
+      const message=document.createElement('span');const render=()=>{message.textContent=[c.announcement?c.announcementText:'',!c.orders?(document.documentElement.lang==='en'?'Online ordering is paused. You can still browse or contact the shop.':'अभी ऑनलाइन ऑर्डर बंद हैं। सामान देखें या दुकान से संपर्क करें।'):''].filter(Boolean).join(' · ');};
+      note.append(icon,message);host.append(note);render();document.addEventListener('languageChanged',render);
+      const style=document.createElement('style');style.textContent='.ve-business-announcement{display:flex;align-items:center;justify-content:center;gap:10px;padding:11px 16px;background:#fff4db;color:#754716;font-size:clamp(12px,2vw,14px);font-weight:650;line-height:1.5;text-align:center;overflow-wrap:anywhere}.ve-business-announcement>span:first-child{flex:none;font-size:18px}@media(prefers-reduced-motion: no-preference){.ve-business-announcement{animation:ve-note-in .3s ease-out}@keyframes ve-note-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}}';
+      document.head.append(style);
+    }
+  }catch{} // Optional presentation controls never interrupt site navigation.
 });

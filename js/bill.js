@@ -1,4 +1,4 @@
-import {refreshProducts} from './product-repository.js?v=phase11a2';
+import {refreshCatalogueSnapshot,getStoreControls,storeOrderIssue} from './product-repository.js?v=phase11a4';
 
 import {ensureReference, readReference, referenceKey, renewReference} from './estimate-reference.js?v=20261217-13';
 import {priceRow,estimateTotals,estimateRecord,normalizeMobile,contactIssues} from './estimate-model.js?v=phase11a2';
@@ -37,7 +37,8 @@ async function fetchRules(){
     return {rules:validateOfferDisplay(await response.json(),validateOffers),verified:true};
   }catch{return {rules:[],verified:false};}finally{clearTimeout(timer);}
 }
-const fetchCatalogue=()=>demo?Promise.resolve(demoProducts()):refreshProducts();
+let storeControls=null;
+const fetchCatalogue=async()=>demo?{products:demoProducts(),controls:await getStoreControls(true)}:refreshCatalogueSnapshot();
 let list = [], catalogue = [], stage = 0, undo, estimate, busy = false;
 let confirmingNew = false, loadSequence=0, catalogueVerified=false;
 const sessionKey=demo?'ve-offer-demo-form-v1':'ve-estimate-form-v1';
@@ -82,6 +83,10 @@ function totals() {
   const offer=evaluateOffers(rules,requestedCode,info,catalogueVerified&&offerVerified);
   return {rows,...info,label,total,offer};
 }
+const quantityLimit=()=>storeControls?.maxQuantity??9999;
+function methodIssue(method,info=totals()){if(!storeControls)return 'ORDER_UNAVAILABLE';return storeOrderIssue({...storeControls,orders:true,maxQuantity:9999},[],method,info.offer.netPaise);}
+function orderIssue(info=totals()){return storeOrderIssue(storeControls,info.rows.map(r=>({quantity:r.qty})),details.method,info.offer.netPaise);}
+function pendingExactAttempt(){return registryEnabled&&!!registration?.requestId&&registration.fingerprint===registrationFingerprint();}
 const canProceed=info=>catalogueVerified&&!info.blocked&&!info.changed&&!info.overflow;
 const canIssue=()=>list.length>0&&stage===2&&contactIssues(details).length===0&&canProceed(totals());
 const clearDetails=()=>{requestedCode='';registration=null;Object.assign(details,{method:'pickup',name:'',mobile:'',address:'',note:''});};
@@ -137,7 +142,7 @@ function line(r,i) {
       <div class="stepper">
         <button data-minus="${i}" aria-label="${t('कम करें','Decrease')} ${esc(r.title)}" ${r.qty===1?'disabled':''}>−</button>
         <input data-qty="${i}" aria-label="${t('मात्रा','Quantity')} ${esc(r.title)}" type="text" inputmode="numeric" maxlength="4" value="${r.qty}">
-        <button data-plus="${i}" aria-label="${t('बढ़ाएँ','Increase')} ${esc(r.title)}" ${r.qty===9999?'disabled':''}>+</button>
+        <button data-plus="${i}" aria-label="${t('बढ़ाएँ','Increase')} ${esc(r.title)}" ${r.qty>=quantityLimit()?'disabled':''}>+</button>
       </div></div>` : ''}
     </div>`;
 }
@@ -229,6 +234,8 @@ function orderButton(){
   // The normal site retains its WhatsApp button when the register is disabled.
   // In the register demo, the same click simulates order preparation locally.
   if(demo&&!registerDemo)return '';
+  const issue=orderIssue();
+  if(issue&&!pendingExactAttempt()&&(!registryEnabled||!registered()))return `<p class="ve-store-notice" role="status">${esc(registerMessage(issue))}</p><button class="primary send" disabled>${t('अभी ऑनलाइन ऑर्डर नहीं कर सकते','Online ordering unavailable')}</button>`;
   return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button><p class="ve-policy-links">${t('ऑर्डर से पहले पढ़ें:','Before ordering:')} <a href="terms.html" target="_blank" rel="noopener noreferrer">${t('नियम','Terms')}</a> · <a href="privacy.html" target="_blank" rel="noopener noreferrer">${t('गोपनीयता','Privacy')}</a> · <a href="delivery.html" target="_blank" rel="noopener noreferrer">${t('डिलीवरी','Delivery')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी','Returns')}</a></p>`;
 }
 function trackingPanel(){
@@ -288,7 +295,7 @@ function offerFeedback(info) {
   return rules.length?t('एक बार में सबसे अच्छी एक छूट मिलेगी।','The best eligible single discount applies.'):t('फिलहाल कोई ऑफर चालू नहीं है।','No offers are currently active.');
 }
 function publicOffersPanel() {
-  const available=offerVerified?publicCouponRules(rules):[];
+  const available=offerVerified&&storeControls?.offers!==false?publicCouponRules(rules):[];
   if(!available.length)return '';
   return `<details class="public-offers"${available.length<=3?' open':''}><summary>${t('उपलब्ध ऑफर','Available offers')} <span class="public-offer-count">${available.length}</span></summary>
     <div class="public-offer-list">${available.map(rule=>{
@@ -334,20 +341,23 @@ function highlight(index) {
 function options(info) {
   const {blocked,changed,overflow}=info;
   const ready=canProceed(info);
+  const generalIssue=storeOrderIssue(storeControls,info.rows.map(r=>({quantity:r.qty})),null,info.offer.netPaise);
   const head = (i,title) => `<div class="intro"><div><span class="kicker">${t('चरण','Step')} ${i} / 3</span><h2 id="heading" tabindex="-1">${title}</h2></div>${illustration(stage)}</div>`;
   const edit = `<button class="plain" data-stage="0">${icon('edit')}${t('पर्ची बदलें','Edit list')}</button>`;
   if (stage===0) return `${head(1,t('मेरी पर्ची','My list'))}
     <p>${!catalogueVerified?t('पर्ची सुरक्षित है। इंटरनेट आने पर दाम फिर जाँचें।','Your saved list is safe. Recheck prices when connected.'):blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):overflow?t('मात्रा जाँचें या दुकान से पूछें।','Check quantities or contact the shop.'):changed?t('बदले हुए दाम देखें, फिर उन्हें स्वीकार करें।','Review and accept the updated prices.'):t('साइज़ और गिनती देख लें। फिर चुनें कि सामान कैसे लेंगे।','Check sizes and quantities, then choose how to get your items.')}</p>
     ${!catalogueVerified?`<button class="primary" data-retry>${t('दाम फिर जाँचें','Retry price check')}${icon('next')}</button>`:''}
     ${catalogueVerified&&changed?`<button class="primary accept-price" data-accept-prices>${icon('check')}${t('नए दाम स्वीकार करें','Accept updated prices')}</button>`:''}
+    ${generalIssue&&catalogueVerified?`<p class="ve-store-notice" role="status">${esc(registerMessage(generalIssue))}</p>`: ''}
     ${offerPanel(info)}
     <button class="primary" data-stage="1" ${ready?'':'disabled'}>${t('डिलीवरी चुनें','Choose delivery')}${icon('next')}</button>
     ${demo?`<button class="plain" data-reset-demo>${t('नमूना फिर शुरू करें','Reset sample')}</button>`:`<a class="plain" href="products.html">＋ ${t('और सामान जोड़ें','Add more items')}</a>`}
     ${ready?`<p class="draft-export-note">${t('नाम और मोबाइल भरकर बिल डाउनलोड या प्रिंट करें।','Complete your name and mobile number to download or print the estimate.')}</p>`:''}${demo?'':newButton()}`;
   if (stage===1) return `${head(2,t('सामान कैसे लेंगे?','How will you get it?'))}
     <form id="delivery" novalidate>
+    ${storeControls?.delivery&&storeControls.minDelivery>0?`<p class="ve-store-notice">${t('होम डिलीवरी के लिए छूट के बाद सामान का न्यूनतम जोड़ ' ,'Minimum items total after discounts for home delivery: ')}${money(storeControls.minDelivery*100)}</p>`: ''}
     ${[['pickup','store',t('दुकान से प्राप्ति','Store pickup')],['delivery','truck',t('होम डिलीवरी','Home delivery')]].map(([type,k,label])=>
-      `<label class="choice">${icon(k)}${label}<input type="radio" name="method" value="${type}" ${details.method===type?'checked':''}></label>`).join('')}
+      `<label class="choice ${methodIssue(type,info)?'choice-unavailable':''}">${icon(k)}${label}${methodIssue(type,info)?`<small> · ${t('अभी उपलब्ध नहीं','Not available')}</small>`: ''}<input type="radio" name="method" value="${type}" ${details.method===type&&!methodIssue(type,info)?'checked':''} ${methodIssue(type,info)?'disabled':''}></label>`).join('')}
     <div class="contact-fields">
       <h3>${t('आपकी जानकारी','Your details')}</h3>
       <p class="required-hint">${t('* ज़रूरी जानकारी','* Required information')}</p>
@@ -399,11 +409,12 @@ function show() {
   $('#back').innerHTML = icon('back')+(demo?t('नमूने से बाहर','Exit demo'):t('सामान देखें','Browse products'));
   $('#back').href=demo?'cart.html':'products.html';
   $('#locale').textContent = t('English','हिन्दी');
-  $('#my-orders').hidden=!trackingStore;if(trackingStore){$('#my-orders').textContent=t('मेरे ऑर्डर','My orders');$('#my-orders').href=savedListLink();}
+  $('#my-orders').hidden=!trackingStore||storeControls?.tracking===false;if(trackingStore){$('#my-orders').textContent=t('मेरे ऑर्डर','My orders');$('#my-orders').href=savedListLink();}
   document.title = t('मेरी पर्ची','My list')+' · Vishwakarma Enterprises';
   $('#steps').innerHTML = list.length ? [t('पर्ची','My list'),t('डिलीवरी','Delivery'),t('बिल','Review')].map((s,i)=>
     `<div ${i===stage?'aria-current="step"':''} class="${i<=stage?'on':''}"><span>${i<stage?icon('check'):i+1}</span>${s}</div>`).join('') : '';
   $('#steps').setAttribute('aria-label',t('आपका चरण','Progress'));
+  const announcement=$('#store-announcement');announcement.hidden=!storeControls?.announcement;announcement.textContent=storeControls?.announcement?storeControls.announcementText:'';
   $('#desk').hidden = !list.length;
   $('#jump').hidden = !list.length || stage===1;
   $('#jump').innerHTML = (stage===0?t('छूट और डिलीवरी','Offers & delivery'):(demo?t('नमूना बिल सेव करें','Save sample estimate'):t('बिल सेव करें या भेजें','Save or send')))+icon('down');
@@ -448,6 +459,7 @@ function animateStep() {
 }
 function move(next) {
   stage = next;
+  if(next===1&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';if(!delivery())details.address='';}
   undo = null;
   confirmingNew = false;
   notice();
@@ -473,9 +485,9 @@ function save(next, restoreEstimate = null) {
   }
 }
 function update(index,qty) {
-  if(!Number.isInteger(qty) || qty < 1 || qty>9999) {
+  if(!Number.isInteger(qty) || qty < 1 || qty>9999 || qty>quantityLimit()&&qty>list[index].qty) {
     show();
-    notice(t('1 से 9999 तक गिनती भरें।','Enter a number from 1 to 9999.'));
+    notice(t('1 से '+quantityLimit()+' तक गिनती भरें।','Enter a quantity from 1 to '+quantityLimit()+'.'));
     return;
   }
   const next = list.slice();
@@ -485,21 +497,22 @@ function update(index,qty) {
 async function refresh() {
   if (busy) return false;
   busy=true;
-  const before=JSON.stringify(totals()),old=JSON.stringify(list),prior=estimate?.number,seen=displayedOffer;
+  const operationalKey=c=>JSON.stringify(c&&[c.mrpMode,c.orders,c.delivery,c.pickup,c.maxQuantity,c.minDelivery]);
+  const previousControls=operationalKey(storeControls),before=JSON.stringify(totals()),old=JSON.stringify(list),prior=estimate?.number,seen=displayedOffer;
   try {
-    const [products,promos]=await Promise.all([fetchCatalogue(),fetchRules()]);
-    catalogue=products;catalogueVerified=true;rules=promos.rules;offerVerified=promos.verified;list=read();
+    const [snapshot,promos]=await Promise.all([fetchCatalogue(),fetchRules()]);
+    catalogue=snapshot.products;storeControls=snapshot.controls;catalogueVerified=true;rules=promos.rules;offerVerified=promos.verified;list=read();
     estimate=list.length?await ensureReference(refStorage):null;
     if(prior!==estimate?.number)clearDetails();
     const info=totals();
-    if(prior!==estimate?.number || old!==JSON.stringify(list) || before!==JSON.stringify(info) || seen!==offerFingerprint(info) || !canProceed(info)){
+    if(previousControls!==operationalKey(storeControls)||prior!==estimate?.number || old!==JSON.stringify(list) || before!==JSON.stringify(info) || seen!==offerFingerprint(info) || !canProceed(info)){
       move(0);
       notice(t('पर्ची, दाम या छूट बदली है। फिर जाँचें।','Your list, prices or offers changed. Review them again.'));
       return false;
     }
     return true;
   }catch{
-    catalogueVerified=false;
+    catalogueVerified=false;storeControls=null;
     move(0);
     notice(t('दाम नहीं जाँच पाए। पर्ची सुरक्षित है; फिर कोशिश करें।','Could not verify prices. Your list is saved; retry the price check.'));
     return false;
@@ -517,12 +530,12 @@ async function load() {
       if(prior&&prior!==estimate.number)clearDetails();
       notice(t('दाम जाँच रहे हैं…','Checking prices…'));
       try{
-        const [products,promos]=await Promise.all([fetchCatalogue(),fetchRules()]);
+        const [snapshot,promos]=await Promise.all([fetchCatalogue(),fetchRules()]);
         if(seq!==loadSequence)return;
-        catalogue=products;catalogueVerified=true;rules=promos.rules;offerVerified=promos.verified;
+        catalogue=snapshot.products;storeControls=snapshot.controls;catalogueVerified=true;rules=promos.rules;offerVerified=promos.verified;
       }catch{
         if(seq!==loadSequence)return;
-        catalogueVerified=false;catalogue=[];
+        catalogueVerified=false;storeControls=null;catalogue=[];
       }
       list=read();
       if(!list.length)estimate=null;
@@ -534,6 +547,7 @@ async function load() {
     } else {estimate=null;catalogueVerified=false;clearDetails();}
     stage=0;
     if(estimate)restoreSession();
+    if(stage!==2&&methodIssue(details.method)&&!methodIssue(delivery()?'pickup':'delivery')){details.method=delivery()?'pickup':'delivery';if(!delivery())details.address='';}
     notice();
     show();
     if(list.length&&!catalogueVerified)
@@ -588,6 +602,9 @@ function registerMessage(code){
     PRICE_CHANGED:t('दाम, सामान या ऑफर बदले हैं। फिर जाँचें।','Prices, items or offers changed. Review them again.'),
     REQUEST_CONFLICT:t('पुरानी पर्ची से जानकारी मेल नहीं खाती। नया नंबर बनाएँ।','The earlier request differs. Create a new reference.'),
     REFERENCE_CONFLICT:t('यह पर्ची नंबर पहले से दर्ज है। नया नंबर बनाएँ।','This reference is already registered. Create a new reference.'),
+    QUANTITY_LIMIT:t('एक साइज़ की अधिकतम मात्रा '+quantityLimit()+' है।','Maximum quantity per variant: '+quantityLimit()+'.'),
+    FULFILMENT_UNAVAILABLE:t('यह डिलीवरी विकल्प अभी उपलब्ध नहीं है।','This fulfilment option is currently unavailable.'),
+    DELIVERY_MINIMUM:t('होम डिलीवरी के लिए सामान का न्यूनतम जोड़ पूरा नहीं है।','The minimum items total for home delivery has not been met.'),
     ORDER_UNAVAILABLE:t('अभी ऑनलाइन ऑर्डर नहीं हो पा रहा है। कृपया दुकान से संपर्क करें। आपकी पर्ची सुरक्षित है।','Online ordering is currently unavailable. Please contact the shop. Your list is saved.'),
     RATE_LIMIT:t('अभी नए ऑर्डर की सीमा पूरी हो गई है। आपका सामान सूची में सुरक्षित है। कुछ देर बाद फिर कोशिश करें, या दुकान से संपर्क करें।','The order limit has been reached. Your items are still in your list. Please try again later or contact the shop.'),
     BAD_REQUEST:t('पर्ची की जानकारी जाँचें।','Check the estimate details.'),
@@ -603,6 +620,7 @@ async function registerCurrent(button,autoRetryConflict=false){
   if(!registerDemo&&!validRegisterEndpoint(REGISTER_ENDPOINT)){notice(registerMessage('REGISTER_UNAVAILABLE'));return;}
   const done=waitingButton(button,t('ऑर्डर तैयार हो रहा है…','Preparing order…'));
   if(!await refresh()||!canIssue()){done();return;}
+  const issue=orderIssue();if(issue&&!pendingExactAttempt()&&!registered()){done();notice(registerMessage(issue));return;}
   if(revisionNeeded()){done();show();return false;}
   const fingerprint=registrationFingerprint(),reference=estimate.number;
   busy=true;
@@ -684,6 +702,7 @@ document.addEventListener('input', ({target:f}) => {
     if(busy || !f.isConnected)return;
     const n = Number(f.dataset.qty);
     if (/^[1-9]\d{0,3}$/.test(f.value)) {
+      if(Number(f.value)>quantityLimit()&&Number(f.value)>list[n].qty){f.value=list[n].qty;notice(registerMessage('QUANTITY_LIMIT'));return;}
       const next = list.slice();
       next[n] = {...next[n],qty:Number(f.value)};
       try {write(next);} catch {notice(t('बदलाव सेव नहीं हुआ।','Could not save changes.'));return;}
@@ -695,7 +714,7 @@ document.addEventListener('input', ({target:f}) => {
       amount.classList.toggle('warning',!row.rate);
       f.closest('.line').querySelector('.count').textContent = row.qty+' '+unit(row.unit);
       f.closest('.line').querySelector('[data-minus]').disabled = row.qty===1;
-      f.closest('.line').querySelector('[data-plus]').disabled = row.qty===9999;
+      f.closest('.line').querySelector('[data-plus]').disabled = row.qty>=quantityLimit();
       $('#price-breakdown').innerHTML=priceBreakdown(billData(info));
       const feedback=$('.offer-feedback');if(feedback){feedback.textContent=offerFeedback(info);feedback.classList.toggle('has-saving',!!info.offer.discountPaise);}
       displayedOffer=offerFingerprint(info);
@@ -750,6 +769,7 @@ document.addEventListener('submit',async e=>{
     if (data.has(k)) details[k]=String(data.get(k));
   }
   if(!delivery())details.address='';
+  if(methodIssue(details.method)||!data.has('method')){notice(registerMessage(methodIssue(details.method)||'FULFILMENT_UNAVAILABLE'));return;}
   if(!showContactErrors())return;
   details.name=details.name.trim();
   details.mobile=normalizeMobile(details.mobile);
@@ -762,7 +782,7 @@ document.addEventListener('submit',async e=>{
   const verified = await refresh();
   inputs.forEach(f=>{ f.disabled=false; });
   done();
-  if(verified && stage===1 && contactIssues(details).length===0) move(2);
+  if(verified && stage===1 && !methodIssue(details.method) && contactIssues(details).length===0) move(2);
 });
 document.addEventListener('change',({target:f})=>{
   if (f.matches('[data-qty]') && f.isConnected && !busy) {
@@ -782,7 +802,7 @@ document.addEventListener('click',async e=>{
   if ('trackOpen' in d&&trackingStore&&registered()&&!revisionNeeded()){const entry=trackingStore.read(estimate.number);if(entry?.state==='ready')location.assign(trackingLink(entry.token));return;}
   if ('removeOffer' in d && stage===0){requestedCode='';show();return;}
   if ('publicCode' in d && stage===0){
-    if(offerVerified&&publicCouponRules(rules).some(rule=>rule.code===d.publicCode))applyCode(d.publicCode);
+    if(offerVerified&&storeControls?.offers!==false&&publicCouponRules(rules).some(rule=>rule.code===d.publicCode))applyCode(d.publicCode);
     else {show();notice(t('यह ऑफर अब चालू नहीं है।','This offer is no longer active.'));}
     return;
   }
@@ -902,6 +922,7 @@ document.addEventListener('click',async e=>{
   if ('send' in d) {
     if(staging){notice(t('यह प्रीव्यू है। ऑर्डर के लिए दुकान की असली वेबसाइट खोलें।','This is a preview. Use the shop’s live website to place an order.'));return;}
     if((demo&&!registerDemo)||!requireCompleteEstimate())return;
+    const policyIssue=orderIssue();if(policyIssue&&!pendingExactAttempt()&&(!registryEnabled||!registered())){notice(registerMessage(policyIssue));return;}
     orderInFlight=true;
     try{
       // Explicit order click authorizes a new public reference if this estimate
@@ -922,6 +943,7 @@ document.addEventListener('click',async e=>{
         const ready=await refresh();
         done();
         if(!ready||!canIssue())return;
+        const issue=orderIssue();if(issue&&(!registryEnabled||!registered())){notice(registerMessage(issue));return;}
       }
     if(!registered()||!canIssue()||revisionNeeded()||readReference(refStorage)?.number!==estimate?.number||JSON.stringify(read())!==JSON.stringify(list))return;
     if(demo||staging){

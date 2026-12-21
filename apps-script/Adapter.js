@@ -77,8 +77,8 @@ function loadPublishedData(){
   const raw=JSON.parse(replies[0].getContentText());
   if(!Array.isArray(raw))throw registerError('DATA_UNAVAILABLE');
   const products=raw.map((item,index)=>normalizeProduct(item?.id||'P'+(index+1),item||{})).filter(p=>p.status!=='hidden');
-  let mode;try{mode=validateCatalogueControls(JSON.parse(replies[2].getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
-  return {products:applyCatalogueControls(products,mode),rules:validateOffers(JSON.parse(replies[1].getContentText()))};
+  let controls;try{controls=validateStoreControls(JSON.parse(replies[2].getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
+  return {products:applyCatalogueControls(products,controls.mrpMode),controls,rules:validateOffers(JSON.parse(replies[1].getContentText()))};
 }
 function doPost(event){
   try{
@@ -106,6 +106,7 @@ function doPost(event){
         rstOrderCheck(request.contact.mobile,now);
         // Revalidate time-limited promotions after waiting for the lock.
         const record=verifyRegistration(request,published.products,published.rules,now);
+        const issue=storeOrderIssue(published.controls,record.estimate.items,record.estimate.delivery.method,record.estimate.netItemsPaise);if(issue)throw registerError(issue);
         const row=makeRegisterRow(record,decision.sequence,keyHash,payloadHash,now);
         const next=sheet.getLastRow()+1;
         if(next>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),Math.max(100,next-sheet.getMaxRows()));
@@ -122,7 +123,7 @@ function doPost(event){
       return result(publicAck(request));
     });
   }catch(err){
-    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
+    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
     return result({ok:false,version:REGISTER_VERSION,code:allowed.includes(err?.code)?err.code:'REGISTER_UNAVAILABLE'});
   }
 }
