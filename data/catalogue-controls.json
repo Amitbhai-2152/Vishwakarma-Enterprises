@@ -1,14 +1,14 @@
 {
   "schemaVersion": 2,
-  "mrpMode": "disable",
+  "mrpMode": "inquire",
   "orders": true,
   "delivery": true,
-  "pickup": false,
-  "offers": false,
-  "install": false,
-  "tracking": false,
-  "announcement": true,
-  "announcementText": "केवल परीक्षण: होम डिलीवरी के लिए न्यूनतम ऑर्डर ₹500 है।",
-  "maxQuantity": 100,
-  "minDelivery": 500
+  "pickup": true,
+  "offers": true,
+  "install": true,
+  "tracking": true,
+  "announcement": false,
+  "announcementText": "",
+  "maxQuantity": 9999,
+  "minDelivery": 0
 }
