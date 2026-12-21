@@ -8,7 +8,7 @@
   "install": false,
   "tracking": false,
   "announcement": true,
-  "announcementText": "यह केवल वेबसाइट का परीक्षण है।",
+  "announcementText": "केवल परीक्षण: होम डिलीवरी के लिए न्यूनतम ऑर्डर ₹500 है।",
   "maxQuantity": 100,
   "minDelivery": 500
 }
