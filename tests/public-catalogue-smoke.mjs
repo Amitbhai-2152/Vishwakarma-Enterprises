@@ -340,3 +340,7 @@ assert.throws(()=>validateOfferDisplay({schemaVersion:1,offers:[{...visibleCoupo
 assert.match(bill,/publicCouponRules\(rules\)/);
 assert.doesNotMatch(bill,/data-demo-code/);
 console.log("Public coupon discovery, legacy defaults, schedule and unchanged registration pricing passed.");
+
+// Also run the PWA safety contracts on every public catalogue PR and main push.
+await import('./pwa-safety.mjs');
+await import('./pwa-install.mjs');
