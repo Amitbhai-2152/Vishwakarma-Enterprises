@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-21 — Phase 12A.3A: Inactive delivery configuration
+- **Scope:** Add an empty, disabled delivery-settings.json, with unknown villages defaulting to shop-confirmed delivery. No customer UI, catalogue, prices, register, Apps Script or Sheet changes.
+- **Verification:** JSON defaults inspected; companion admin publishing tests verify inactive-only saving and fixed TEST/production branches. Live TEST publication pending.
+- **Rollback:** Revert configuration seed only if no owner settings are stored; otherwise preserve configuration and history. Future server-side checkout integration requires separate review.
+
 ## Unreleased — 2026-12-21 — Pickup address (Phase 12A.2 follow-up)
 - **Scope:** Add a bilingual optional pickup address, independent of delivery fields. Estimate, WhatsApp, and private register use the existing address column; no column changes, fees, catalogue updates or new secrets.
 - **Compatibility:** Non-empty pickup address uses request v2; old servers safely reject it. Existing v1 pickup/delivery and exact retries keep their original fingerprints; successful v2 responses keep tracking-compatible acknowledgement v1 with a confirmation flag. 
