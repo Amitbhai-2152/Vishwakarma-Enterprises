@@ -475,3 +475,8 @@ textarea,#delivery input:not([type=radio]){display:block;width:100%;border:1px s
 .delivery-fee-note strong{font-size:13px}
 @media(max-width:420px){#delivery .delivery-location{padding:11px;margin-top:16px}.delivery-location-head{gap:8px}.delivery-location-head>svg{padding:8px}}
 @media(prefers-reduced-motion:reduce){#delivery .delivery-location{animation:none!important;transition:none!important}}
+
+/* Optional pickup address: no extra panel or required marker. */
+.pickup-location{display:grid;gap:7px;min-width:0}
+.pickup-location[hidden]{display:none!important}
+.pickup-location textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:68px}
