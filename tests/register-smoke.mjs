@@ -24,7 +24,8 @@ function range(row,col,n=1,m=1,data=rows){
 const sheet={getLastRow:()=>rows.length,getRange:range,getMaxRows:()=>1000,setFrozenRows(){},setColumnWidth(){},setColumnWidths(){},hideColumns(){},insertRowsAfter(){}};
 const restrictionRows=[];let restrictionCreated=false;
 const restrictionSheet={getLastRow:()=>restrictionRows.length,getRange:(r,c,n=1,m=1)=>range(r,c,n,m,restrictionRows),getMaxRows:()=>1000,getSheetId:()=>42,setFrozenRows(){},setColumnWidths(){},hideColumns(){},insertRowsAfter(){}};
-const spreadsheet={getSheetByName:name=>name==='Order Restrictions'?(restrictionCreated?restrictionSheet:null):sheet,getName:()=>'Vishwakarma Enterprises – Estimate Register (TEST)',insertSheet(name){assert.equal(name,'Order Restrictions');restrictionCreated=true;return restrictionSheet;},getId:()=>'TEST_SHEET',setSpreadsheetTimeZone(v){assert.equal(v,'Asia/Kolkata')}};
+let bookName='Vishwakarma Enterprises – Estimate Register (TEST)';
+const spreadsheet={getSheetByName:name=>name==='Order Restrictions'?(restrictionCreated?restrictionSheet:null):sheet,getName:()=>bookName,insertSheet(name){assert.equal(name,'Order Restrictions');restrictionCreated=true;return restrictionSheet;},getId:()=>'TEST_SHEET',setSpreadsheetTimeZone(v){assert.equal(v,'Asia/Kolkata')}};
 const rawProducts=()=>[{id:'P001',brand:'Prince',name:{hi:'पाइप',en:'Pipe'},unit:'piece',availability:'available',sizes:[{name:'1 inch',mrp}]}];
 const offerConfig={schemaVersion:1,offers:[]};
 const ctx=vm.createContext({console,Date:TestDate,JSON,Math,Set,Map,Number,String,Array,Error,
@@ -167,3 +168,23 @@ assert.equal(rows.length,beforeOp);
 operational={...defaults,minDelivery:1800,offers:false};assert(post(deliveryOrder).ok);assert.equal(rows.length,beforeOp+1);
 operational={...defaults,orders:false};assert(post(deliveryOrder).ok);assert.equal(rows.length,beforeOp+1);
 console.log('Operational controls: pause, quantity cap, pickup/delivery, exact minimum, malformed settings, and exact retry validated on bundled order handler.');
+
+// The established live register has no (PRODUCTION) suffix. Keep existing
+// tracking/orders title checks compatible and reject cross-environment books.
+const beforeProd=rows.length;
+props.set('RESTRICTIONS_MODE','PRODUCTION');
+assert.throws(()=>vm.runInContext('rstBook(rstConfig())',ctx),e=>e.code==='UNCONFIGURED');
+bookName='Vishwakarma Enterprises – Estimate Register';
+assert.equal(vm.runInContext('rstBook(rstConfig()).getName()',ctx),bookName);
+assert.throws(()=>vm.runInContext('rstSheet(rstConfig())',ctx),e=>e.code==='UNCONFIGURED');
+props.set('RESTRICTIONS_MODE','TEST');
+assert.throws(()=>vm.runInContext('rstBook(rstConfig())',ctx),e=>e.code==='UNCONFIGURED');
+props.set('RESTRICTIONS_MODE','PRODUCTION');
+for(const k of ['RESTRICTIONS_BOUND_ID','RESTRICTIONS_BOUND_MODE','RESTRICTIONS_BOUND_TAB'])props.delete(k);
+restrictionRows.length=0;restrictionCreated=false;
+vm.runInContext('setupRestrictions()',ctx);
+assert.equal(props.get('RESTRICTIONS_BOUND_MODE'),'PRODUCTION');
+assert.equal(rows.length,beforeProd);assert.equal(restrictionRows.length,1);
+assert(post(envelope(list,'PRODUCTION')).ok);
+assert.equal(post(envelope(list,'TEST')).code,'DENIED');
+console.log('PASS: existing production register title, TEST isolation and production setup without altering existing orders.');
