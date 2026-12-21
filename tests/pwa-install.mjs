@@ -2,8 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../js/pwa.js',import.meta.url),'utf8');
+const importControls='import("./product-repository.js?v=phase11a4")';
+assert(source.includes(importControls),'PWA must load the shared versioned settings repository');
+// Replace only the module import in the VM harness; exercise the actual async permission gate.
+const testSource=source.replace(importControls,'loadControlsModule()');
+const settle=()=>new Promise(resolve=>setImmediate(resolve));
 const attr=['primary','close','instructions','android','ios','desktop','offline','status','test'];
-function simulate({home=true,standalone=false,ios=false,footer=true,secure=true}={}){
+function simulate({home=true,standalone=false,ios=false,footer=true,secure=true,installAllowed=true,settingsFail=false}={}){
   const windowEvents={},docEvents={},listeners={},storage=new Map(),nodes=Object.fromEntries(attr.map(k=>[k,{dataset:{},hidden:k==='instructions',style:{},events:{},setAttribute(k,v){this[k]=v},addEventListener(k,fn){this.events[k]=fn},focus(){this.focused=true}}]));
   const next={focus(){this.focused=true}};
   const card=home?{hidden:true,nextElementSibling:next,querySelector(q){return nodes[q.match(/"([^"]+)"/)[1]]},scrollIntoView(){this.scrolled=true}}:null;
@@ -14,8 +19,8 @@ function simulate({home=true,standalone=false,ios=false,footer=true,secure=true}
   const navigator={standalone:ios,onLine:true,serviceWorker:{register:async(url,opts)=>{registered=[url.href,opts];return{update:async()=>{updates++}}}}};
   const window={isSecureContext:secure,addEventListener:(n,fn)=>windowEvents[n]=fn};
   const loc={origin:'https://example.test',hash:''};
-  const context={URL,window,document:doc,navigator,location:loc,matchMedia:q=>q.includes('standalone')?media:{matches:false},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},MutationObserver:class{constructor(fn){mutate=fn}observe(){}},Date:{now:()=>now}};
-  vm.runInNewContext(source,context);
+  const context={loadControlsModule:async()=>({getStoreControls:async()=>{if(settingsFail)throw Error("offline");return {install:installAllowed};}}),URL,window,document:doc,navigator,location:loc,matchMedia:q=>q.includes('standalone')?media:{matches:false},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},MutationObserver:class{constructor(fn){mutate=fn}observe(){}},Date:{now:()=>now}};
+  vm.runInNewContext(testSource,context);
   return {nodes,card,foot,storage,doc,windowEvents,docEvents,next,media,navigator,language:lang=>{doc.documentElement.lang=lang;mutate()},advance:t=>now+=t,updates:()=>updates,registered:()=>registered};
 }
 let x=simulate();
@@ -24,6 +29,8 @@ const event={preventDefault(){prevented++},prompt:async()=>prompts++,userChoice:
 x.windowEvents.beforeinstallprompt(event);
 assert.equal(prompts,0); assert.equal(prevented,1);assert(x.card.hidden);
 x.docEvents.DOMContentLoaded();
+assert(x.card.hidden,"installation stays hidden before verified settings");
+await settle();
 assert(!x.card.hidden);assert.equal(x.nodes.primary.textContent,'ऐप इंस्टॉल करें');
 await x.nodes.primary.events.click();
 assert.equal(prompts,1);assert.equal(x.nodes.status.dataset.message,'retry');assert(!x.card.hidden);
@@ -41,8 +48,12 @@ await x.windowEvents.focus();assert.equal(x.updates(),before);
 x.advance(61000);await x.docEvents.visibilitychange();assert.equal(x.updates(),before+1);
 x.advance(61000);x.navigator.onLine=false;await x.windowEvents.focus();assert.equal(x.updates(),before+1);
 for(const options of [{standalone:true},{ios:true},{home:false,footer:false}]){
- const y=simulate(options);y.docEvents.DOMContentLoaded(); if(y.card)assert(y.card.hidden);
+ const y=simulate(options);y.docEvents.DOMContentLoaded(); await settle(); if(y.card)assert(y.card.hidden);
  y.windowEvents.beforeinstallprompt(event);y.windowEvents.appinstalled();
+}
+for(const options of [{installAllowed:false},{settingsFail:true}]){
+ const y=simulate(options);y.docEvents.DOMContentLoaded();await settle();
+ y.windowEvents.beforeinstallprompt(event);assert(y.card.hidden);assert(y.foot.link.hidden);
 }
 const insecure=simulate({secure:false});assert.equal(insecure.windowEvents.beforeinstallprompt,undefined);
 for(const name of ['index.html','products.html','product.html','cart.html','track.html']){
