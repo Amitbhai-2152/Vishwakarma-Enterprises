@@ -309,7 +309,7 @@ function rstConfig(){
   const p=PropertiesService.getScriptProperties(),mode=p.getProperty('RESTRICTIONS_MODE'),key=p.getProperty('RESTRICTIONS_API_KEY'),id=p.getProperty(REG_ID_PROPERTY),bound=p.getProperty('RESTRICTIONS_BOUND_TAB');
   if(!mode&&!key&&!bound)return null; // old deployments preserve existing behaviour until explicitly configured
   if(!['TEST','PRODUCTION'].includes(mode)||! /^[a-f0-9]{64}$/.test(key||'')||!id)throw registerError('UNCONFIGURED');
-  const name='Vishwakarma Enterprises – Estimate Register ('+mode+')';
+  const name=mode==='TEST'?'Vishwakarma Enterprises – Estimate Register (TEST)':'Vishwakarma Enterprises – Estimate Register';
   return {p,mode,key,id,name,bound};
 }
 function rstBook(c){
