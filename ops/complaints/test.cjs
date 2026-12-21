@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+let rows=[],props={},writes=0,busy=false;
+const headers=['Complaint ID','Received (IST)','Customer name','Mobile / contact','Order reference','Complaint','Status','Acknowledge by','Resolve by','Acknowledged / copy sent (IST)','Resolved (IST)','Resolution','Request key'];
+const sheet={getSheetId:()=>123,getLastRow:()=>rows.length+1,getMaxRows:()=>1000,getRange(r,c,h=1,w=1){return {getValues(){if(r===1)return [headers];return rows.slice(r-2,r-2+h).map(a=>a.slice(c-1,c-1+w));},setNumberFormat(){return this},setValues(data){writes++;data.forEach((a,i)=>{const idx=r-2+i;rows[idx]??=Array(13).fill('');a.forEach((v,j)=>{if(typeof v==='string'&&v.startsWith("'"))v=v.slice(1);rows[idx][c-1+j]=v;});});return this;}}}};
+const book={getName:()=> 'Vishwakarma Enterprises – Customer Complaints (TEST)',getId:()=> 'TEST_SHEET',getSheetByName:()=>sheet};
+props={CR_BOOK:'TEST_SHEET',CR_TAB:'123',CR_HIGH:'0'};
+const context=vm.createContext({Date,SpreadsheetApp:{getActiveSpreadsheet:()=>book},PropertiesService:{getDocumentProperties:()=>({getProperty:k=>props[k],setProperty:(k,v)=>props[k]=v})},LockService:{getDocumentLock:()=>({tryLock:()=>!busy,releaseLock(){}})}});
+vm.runInContext(fs.readFileSync(__dirname+'/Code.gs','utf8'),context);
+const fn=(name,...args)=>context[name](...args),d=new Date(Date.now()-600000+19800000).toISOString().slice(0,16);
+const input={key:'test-unique-request-001',received:d,name:'Fictional customer',contact:'0000000000',order:'VE-DEMO',issue:'=2+2'};
+const a=fn('saveComplaint',input);assert.equal(a.id,'VE-C00001');assert.equal(a.ackBy-a.received,48*3600000);assert.equal(rows[0][5],'=2+2');assert.equal(fn('saveComplaint',input).id,a.id);assert.equal(rows.length,1);assert.throws(()=>fn('saveComplaint',{...input,issue:'changed'}),/different details/);assert.throws(()=>fn('resolveComplaint',a.id,'done'),/copy as sent/);assert.equal(fn('markAcknowledged',a.id).status,'Acknowledged');assert.equal(fn('resolveComplaint',a.id,'Replaced').status,'Resolved');assert.equal(fn('resolveComplaint',a.id,'Other').resolution,'Replaced');assert.equal(fn('listComplaints',a.id).records.length,1);assert.equal(fn('listComplaints','').open,0);
+const b=fn('saveComplaint',{...input,key:'test-unique-request-002',issue:'Fictional issue'});assert.equal(b.id,'VE-C00002');assert.equal(fn('listComplaints','').open,1);assert.throws(()=>fn('saveComplaint',{...input,key:'test-unique-request-003',name:''}),/required/);assert.throws(()=>fn('saveComplaint',{...input,key:'test-unique-request-003',received:'2026-02-31T10:00'}),/invalid/);
+assert.equal(vm.runInContext("crMonth_(new Date('2024-01-31T12:00:00+05:30')).toISOString()",context),'2024-02-29T06:30:00.000Z');
+assert.equal(vm.runInContext("crMonth_(new Date('2025-01-31T12:00:00+05:30')).toISOString()",context),'2025-02-28T06:30:00.000Z');
+assert.equal(vm.runInContext("crSafe_('=SUM(1,2)')",context),"'=SUM(1,2)");
+busy=true;assert.throws(()=>fn('listComplaints',''),/busy/);busy=false;props.CR_BOOK='WRONG';assert.throws(()=>fn('listComplaints',''),/STOP/);props.CR_BOOK='TEST_SHEET';rows[1][0]=rows[0][0];assert.throws(()=>fn('listComplaints',''),/STOP/);
+console.log('PASS: unique sequential IDs, retry deduplication, changed payload rejected, formula escaping, 48-hour deadline, month-end/leap deadline, status transitions, lookup, validation, lock/schema guards. Mock Sheets only.');
