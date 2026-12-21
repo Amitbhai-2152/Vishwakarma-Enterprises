@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "enabled": false,
+  "unknownVillage": "request",
+  "freeDeliveryEnabled": false,
+  "freeDeliveryMinPaise": null,
+  "villages": []
+}
