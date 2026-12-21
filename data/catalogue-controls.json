@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "mrpMode": "inquire",
-  "orders": false,
+  "orders": true,
   "delivery": true,
   "pickup": true,
   "offers": true,
