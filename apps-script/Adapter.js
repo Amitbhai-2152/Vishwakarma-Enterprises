@@ -85,13 +85,16 @@ function doPost(event){
     const raw=event?.postData?.contents;
     if(typeof raw!=='string'||raw.length>REG_LIMITS.body)throw registerError('BAD_REQUEST');
     let body;try{body=JSON.parse(raw);}catch{throw registerError('BAD_REQUEST');}
+    if(body?.bridge==='restrictions')return rstBridge(body);
     const request=cleanRegistration(body);
     const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(request));
     // A lost response can be retried even after MRP changes; only the exact
     // previously committed request can receive its existing acknowledgement.
     const already=withRegisterLock(()=>{
       const sheet=registerSheet();
-      return registerDecision(readIndex(sheet),request,keyHash,payloadHash,Date.now(),getHighWater()).existing;
+      const now=Date.now(),decision=registerDecision(readIndex(sheet),request,keyHash,payloadHash,now,getHighWater());
+      if(!decision.existing)rstOrderCheck(request.contact.mobile,now);
+      return decision.existing;
     });
     if(already)return result(publicAck(request));
     const published=loadPublishedData();
@@ -100,6 +103,7 @@ function doPost(event){
       const sheet=registerSheet(),now=Date.now();
       const decision=registerDecision(readIndex(sheet),request,keyHash,payloadHash,now,getHighWater());
       if(!decision.existing){
+        rstOrderCheck(request.contact.mobile,now);
         // Revalidate time-limited promotions after waiting for the lock.
         const record=verifyRegistration(request,published.products,published.rules,now);
         const row=makeRegisterRow(record,decision.sequence,keyHash,payloadHash,now);
@@ -118,7 +122,7 @@ function doPost(event){
       return result(publicAck(request));
     });
   }catch(err){
-    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
+    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
     return result({ok:false,version:REGISTER_VERSION,code:allowed.includes(err?.code)?err.code:'REGISTER_UNAVAILABLE'});
   }
 }

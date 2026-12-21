@@ -588,6 +588,7 @@ function registerMessage(code){
     PRICE_CHANGED:t('दाम, सामान या ऑफर बदले हैं। फिर जाँचें।','Prices, items or offers changed. Review them again.'),
     REQUEST_CONFLICT:t('पुरानी पर्ची से जानकारी मेल नहीं खाती। नया नंबर बनाएँ।','The earlier request differs. Create a new reference.'),
     REFERENCE_CONFLICT:t('यह पर्ची नंबर पहले से दर्ज है। नया नंबर बनाएँ।','This reference is already registered. Create a new reference.'),
+    ORDER_UNAVAILABLE:t('अभी ऑनलाइन ऑर्डर नहीं हो पा रहा है। कृपया दुकान से संपर्क करें। आपकी पर्ची सुरक्षित है।','Online ordering is currently unavailable. Please contact the shop. Your list is saved.'),
     RATE_LIMIT:t('अभी नए ऑर्डर की सीमा पूरी हो गई है। आपका सामान सूची में सुरक्षित है। कुछ देर बाद फिर कोशिश करें, या दुकान से संपर्क करें।','The order limit has been reached. Your items are still in your list. Please try again later or contact the shop.'),
     BAD_REQUEST:t('पर्ची की जानकारी जाँचें।','Check the estimate details.'),
     BAD_CONTACT:t('नाम, मोबाइल और पता जाँचें।','Check your contact details.'),
