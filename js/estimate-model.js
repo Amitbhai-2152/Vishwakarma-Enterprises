@@ -9,10 +9,11 @@ export function mrpPaise(value) {
 export function priceRow(row,catalogue,verified) {
   const product=verified ? catalogue.find(p=>p.id===row.id && String(p.brand||'')===row.brand) : null;
   const size=product?.sizes.filter(s=>s.name===row.size)[row.occurrence];
-  const blocked=verified && (!product || product.availability==='unavailable' ||
+  let blocked=verified && (!product || product.availability==='unavailable' ||
     product.unit!==row.unit || (row.size ? !size : product.sizes.length!==0));
   const previous=mrpPaise(row.price);
   const source=verified ? (blocked ? null : mrpPaise(size ? size.mrp : product.mrp)) : previous;
+  if(verified && !blocked && source===null && ['disable','hide'].includes(product.mrpMode))blocked=true;
   const extended=source===null ? null : source*row.qty;
   const invalidAmount=source!==null && !Number.isSafeInteger(extended);
   return {...row,name:product?.name || row.name,blocked,previous,latest:source,rate:invalidAmount?null:source,

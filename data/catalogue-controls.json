@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "mrpMode": "inquire",
+  "orders": true,
+  "delivery": true,
+  "pickup": true,
+  "offers": true,
+  "install": true,
+  "tracking": true,
+  "announcement": false,
+  "announcementText": "",
+  "maxQuantity": 9999,
+  "minDelivery": 0
+}

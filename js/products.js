@@ -174,7 +174,7 @@ async function loadProducts(){
   renderCatalogue();
   renderSprint3();
   try{
-    const remoteProducts=await import("./product-repository.js?v=20261205-4").then(({getProducts})=>getProducts());
+    const remoteProducts=await import("./product-repository.js?v=phase11a4").then(({getProducts})=>getProducts());
     if(!Array.isArray(remoteProducts))throw new Error("The live catalogue response is invalid.");
     productData=remoteProducts;
     catalogueLoading=false;

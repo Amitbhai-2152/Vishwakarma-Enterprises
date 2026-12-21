@@ -2,6 +2,8 @@
 const REG_SHEET='Estimate Register';
 const REG_ID_PROPERTY='PRIVATE_REGISTER_SPREADSHEET_ID';
 const REG_SEQ_PROPERTY='PRIVATE_REGISTER_HIGH_WATER';
+const REG_CONTROLS='https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/main/data/catalogue-controls.json';
+const REG_TEST_CONTROLS='https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/phase11a2-catalogue-controls/data/catalogue-controls.json';
 const REG_OFFERS='https://raw.githubusercontent.com/Amitbhai-2152/Vishwakarma-Enterprises/main/data/offers.json';
 
 // Owner: run once from the private Sheet's Extensions > Apps Script editor.
@@ -65,26 +67,34 @@ function getHighWater(){
 }
 function loadPublishedData(){
   // Only these owner-controlled fixed URLs are ever fetched, never client URLs.
-  const urls=[CATALOGUE_URL,REG_OFFERS].map(url=>({url:url+'?v='+Date.now(),muteHttpExceptions:true,followRedirects:true}));
+  const props=PropertiesService.getScriptProperties();
+  const test=props.getProperty('CATALOGUE_CONTROLS_TEST');
+  // A test override cannot be enabled against the production register.
+  if(test!==null&&(test!=='true'||SpreadsheetApp.openById(props.getProperty(REG_ID_PROPERTY)).getName()!=='Vishwakarma Enterprises – Estimate Register (TEST)'))throw registerError('DATA_UNAVAILABLE');
+  const urls=[CATALOGUE_URL,REG_OFFERS,test==='true'?REG_TEST_CONTROLS:REG_CONTROLS].map(url=>({url:url+'?v='+Date.now(),muteHttpExceptions:true,followRedirects:true}));
   const replies=UrlFetchApp.fetchAll(urls);
   if(replies.some(r=>r.getResponseCode()!==200))throw registerError('DATA_UNAVAILABLE');
   const raw=JSON.parse(replies[0].getContentText());
   if(!Array.isArray(raw))throw registerError('DATA_UNAVAILABLE');
   const products=raw.map((item,index)=>normalizeProduct(item?.id||'P'+(index+1),item||{})).filter(p=>p.status!=='hidden');
-  return {products,rules:validateOffers(JSON.parse(replies[1].getContentText()))};
+  let controls;try{controls=validateStoreControls(JSON.parse(replies[2].getContentText()));}catch{throw registerError('DATA_UNAVAILABLE');}
+  return {products:applyCatalogueControls(products,controls.mrpMode),controls,rules:validateOffers(JSON.parse(replies[1].getContentText()))};
 }
 function doPost(event){
   try{
     const raw=event?.postData?.contents;
     if(typeof raw!=='string'||raw.length>REG_LIMITS.body)throw registerError('BAD_REQUEST');
     let body;try{body=JSON.parse(raw);}catch{throw registerError('BAD_REQUEST');}
+    if(body?.bridge==='restrictions')return rstBridge(body);
     const request=cleanRegistration(body);
     const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(request));
     // A lost response can be retried even after MRP changes; only the exact
     // previously committed request can receive its existing acknowledgement.
     const already=withRegisterLock(()=>{
       const sheet=registerSheet();
-      return registerDecision(readIndex(sheet),request,keyHash,payloadHash,Date.now(),getHighWater()).existing;
+      const now=Date.now(),decision=registerDecision(readIndex(sheet),request,keyHash,payloadHash,now,getHighWater());
+      if(!decision.existing)rstOrderCheck(request.contact.mobile,now);
+      return decision.existing;
     });
     if(already)return result(publicAck(request));
     const published=loadPublishedData();
@@ -93,8 +103,10 @@ function doPost(event){
       const sheet=registerSheet(),now=Date.now();
       const decision=registerDecision(readIndex(sheet),request,keyHash,payloadHash,now,getHighWater());
       if(!decision.existing){
+        rstOrderCheck(request.contact.mobile,now);
         // Revalidate time-limited promotions after waiting for the lock.
         const record=verifyRegistration(request,published.products,published.rules,now);
+        const issue=storeOrderIssue(published.controls,record.estimate.items,record.estimate.delivery.method,record.estimate.netItemsPaise);if(issue)throw registerError(issue);
         const row=makeRegisterRow(record,decision.sequence,keyHash,payloadHash,now);
         const next=sheet.getLastRow()+1;
         if(next>sheet.getMaxRows())sheet.insertRowsAfter(sheet.getMaxRows(),Math.max(100,next-sheet.getMaxRows()));
@@ -111,7 +123,7 @@ function doPost(event){
       return result(publicAck(request));
     });
   }catch(err){
-    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
+    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
     return result({ok:false,version:REGISTER_VERSION,code:allowed.includes(err?.code)?err.code:'REGISTER_UNAVAILABLE'});
   }
 }

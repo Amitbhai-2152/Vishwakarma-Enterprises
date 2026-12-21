@@ -12,25 +12,27 @@ class TestDate extends Date {constructor(...args){super(...(args.length?args:[no
 const rows=[];
 const props=new Map([['PRIVATE_REGISTER_SPREADSHEET_ID','TEST_SHEET']]);
 let held=false,locks=0,flushes=0,external=0,failAppend=false,failProperty=false,available=true;
-let mrp=450;
+let mrp=450,controlMode='inquire',operational=null;
 const formats=[];
-function range(row,col,n=1,m=1){
-  return {getValues(){return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>rows[row+i-1]?.[col+j-1]??''))},
+function range(row,col,n=1,m=1,data=rows){
+  return {getValues(){return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>data[row+i-1]?.[col+j-1]??''))},
     setNumberFormat(v){formats.push(v);return this;},setValues(values){
       assert.equal(values.length,n);if(row>1){assert.equal(held,true,'writes must hold script lock');if(failAppend){failAppend=false;throw Error('append failed');}}
-      for(let i=0;i<n;i++){if(!rows[row+i-1])rows[row+i-1]=[];for(let j=0;j<m;j++)rows[row+i-1][col+j-1]=values[i][j];}return this;},
+      for(let i=0;i<n;i++){if(!data[row+i-1])data[row+i-1]=[];for(let j=0;j<m;j++)data[row+i-1][col+j-1]=values[i][j];}return this;},
     setBackground(){return this},setFontColor(){return this},setFontWeight(){return this}};
 }
 const sheet={getLastRow:()=>rows.length,getRange:range,getMaxRows:()=>1000,setFrozenRows(){},setColumnWidth(){},setColumnWidths(){},hideColumns(){},insertRowsAfter(){}};
-const spreadsheet={getSheetByName:()=>sheet,getId:()=>'TEST_SHEET',setSpreadsheetTimeZone(v){assert.equal(v,'Asia/Kolkata')}};
+const restrictionRows=[];let restrictionCreated=false;
+const restrictionSheet={getLastRow:()=>restrictionRows.length,getRange:(r,c,n=1,m=1)=>range(r,c,n,m,restrictionRows),getMaxRows:()=>1000,getSheetId:()=>42,setFrozenRows(){},setColumnWidths(){},hideColumns(){},insertRowsAfter(){}};
+const spreadsheet={getSheetByName:name=>name==='Order Restrictions'?(restrictionCreated?restrictionSheet:null):sheet,getName:()=>'Vishwakarma Enterprises – Estimate Register (TEST)',insertSheet(name){assert.equal(name,'Order Restrictions');restrictionCreated=true;return restrictionSheet;},getId:()=>'TEST_SHEET',setSpreadsheetTimeZone(v){assert.equal(v,'Asia/Kolkata')}};
 const rawProducts=()=>[{id:'P001',brand:'Prince',name:{hi:'पाइप',en:'Pipe'},unit:'piece',availability:'available',sizes:[{name:'1 inch',mrp}]}];
 const offerConfig={schemaVersion:1,offers:[]};
 const ctx=vm.createContext({console,Date:TestDate,JSON,Math,Set,Map,Number,String,Array,Error,
   SpreadsheetApp:{openById:()=>spreadsheet,getActiveSpreadsheet:()=>spreadsheet,flush(){assert(held||rows.length===1);flushes++}},
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)??null,setProperty(k,v){if(failProperty&&k==='PRIVATE_REGISTER_HIGH_WATER'){failProperty=false;throw Error('ack lost');}props.set(k,v)}})},
   LockService:{getScriptLock(){return {tryLock(){assert(!held);held=true;locks++;return true},releaseLock(){assert(held);held=false}}}},
-  Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'UTF-8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()]},
-  UrlFetchApp:{fetchAll(){external++;return [rawProducts(),offerConfig].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
+  Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'UTF-8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],computeHmacSha256Signature:(s,k)=>[...crypto.createHmac('sha256',k).update(s).digest()]},
+  UrlFetchApp:{fetchAll(){external++;return [rawProducts(),offerConfig,operational??{schemaVersion:1,mrpMode:controlMode}].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
   ContentService:{MimeType:{JSON:'json'},createTextOutput(s){return{setMimeType(){return JSON.parse(s)}}}}
 });
 vm.runInContext(bundle,ctx);
@@ -99,3 +101,69 @@ assert.equal(decision(globalBurst,other,now+300001).sequence,31);
 const globalDaily=Array.from({length:300},(_,i)=>mk(i,String(8000000000+i),now-7200000));
 assert.equal(decision(globalDaily,other),'RATE_LIMIT');
 console.log('Anti-abuse: short burst, hourly/daily, global limits, other mobile, expiry and retry passed.');
+
+// Phase 11A.2: exercise the actual bundled order handler, not just UI flags.
+now+=86400000;mrp=0;
+const pending=next('f','Q');pending.estimate.items[0].unitMrpPaise=null;pending.estimate.items[0].amountPaise=null;
+pending.estimate.knownSubtotalPaise=0;pending.estimate.netItemsPaise=0;pending.estimate.unpricedItems=1;
+const before=rows.length;
+for(const mode of ['disable','hide']){
+  controlMode=mode;assert.equal(post(pending).code,'PRICE_CHANGED');assert.equal(rows.length,before);
+}
+controlMode='invalid';assert.equal(post(pending).code,'DATA_UNAVAILABLE');assert.equal(rows.length,before);
+controlMode='inquire';assert(post(pending).ok);assert.equal(rows.length,before+1);
+controlMode='disable';assert(post(pending).ok,'exact retry remains valid after disabling');assert.equal(rows.length,before+1);
+mrp=450;
+const restored=next('0','R');assert(post(restored).ok);assert.equal(rows.length,before+2);
+console.log('MRP availability: disable/hide block pending orders, invalid policy fails closed, inquiry accepted, exact retry safe, published price resumes ordering.');
+
+// Restriction actions are signed and serialized with the order append.
+const secret='b'.repeat(64);
+props.set('RESTRICTIONS_MODE','TEST');props.set('RESTRICTIONS_API_KEY',secret);
+vm.runInContext('setupRestrictions()',ctx);
+assert.equal(restrictionRows.length,1);
+vm.runInContext('setupRestrictions()',ctx);assert.equal(restrictionRows.length,1);
+let seq=0;
+const envelope=(payload,mode='TEST',time=now)=>{const nonce=(++seq).toString(16).padStart(32,'0'),body=JSON.stringify(payload);return {bridge:'restrictions',mode,issuedAt:time,nonce,payload:body,signature:crypto.createHmac('sha256',secret).update('RESTRICTIONS\n'+mode+'\n'+time+'\n'+nonce+'\n'+body).digest('hex')};};
+const list={action:'list',query:'',status:'ALL',page:1};
+const restrictedPhone='9876543210';
+const restrict={action:'restrict',mobile:restrictedPhone,reason:'spam',duration:'1'};
+const count=rows.length;
+assert.equal(post({...envelope(list),signature:'0'.repeat(64)}).code,'DENIED');
+assert.equal(post(envelope(list,'PRODUCTION')).code,'DENIED');
+assert.equal(post(envelope(list,'TEST',now-120001)).code,'DENIED');
+assert.equal(post(envelope({...restrict,mobile:'1234'})).code,'BAD_REQUEST');
+const e=envelope(restrict);assert(post(e).ok);assert.equal(post(e).code,'REPLAY');assert.equal(restrictionRows.length,2);
+assert.equal(post(envelope(restrict)).code,'ALREADY_RESTRICTED');
+assert.equal(post(envelope(list)).active,1);
+const denied=next('1','S');denied.requestId='10'.repeat(16);
+now+=300001;assert.equal(post(denied).code,'ORDER_UNAVAILABLE');assert.equal(rows.length,count);
+assert(post(restored).ok,'previous exact order retry stays acknowledged');assert.equal(rows.length,count);
+const otherOrder=next('2','T');otherOrder.requestId='20'.repeat(16);otherOrder.contact.mobile='9876543211';assert(post(otherOrder).ok);
+assert.equal(post(envelope({action:'remove',mobile:restrictedPhone,revision:99})).code,'STALE');
+assert(post(envelope({action:'remove',mobile:restrictedPhone,revision:1})).ok);assert.equal(post(envelope(list)).active,0);
+assert(post(denied).ok,'order accepted after lift');
+assert(post(envelope(restrict)).ok);now+=86400000;
+assert.equal(post(envelope(list)).expired,1);const expiryOrder=next('3','V');expiryOrder.requestId='30'.repeat(16);assert(post(expiryOrder).ok,'expiry automatically restores access');
+assert(post(envelope({...restrict,duration:'permanent'})).ok);now+=86400000*365;
+const permanentOrder=next('4','W');permanentOrder.requestId='40'.repeat(16);assert.equal(post(permanentOrder).code,'ORDER_UNAVAILABLE');
+assert.equal(post(envelope(list)).active,1);
+props.set('RESTRICTIONS_BOUND_MODE','PRODUCTION');assert.equal(post(permanentOrder).code,'REGISTER_UNAVAILABLE');props.set('RESTRICTIONS_BOUND_MODE','TEST');
+assert(!held);console.log('Restrictions: signed access, replay, context, setup, blocked/new/other phone/exact retry, stale revision, lift, expiry, permanent and fail-closed schema passed.');
+
+// Operational settings are authoritative for new orders, never exact retries.
+now+=86400000;
+const defaults=JSON.parse(vm.runInContext('JSON.stringify(STORE_DEFAULTS)',ctx));
+const opOrder=next('5','X');opOrder.requestId='50'.repeat(16);opOrder.contact.mobile='9876543212';
+const beforeOp=rows.length;
+operational={...defaults,orders:false};assert.equal(post(opOrder).code,'ORDER_UNAVAILABLE');
+operational={...defaults,maxQuantity:3};assert.equal(post(opOrder).code,'QUANTITY_LIMIT');
+operational={...defaults,pickup:false};assert.equal(post(opOrder).code,'FULFILMENT_UNAVAILABLE');
+const deliveryOrder=clone(opOrder);deliveryOrder.estimate.delivery={method:'delivery',feePaise:null};deliveryOrder.contact.address='Fictional test address';
+operational={...defaults,delivery:false};assert.equal(post(deliveryOrder).code,'FULFILMENT_UNAVAILABLE');
+operational={...defaults,minDelivery:1801};assert.equal(post(deliveryOrder).code,'DELIVERY_MINIMUM');
+operational={...defaults,maxQuantity:10000};assert.equal(post(deliveryOrder).code,'DATA_UNAVAILABLE');
+assert.equal(rows.length,beforeOp);
+operational={...defaults,minDelivery:1800,offers:false};assert(post(deliveryOrder).ok);assert.equal(rows.length,beforeOp+1);
+operational={...defaults,orders:false};assert(post(deliveryOrder).ok);assert.equal(rows.length,beforeOp+1);
+console.log('Operational controls: pause, quantity cap, pickup/delivery, exact minimum, malformed settings, and exact retry validated on bundled order handler.');

@@ -41,6 +41,10 @@
     add.type = 'button';
     add.id = 've-add';
     add.textContent = hi() ? '＋ पर्ची में जोड़ें' : '+ Add to list';
+    const selectedIndex=Number(card.querySelector('.size-option.active')?.dataset.sizeIndex);
+    const selected=product.sizes?.length ? product.sizes[selectedIndex] : product;
+    const missingBlocked=selected && ['disable','hide'].includes(product.mrpMode) && !(selected.mrp>0);
+    if(missingBlocked){add.disabled=true;add.textContent=hi()?'दाम उपलब्ध नहीं · ऑर्डर बंद':'Price unavailable · ordering disabled';}
     if (product.availability === 'unavailable') {
       add.disabled = true;
       add.textContent = hi() ? 'अभी उपलब्ध नहीं है' : 'Currently unavailable';
@@ -66,6 +70,7 @@
         return;
       }
       const variant = sizes[index];
+      if(product.availability==='unavailable'||(['disable','hide'].includes(product.mrpMode)&&!((variant?variant.mrp:product.mrp)>0))){status.textContent=hi()?'इस साइज़ का दाम दुकान से पूछें।':'Ask the shop for this price.';return;}
       const size = variant?.name || '';
       const row = {id: String(product.id), brand: String(product.brand || ''), size,
         occurrence: sizes.slice(0,index).filter(s => s.name === size).length,
@@ -73,8 +78,9 @@
       try {
         const list = read();
         const match = list.find(r => ['id','brand','size','occurrence','unit'].every(k => r[k] === row[k]));
-        if (row.qty + (match?.qty || 0) > 9999) {
-          status.textContent = hi() ? 'अधिकतम मात्रा 9999 है।' : 'The maximum quantity is 9999.';
+        const limit=product.maxOrderQuantity||9999;
+        if (row.qty + (match?.qty || 0) > limit) {
+          status.textContent = hi() ? 'अधिकतम मात्रा '+limit+' है।' : 'The maximum quantity is '+limit+'.';
           return;
         }
         if (match) match.qty += row.qty;
