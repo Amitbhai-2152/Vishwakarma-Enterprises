@@ -3,6 +3,11 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const source=fs.readFileSync(new URL('../service-worker.js',import.meta.url),'utf8');
 const manifest=JSON.parse(fs.readFileSync(new URL('../manifest.json',import.meta.url),'utf8'));
+assert.equal(manifest.name,'Vishwakarma Enterprises');
+assert.equal(manifest.short_name,manifest.name);
+assert.equal(manifest.id,'./');
+assert.equal(manifest.scope,'./');
+assert.equal(manifest.start_url,'./');
 const expectedIcons = [...manifest.icons.map(icon=>[icon.src,Number(icon.sizes.split('x')[0])]),['images/apple-touch-icon.png',180]];
 for(const [path,size] of expectedIcons){
   const png=fs.readFileSync(new URL('../'+path,import.meta.url));
