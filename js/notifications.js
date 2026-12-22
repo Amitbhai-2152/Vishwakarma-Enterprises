@@ -1,4 +1,4 @@
-/* Phase 14A: voluntary promotional web push. No sender or billing integration. */
+/* Phase 14C: voluntary promotional web push. No sender or billing integration. */
 (() => {
   'use strict';
   const script=document.currentScript;
@@ -24,38 +24,58 @@
      !validId(config.appId) || config.appId.toLowerCase()===SETTINGS[env==='production'?'test':'production'].appId.toLowerCase())return;
   const section=document.getElementById('ve-push-settings');
   if(!section)return;
-  const keys=['title','desc','provider','policy','connect','allow','stop','status','test'];
+  const keys=['title','desc','provider','policy','allow','stop','status','test'];
   const ui=Object.fromEntries(keys.map(key=>[key,section.querySelector('[data-push="'+key+'"]')]));
   if(Object.values(ui).some(x=>!x))return;
   const copy={
-    hi:{title:'ऑफ़र की सूचना पाएँ',desc:'नई सामग्री, ऑफ़र और दुकान के समाचार के लिए स्वैच्छिक सूचनाएँ। खरीदारी के लिए ज़रूरी नहीं।',provider:'सूचनाएँ जोड़ने पर OneSignal आपके ब्राउज़र और डिवाइस से जुड़ी जानकारी संसाधित करेगा। हम आपका नाम, फ़ोन या ऑर्डर विवरण नहीं भेजते।',policy:'OneSignal की गोपनीयता नीति',connect:'सूचना सेवा जोड़ें / प्रबंधित करें',allow:'सूचनाएँ चालू करें',stop:'सूचनाएँ बंद करें',test:'केवल परीक्षण — असली ग्राहकों को संदेश नहीं।',loading:'सूचना सेवा जोड़ रहे हैं…',ready:'चालू करने के लिए बटन दबाएँ और ब्राउज़र की अनुमति दें।',active:'इस ब्राउज़र पर सूचनाएँ चालू हैं।',inactive:'सूचनाएँ अभी चालू नहीं हैं।',stopped:'इस ब्राउज़र पर सूचनाएँ बंद हैं।',blocked:'ब्राउज़र सेटिंग में सूचनाएँ बंद हैं।',unsupported:'इस ब्राउज़र में वेब सूचनाएँ उपलब्ध नहीं हैं।',offline:'इंटरनेट से जुड़कर फिर कोशिश करें।',saving:'सेटिंग बदल रहे हैं…',error:'सेवा पूरी नहीं हुई। फिर कोशिश करने के लिए पेज दोबारा खोलें; सूचनाएँ रोकने के लिए ब्राउज़र सेटिंग का उपयोग करें।'},
-    en:{title:'Get shop updates',desc:'Optional alerts for new products, offers and shop news. Not required for shopping.',provider:'Connecting uses OneSignal to process browser and device information. We do not send your name, phone or order details.',policy:'OneSignal privacy policy',connect:'Connect / manage notifications',allow:'Enable notifications',stop:'Turn off notifications',test:'TEST only — no real customer messages.',loading:'Connecting notification service…',ready:'Tap enable and allow your browser notification permission.',active:'Notifications are enabled on this browser.',inactive:'Notifications are not enabled yet.',stopped:'Notifications are turned off on this browser.',blocked:'Notifications are blocked in browser settings.',unsupported:'Web notifications are not available in this browser.',offline:'Connect to the internet and try again.',saving:'Updating preferences…',error:'Could not complete the change. Reopen this page to retry; use browser settings to stop notifications.'}
+    hi:{title:'ऑफ़र की सूचना पाएँ',desc:'नई सामग्री, ऑफ़र और दुकान के समाचार के लिए स्वैच्छिक सूचनाएँ। खरीदारी के लिए ज़रूरी नहीं।',provider:'सूचनाएँ चालू या बंद करने पर OneSignal आपके ब्राउज़र और डिवाइस से जुड़ी जानकारी संसाधित करेगा। हम आपका नाम, फ़ोन या ऑर्डर विवरण नहीं भेजते।',policy:'OneSignal की गोपनीयता नीति',allow:'सूचनाएँ चालू करें',stop:'सूचनाएँ बंद करें',test:'केवल परीक्षण — असली ग्राहकों को संदेश नहीं।',loading:'सूचना सेवा जोड़ रहे हैं…',ready:'सूचनाएँ चालू या बंद करने के लिए बटन दबाएँ।',dismissed:'अनुमति नहीं मिली। जब चाहें सूचनाएँ चालू करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',retry:'सूचनाएँ चालू करने के लिए फिर दबाएँ।',active:'इस ब्राउज़र पर सूचनाएँ चालू हैं।',inactive:'सूचनाएँ अभी चालू नहीं हैं।',stopped:'इस ब्राउज़र पर सूचनाएँ बंद हैं।',blocked:'ब्राउज़र में इस साइट की सूचनाएँ बंद हैं। साइट की सेटिंग में सूचनाएँ Allow करें, फिर यहाँ लौटें।',unsupported:'इस ब्राउज़र में वेब सूचनाएँ उपलब्ध नहीं हैं।',offline:'इंटरनेट से जुड़कर फिर कोशिश करें।',saving:'सेटिंग बदल रहे हैं…',error:'सेवा पूरी नहीं हुई। फिर कोशिश करने के लिए पेज दोबारा खोलें; सूचनाएँ रोकने के लिए ब्राउज़र सेटिंग का उपयोग करें।'},
+    en:{title:'Get shop updates',desc:'Optional alerts for new products, offers and shop news. Not required for shopping.',provider:'Enabling or managing notifications uses OneSignal to process browser and device information. We do not send your name, phone or order details.',policy:'OneSignal privacy policy',allow:'Enable notifications',stop:'Turn off notifications',test:'TEST only — no real customer messages.',loading:'Connecting notification service…',ready:'Choose whether to enable or turn off notifications.',dismissed:'Permission was dismissed. Enable notifications whenever you want.',permission:'Allow or dismiss the browser permission request.',retry:'Tap enable again to complete notification setup.',active:'Notifications are enabled on this browser.',inactive:'Notifications are not enabled yet.',stopped:'Notifications are turned off on this browser.',blocked:'Notifications are blocked. In your browser site settings, allow notifications for this site, then return here.',unsupported:'Web notifications are not available in this browser.',offline:'Connect to the internet and try again.',saving:'Updating preferences…',error:'Could not complete the change. Reopen this page to retry; use browser settings to stop notifications.'}
   };
   const text=()=>copy[document.documentElement.lang==='en'?'en':'hi'];
-  const supported=()=>!!(window.Notification && window.PushManager && navigator.serviceWorker);
+  const supported=()=>!!(typeof window.Notification?.requestPermission==='function' && window.PushManager && navigator.serviceWorker);
   const online=()=>navigator.onLine!==false;
   let SDK=null, starting=false, attempted=false, busy=false, state='', consent=false, broken=false;
-  const active=()=>!!(SDK?.Notifications?.permission && SDK?.User?.PushSubscription?.optedIn && SDK?.User?.PushSubscription?.id);
+  const active=()=>!!(window.Notification?.permission==='granted' && SDK?.Notifications?.permission && SDK?.User?.PushSubscription?.optedIn && SDK?.User?.PushSubscription?.id);
+  const permission=()=>window.Notification?.permission;
   function render(){
     if(environment()!==env){section.hidden=true;return;}
     const c=text();
     section.hidden=false;
-    for(const key of ['title','desc','provider','policy','connect','allow','stop','test'])ui[key].textContent=c[key];
+    for(const key of ['title','desc','provider','policy','allow','stop','test'])ui[key].textContent=c[key];
     ui.test.hidden=env!=='test';
-    ui.connect.hidden=!!SDK;
-    ui.allow.hidden=ui.stop.hidden=!SDK;
-    ui.connect.disabled=attempted || !online() || !supported();
-    ui.allow.disabled=busy || broken || !online() || active() || window.Notification?.permission==='denied';
-    ui.stop.disabled=busy || broken || !online();
-    const key=!supported()?'unsupported':!online()?'offline':starting?'loading':busy?'saving':
-      broken?'error':window.Notification?.permission==='denied'?'blocked':
-      active()?'active':state==='stopped'?'stopped':SDK?(state||'ready'):state;
+    ui.allow.hidden=active();
+    // A previously opted-in visitor can stop without having to enable or connect again.
+    ui.stop.hidden=permission()!=='granted' || state==='stopped';
+    ui.allow.disabled=starting || busy || broken || !online() || !supported() || permission()==='denied';
+    ui.stop.disabled=starting || busy || broken || !online() || !supported();
+    const key=!supported()?'unsupported':!online()?'offline':starting?'loading':busy?(state==='permission'?'permission':'saving'):
+      state==='unsupported'?'unsupported':permission()==='denied'?'blocked':broken?'error':
+      active()?'active':state || (permission()==='granted'?'ready':'inactive');
     ui.status.textContent=c[key]||'';
   }
-  function connect(){
-    if(attempted || !online() || !supported() || environment()!==env)return;
+  async function enable(){
+    if(starting || busy || broken || !online() || !supported() || environment()!==env || active() || permission()==='denied')return;
+    if(permission()!=='granted'){
+      busy=true;state='permission';render();
+      try{
+        // Ask synchronously from the original click, before any SDK download.
+        const result=await window.Notification.requestPermission();
+        if(result!=='granted' || permission()!=='granted'){state='dismissed';return;}
+        state='';
+      }catch{state='dismissed';return;}
+      finally{busy=false;render();}
+    }
+    if(environment()!==env || !online() || permission()!=='granted')return;
+    if(SDK)await change(true);else connect(true);
+  }
+  function stop(){
+    if(starting || busy || broken || !online() || !supported() || environment()!==env || permission()!=='granted')return;
+    if(SDK)change(false);else connect(false);
+  }
+  function connect(enableRequested){
+    if(attempted || !online() || !supported() || environment()!==env || permission()!=='granted')return;
     attempted=true;starting=true;render();
-    // A distinct user action precedes any third-party request. No automatic SDK load.
+    // Only explicit enable or stop after browser permission can load the third-party SDK.
     if(window.OneSignalDeferred){starting=false;broken=true;render();return;}
     let expired=false;
     const timer=setTimeout(()=>{expired=true;starting=false;broken=true;render();},15000);
@@ -63,6 +83,7 @@
     window.OneSignalDeferred=[];
     window.OneSignalDeferred.push(async sdk=>{
       if(expired || environment()!==env)return;
+      if(permission()!=='granted'){fail();return;}
       try{
         sdk.setConsentRequired(true);
         sdk.setConsentGiven(true);consent=true;
@@ -79,11 +100,12 @@
           promptOptions:{slidedown:{prompts:[{type:'push',autoPrompt:false}]}}
         });
         if(expired || environment()!==env)return;
-        if(!sdk.Notifications.isPushSupported()){clearTimeout(timer);starting=false;state='unsupported';render();return;}
+        if(!sdk.Notifications.isPushSupported()){clearTimeout(timer);starting=false;state='unsupported';broken=true;render();return;}
         SDK=sdk;clearTimeout(timer);starting=false;
         sdk.User.PushSubscription.addEventListener('change',render);
         sdk.Notifications.addEventListener('permissionChange',render);
         render();
+        if(!enableRequested || !active())await change(enableRequested);
       }catch{fail();}
     });
     const tag=document.createElement('script');
@@ -94,25 +116,24 @@
   }
   async function change(enable){
     if(!SDK || busy || broken || !online() || environment()!==env)return;
-    if(enable && (active() || window.Notification?.permission==='denied'))return;
+    if(enable && (active() || permission()!=='granted'))return;
     busy=true;state='';render();
     let timer;
     try{
       if(enable && !consent){SDK.setConsentGiven(true);consent=true;}
-      // Call directly in the button's event, while the browser's user activation is available.
+      // Native permission was granted before initialization. On browsers requiring another gesture, retain the enable control.
       const action=enable?SDK.User.PushSubscription.optIn():SDK.User.PushSubscription.optOut();
       await Promise.race([Promise.resolve(action),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000);})]);
       if(!enable && SDK.User.PushSubscription.optedIn===false){
         // Stop SDK data collection after opting out. Existing provider records are not deleted.
         SDK.setConsentGiven(false);consent=false;state='stopped';
       }else if(!enable){throw Error('Unsubscribe not confirmed');}
-      else {state='inactive';}
-    }catch{broken=true;}
+      else {state=active()?'active':'retry';}
+    }catch(e){if(enable && e?.message!=='timeout'){state='retry';}else{broken=true;}}
     finally{clearTimeout(timer);busy=false;render();}
   }
-  ui.connect.addEventListener('click',connect);
-  ui.allow.addEventListener('click',()=>change(true));
-  ui.stop.addEventListener('click',()=>change(false));
+  ui.allow.addEventListener('click',enable);
+  ui.stop.addEventListener('click',stop);
   new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   window.addEventListener('online',render);
   window.addEventListener('offline',render);
