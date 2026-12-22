@@ -7,7 +7,7 @@
   // These are reviewed, deployment-specific switches, NOT a provider billing check.
   // Never commit REST API keys; the OneSignal App ID is public.
   const SETTINGS={
-    production:{enabled:false,freePlanConfirmed:false,privacyReviewed:false,appId:''},
+    production:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,appId:'2bf9dc55-536d-4750-af42-7d2c1adca286'},
     test:{enabled:false,freePlanConfirmed:false,privacyReviewed:false,appId:''}
   };
   const environment=()=>{
