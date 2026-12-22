@@ -1,5 +1,5 @@
 # Phase 15A.1 — Cloudflare static hosting review
-**Status:** review-only deployment preparation. Not authorized for live orders.
+**Status:** Owner-reported review deployment successful; homepage and real catalogue observed at https://vishwakarma-enterprises.navodaya2152.workers.dev/index.html. Live activation remains OFF.
 
 ## Owner setup (after review/merge)
 1. Sign in to https://dash.cloudflare.com/ and confirm Workers Free. Do not enter payment details, enable a trial, or add paid services.
@@ -8,6 +8,13 @@
 4. Copy the exact generated HTTPS workers.dev URL and share it with the developer. Do not advertise it yet. Deployment is expected to display the review banner and block live checkout.
 
 No Worker script is required. Static assets use Cloudflare's free static asset delivery; account limits and terms still apply. The build checks file count and individual size, copies allowed web assets only, sets noindex, and disables store actions in the generated copy. It preserves explicit .html paths (root redirects to index.html). The build output is ignored by Git. No live Google/Netlify settings or OneSignal app are changed. Normal call/WhatsApp enquiry links remain visible; do not use them for testing.
+
+## Staged activation (only after both reviewed PRs merge and checks pass)
+The existing build command remains unchanged. Without the exact build variable below the output remains review-only. Non-main branches remain review-only even when the variable is present. Only the generated export can enable the new origin; public repo runtime files are not changed.
+- Cloudflare Worker > Settings > Build > Build variables and secrets: set `VE_CLOUDFLARE_LIVE` to `PUBLISH LIVE STOREFRONT` **only after owner approval and backend checks**; trigger a new main build. Never override system CI branch variables.
+- Optional: set `VE_CLOUDFLARE_ONESIGNAL_APP_ID` only after confirming a separate free web push app for the exact new origin and its privacy/permission configuration. Its app ID is public, not an API key. Omit until ready; push remains off. Configure worker path `push/onesignal/OneSignalSDKWorker.js`, scope `/push/onesignal/`. Do not reuse/delete the old app.
+- Roll back from Cloudflare by removing the live variable and rebuilding main; the generated review build disables real checkout. The old GitHub files and private records remain intact. No test orders in production.
+- Before making the new site public-facing, verify the new build, public complaint CORS (paired admin PR branch `phase15b-cloudflare-complaints`), private backup status, existing real delivery/rate data and mobile PWA. After verification, retire only the old storefront's live order path while retaining the source/backup on GitHub.
 
 ## Cutover dependency checklist (separate reviewed changes)
 - Public: register-config.js, tracking-config.js, customer-complaint.js, pwa.js, notifications.js: exact approved origin/path rules and preview denial. Preserve production endpoints; do not switch the TEST environment to production.

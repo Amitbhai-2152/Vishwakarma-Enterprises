@@ -1,10 +1,21 @@
-// Isolated review build. No source files or live configuration are changed.
+// Review by default. Live output requires the explicit production CI switch. No source changes.
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.cloudflare-preview');
+const live = process.env.VE_CLOUDFLARE_LIVE === 'PUBLISH LIVE STOREFRONT' &&
+  process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'main';
+const oldOrigin = 'https://amitbhai-2152.github.io';
+const newOrigin = 'https://vishwakarma-enterprises.navodaya2152.workers.dev';
+const oldRoot = oldOrigin + '/Vishwakarma-Enterprises/';
+const newRoot = newOrigin + '/';
+const newAppId = live ? (process.env.VE_CLOUDFLARE_ONESIGNAL_APP_ID || '') : '';
+if (newAppId && (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(newAppId) ||
+  ['00000000-0000-0000-0000-000000000000','2bf9dc55-536d-4750-af42-7d2c1adca286'].includes(newAppId.toLowerCase()))) {
+  throw Error('A separate valid OneSignal app ID is required for the new origin');
+}
 const pages = ['index.html','products.html','product.html','cart.html','track.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html'];
 const images = ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg','app-icon-192.png','app-icon-512.png','app-icon-maskable.png','apple-touch-icon.png','product-placeholder.svg'];
 const files = [...pages, ...images.map(name => 'images/'+name), 'manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','intro/vishwakarma_enterprises_4k_intro_showcase.html','push/onesignal/OneSignalSDKWorker.js','data/catalogue-controls.json','data/delivery-settings.json','data/offers.json'];
@@ -27,12 +38,37 @@ if (existsSync(out)) {
   rmSync(out,{recursive:true});
 }
 mkdirSync(out,{recursive:true});
-writeFileSync(join(out,marker),'Generated review build; not production.\n');
+writeFileSync(join(out,marker),live?'Generated live build.\n':'Generated review build; not production.\n');
 for (const path of files) {
   const target = join(out,path);
   mkdirSync(dirname(target),{recursive:true});
   copyFileSync(join(root,path),target);
 }
+// Change origin gates ONLY in generated live output; the Github checkout remains unchanged.
+function edit(path, fn) {
+  const file=join(out,path),original=readFileSync(file,'utf8');
+  writeFileSync(file,fn(original));
+}
+function once(text, from, to) {
+  if(text.split(from).length!==2)throw Error('Origin migration target changed: '+from);
+  return text.replace(from,to);
+}
+if (live) {
+  edit('js/register-config.js',s=>once(once(s,oldOrigin,newOrigin),String.raw`/^\/Vishwakarma-Enterprises\/(?:cart\.html)?$/i.test(page.pathname)`, "page.pathname==='/cart.html'"));
+  edit('js/tracking-config.js',s=>once(once(s,oldOrigin,newOrigin),"const root='/Vishwakarma-Enterprises/';","const root='/';"));
+  edit('customer-complaint.js',s=>once(once(s,oldOrigin,newOrigin),String.raw`/^\/Vishwakarma-Enterprises\/complaint\.html$/i.test(location.pathname)`,"location.pathname==='/complaint.html'"));
+  edit('js/pwa.js',s=>once(once(s,oldOrigin,newOrigin),"root.pathname === '/Vishwakarma-Enterprises/'","root.pathname === '/'"));
+  edit('js/notifications.js',s=>{
+    s=once(once(s,oldOrigin,newOrigin),"root.pathname==='/Vishwakarma-Enterprises/'","root.pathname==='/'");
+    // No SDK or browser prompt until an owner-configured separate app ID is available.
+    return once(s,"production:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,appId:'2bf9dc55-536d-4750-af42-7d2c1adca286'}",
+      "production:{enabled:"+Boolean(newAppId)+",freePlanConfirmed:"+Boolean(newAppId)+",privacyReviewed:"+Boolean(newAppId)+",appId:"+JSON.stringify(newAppId)+"}");
+  });
+  for (const page of ['index.html','products.html'])edit(page,s=>s.replaceAll(oldRoot,newRoot));
+  edit('index.html',s=>once(s,'rel="canonical" href="'+newRoot+'"','rel="canonical" href="'+newRoot+'index.html"'));
+  writeFileSync(join(out,'sitemap.xml'),readFileSync(join(root,'sitemap.xml'),'utf8').replaceAll(oldRoot,newRoot).replace('<loc>'+newRoot+'</loc>','<loc>'+newRoot+'index.html</loc>'));
+  writeFileSync(join(out,'robots.txt'),'User-agent: *\nAllow: /\nSitemap: '+newRoot+'sitemap.xml\n');
+} else {
 // Deactivate store actions only in the generated review copy, not source data.
 const controlsFile = join(out,'data/catalogue-controls.json');
 const controls = JSON.parse(readFileSync(controlsFile,'utf8'));
@@ -47,14 +83,14 @@ for (const path of pages) {
   writeFileSync(file,html.replace(/<body(?:\s[^>]*)?>/i,tag=>tag+banner));
 }
 writeFileSync(join(out,'robots.txt'),'User-agent: *\nDisallow: /\n');
+}
 writeFileSync(join(out,'_headers'),`/*
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), microphone=(), camera=()
-  X-Robots-Tag: noindex, nofollow
-  Cache-Control: no-store, must-revalidate
+  ${live?'':'X-Robots-Tag: noindex, nofollow\n  '}Cache-Control: no-store, must-revalidate
 `);
 writeFileSync(join(out,'_redirects'),'/ /index.html 302\n');
 writeFileSync(join(out,'.assetsignore'),marker+'\n');
-console.log('Review-only deployment prepared: '+files.length+' assets; checkout disabled; source untouched.');
+console.log((live?'Live output prepared for the exact approved host':'Review-only deployment prepared; checkout disabled')+': '+files.length+' assets; source untouched.');

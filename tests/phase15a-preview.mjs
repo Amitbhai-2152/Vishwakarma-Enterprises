@@ -8,7 +8,7 @@ const base = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fixture = mkdtempSync(join(tmpdir(),'ve-preview-'));
 try {
   for (const path of ['js','css','data','intro','push','images']) cpSync(join(base,path),join(fixture,path),{recursive:true});
-  for (const path of ['index.html','products.html','product.html','cart.html','track.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js']) copyFileSync(join(base,path),join(fixture,path));
+  for (const path of ['index.html','products.html','product.html','cart.html','track.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
   // Fixture-only stand-ins for assets not present in a text-only audit checkout.
   for (const name of ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
     const file=join(fixture,'images',name);
@@ -17,7 +17,8 @@ try {
   mkdirSync(join(fixture,'scripts'));copyFileSync(join(base,'scripts/build-cloudflare-preview.mjs'),join(fixture,'scripts/build-cloudflare-preview.mjs'));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   const original=readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8');
-  const run=()=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8'});
+  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
+  const run=(extra={})=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8',env:{...env,...extra}});
   const out=join(fixture,'.cloudflare-preview');
   assert.equal(run().status,0);
   assert.equal(run().status,0,'repeat build should be safe');
@@ -29,6 +30,32 @@ try {
   assert.match(readFileSync(join(out,'_redirects'),'utf8'),/^\/ \/index\.html 302/);
   for(const path of ['private-secret.txt','register-demo.html','apps-script','tests','scripts','sitemap.xml']) assert.equal(existsSync(join(out,path)),false,path);
   for(const path of ['js/register-config.js','js/tracking-config.js','js/notifications.js','customer-complaint.js']) assert.equal(readFileSync(join(out,path),'utf8'),readFileSync(join(fixture,path),'utf8'));
+  const live={VE_CLOUDFLARE_LIVE:'PUBLISH LIVE STOREFRONT',WORKERS_CI:'1',WORKERS_CI_BRANCH:'main'};
+  assert.equal(run({...live,WORKERS_CI_BRANCH:'review'}).status,0);
+  assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  assert.equal(run({...live,WORKERS_CI:''}).status,0);
+  assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  const result=run(live);assert.equal(result.status,0,result.stderr);
+  assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
+  assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  assert.doesNotMatch(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag/);
+  assert.match(readFileSync(join(out,'sitemap.xml'),'utf8'),/vishwakarma-enterprises.navodaya2152.workers.dev/);
+  assert.match(readFileSync(join(out,'js/notifications.js'),'utf8'),/production:\{enabled:false/);
+  const loadModule=async path=>import('data:text/javascript;base64,'+Buffer.from(readFileSync(join(out,path),'utf8')).toString('base64'));
+  const reg=await loadModule('js/register-config.js'),track=await loadModule('js/tracking-config.js');
+  const origin='https://vishwakarma-enterprises.navodaya2152.workers.dev';
+  assert.equal(reg.isProductionRegisterPage(new URL(origin+'/cart.html')),true);
+  assert.equal(track.productionPage(new URL(origin+'/track.html'),'track'),true);
+  for(const base of ['https://preview-vishwakarma-enterprises.navodaya2152.workers.dev','https://amitbhai-2152.github.io','https://vishwakarma-enterprises-test.netlify.app']) {
+    assert.equal(reg.isProductionRegisterPage(new URL(base+'/cart.html')),false);
+    assert.equal(track.productionPage(new URL(base+'/track.html'),'track'),false);
+  }
+  assert.equal(track.productionPage(new URL(origin+'/track.html?test=1'),'track'),false);
+  assert.notEqual(run({...live,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'2bf9dc55-536d-4750-af42-7d2c1adca286'}).status,0);
+  assert.equal(run({...live,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'12345678-1234-1234-1234-123456789abc'}).status,0);
+  assert.match(readFileSync(join(out,'js/notifications.js'),'utf8'),/production:\{enabled:true/);
+  assert.equal(run().status,0);
+  assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   rmSync(join(fixture,'images/logo.png'));
   assert.notEqual(run().status,0,'missing asset must fail before deploy');
   console.log('PASS review build, isolation, repeat build, source preservation, missing asset guard');
