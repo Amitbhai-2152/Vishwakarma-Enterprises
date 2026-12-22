@@ -274,9 +274,9 @@ function trackingPanel(){
   const ref=estimate.number,entry=trackingStore.read(ref),job=trackingJobs.get(ref);
   const ready=entry?.state==='ready',pending=!!job;
   return `<div id="tracking-panel" class="tracking-panel" data-state="${ready?'ready':'pending'}" aria-live="polite">
-    <strong>${ready?icon('check')+t('मेरा ऑर्डर तैयार है','Tracking link ready'):pending?'<span class="tracking-dot" aria-hidden="true"></span>'+t('ट्रैकिंग लिंक बन रहा है…','Preparing tracking link…'):t('ट्रैकिंग लिंक','Tracking link')}</strong>
-    <p>${ready?t('इस फोन से बिना खाते के ऑर्डर की स्थिति देखें।','Check status from this device without an account.'):pending?t('आपकी पर्ची दर्ज हो चुकी है। लिंक अलग से तैयार हो रहा है।','Your estimate is registered. Tracking is being prepared separately.'):t('पर्ची दर्ज है। लिंक के लिए दोबारा कोशिश करें।','Your estimate is registered. Retry the tracking link separately.')}</p>
-    ${ready?`<button class="primary" data-track-open>${t('मेरा ऑर्डर देखें','View my order')}${icon('next')}</button>`:`<button class="plain" data-track-retry ${pending?'disabled':''}>${t('लिंक फिर बनाएँ','Retry tracking link')}</button>`}
+    <strong>${ready?icon('check')+t('आपका अनुरोध दर्ज है','Your request is registered'):pending?'<span class="tracking-dot" aria-hidden="true"></span>'+t('ट्रैकिंग लिंक बन रहा है…','Preparing tracking link…'):t('ट्रैकिंग लिंक','Tracking link')}</strong>
+    <p>${ready?t('WhatsApp पर संदेश भेजें। दुकान की पुष्टि और डिलीवरी की स्थिति मेरे ऑर्डर में देखें।','Send your WhatsApp message. Follow shop confirmation and delivery updates in My orders.'):pending?t('आपकी पर्ची दर्ज हो चुकी है। लिंक अलग से तैयार हो रहा है।','Your estimate is registered. Tracking is being prepared separately.'):t('पर्ची दर्ज है। लिंक के लिए दोबारा कोशिश करें।','Your estimate is registered. Retry the tracking link separately.')}</p>
+    ${ready?`<button class="primary" data-track-open>${t('ऑर्डर की स्थिति देखें','Track my order')}${icon('next')}</button>`:`<button class="plain" data-track-retry ${pending?'disabled':''}>${t('लिंक फिर बनाएँ','Retry tracking link')}</button>`}
   </div>`;
 }
 function updateTrackingPanel(ref){

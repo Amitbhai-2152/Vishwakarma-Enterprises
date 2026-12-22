@@ -214,3 +214,31 @@ body{background:radial-gradient(ellipse at 50% 0,#e6eef6 0,transparent 440px),va
 @media(max-width:780px){.hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(130px,40%)}}
 @media(max-width:440px){.hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr);gap:4px}.order-scene{width:min(100%,240px);height:112px;justify-self:center;margin:0}.hero-story .hero-copy{order:1}}
 @media(prefers-reduced-motion:reduce){.order-scene{display:none!important}.hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr)}}
+
+/* Phase 16A: mobile-first order centre. No new assets or continuous animation. */
+.order-nav{padding-top:20px;display:flex;align-items:center}
+.shop-home{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--blue);font-weight:680;font-size:14px}
+.shop-home span:first-child{font-size:29px;line-height:.7}
+.intro{padding-top:8px;padding-bottom:22px}.intro h1{font-size:clamp(30px,4.5vw,42px);letter-spacing:-.04em}
+.saved-page{display:grid;gap:18px}.saved-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.saved-heading h2{font-size:20px;color:var(--navy)}.saved-heading p{font-size:14px;color:var(--muted);max-width:52ch;margin-top:5px}
+.saved-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:16px}
+.saved-card{padding:20px;background:#fff;border:1px solid var(--line);border-radius:20px;display:grid;gap:12px;box-shadow:0 4px 14px #163b590c;min-width:0}
+.saved-card:first-child{border-color:#adc7df}.saved-card-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.saved-card-header strong{display:block;font-size:21px;font-weight:780;color:var(--navy);overflow-wrap:anywhere;letter-spacing:.01em}
+.saved-kicker{font-size:12px;color:var(--muted);font-weight:650;margin-bottom:4px}
+.recent-badge{background:#e8eff7;color:#264d72;font-size:12px;border-radius:999px;padding:5px 9px;font-weight:650;flex:none}
+.saved-state{border-radius:10px;background:#eef4f9;padding:9px 11px;color:#244d75;font-size:14px;font-weight:650}
+.saved-state[data-state=pending],.saved-state[data-state=expired]{background:#fff5dc;color:#75470d}
+.saved-date{font-size:13px;color:var(--muted)}
+.saved-forget{background:transparent;border:0;padding:8px;min-height:44px;color:var(--muted);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.saved-empty{grid-column:1/-1;text-align:center;display:grid;justify-items:center;gap:12px;padding:40px 22px}.saved-empty h3{font-size:24px;color:var(--navy)}.saved-empty p{max-width:38ch}
+.hero-footer .checked-label{color:#f2f6f9;font-size:12px;margin-top:7px;line-height:1.5}
+.next-action{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:grid;gap:13px;box-shadow:0 4px 14px #163b590a}
+.next-action h2{font-size:17px;color:var(--navy);margin-bottom:4px}.next-action p{font-size:15px;color:var(--muted);line-height:1.6}.next-action .btn{justify-self:start}
+.stale-notice{border:1px solid #dfc786;background:#fff5dc;color:#6c4811;font-size:14px;padding:13px 15px;border-radius:14px;line-height:1.6}
+.help .btn+.btn{margin-top:9px}
+.status-card{min-height:0}.step{padding-bottom:18px}.step.pending .step-dot{border-style:dashed}.step.pending p{color:#647789}
+@media(max-width:600px){.order-nav{padding-top:8px}.intro{padding:4px 0 17px}.saved-heading{align-items:flex-start}.saved-heading>.btn{font-size:13px;flex:none;max-width:118px}.saved-heading h2{font-size:18px}.saved-heading p{font-size:13px}.saved-card{padding:17px}.saved-grid{gap:12px}.next-action{padding:16px}.next-action .btn{width:100%}.hero-story:has(.order-scene:not([hidden])){grid-template-columns:1fr minmax(86px,31%)}.hero-story .hero-copy{order:0}.order-scene{width:100%;height:auto;aspect-ratio:300/155}.hero-copy h2{font-size:clamp(23px,6vw,30px)}}
+@media(max-width:360px){.hero-story:has(.order-scene:not([hidden])){grid-template-columns:1fr}.order-scene{width:128px;justify-self:end}.saved-heading{flex-wrap:wrap}.saved-heading>.btn{max-width:none}.saved-card-header{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.saved-card,.next-action{animation:none!important;transition:none!important}}

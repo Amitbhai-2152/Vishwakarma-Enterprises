@@ -2,6 +2,12 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — Phase 16A: customer order centre
+- Redesign the public My orders list, saved-link cards, empty state, order detail hierarchy, truthful next-action guidance, shop call, checked time and mobile layout. Preserve the real registered/confirmed/pickup/dispatched/completed/cancelled states, existing private-token storage and exact backend response contract.
+- Keep last successfully retrieved status during transient connection errors, clearly label stale/offline data, clear the order on explicit unavailable responses, resume on reconnect and retain existing visible-only polling. No new network requests for the saved list.
+- Verification: offline UI regression, client transport, checkout deadline, release and PWA safety tests passed. Visual browser inspection and physical-device verification remain pending.
+- Clarify the post-registration tracking panel; no checkout submission, WhatsApp redirect, pricing, order, spreadsheet, admin, API or data changes. Bump public asset and installed app release metadata. Rollback: revert this reviewed patch without removing private links or changing order data.
+
 ## Unreleased — 2026-12-22 — Phase 15C: web push subscription repair
 - Fix explicitly requested web push enrollment when browser permission is granted and the SDK reports opted-in but has no push token. Request provider registration before opting in; require permission, token and confirmed subscription ID before displaying success. Preserve consent, opt-out, origin isolation and worker scope.
 - Owner confirmed the laptop subscribed after the manual SDK registration call. Regression mocks cover missing token, registration refusal, existing token, delayed ID and no registration from stop. Physical-device verification of the deployed patch remains pending.
