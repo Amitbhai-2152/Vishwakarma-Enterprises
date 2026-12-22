@@ -14,27 +14,27 @@ const testOn="test:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,app
 const enabled=original.replace(prodOff,prodOn).replace(testOff,testOn);
 const home=read('index.html');
 assert(home.includes('id="ve-push-settings" class="ve-push-settings" aria-labelledby="ve-push-title" hidden'));
-assert(home.includes('src="js/notifications.js?v=phase14c1"'));
+assert(home.includes('src="js/notifications.js?v=phase14d1"'));
 for(const path of ['products.html','product.html','cart.html','track.html','complaint.html','privacy.html','terms.html','delivery.html','returns.html','offline.html'])assert(!read(path).includes('js/notifications.js'));
 assert(!read('service-worker.js').includes('OneSignal'));
 assert.equal(read('push/onesignal/OneSignalSDKWorker.js').trim().split('\n').at(-1),'importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");');
-assert(!/\b(?:localStorage|sessionStorage|indexedDB|fetch)\b/.test(original));
+assert(!/\b(?:sessionStorage|indexedDB|fetch)\b/.test(original));assert(original.includes("'ve-push-prompt:'+root.pathname"));assert(home.includes('href="privacy.html#section-8"'));assert(!home.includes('data-push="provider"'));
 assert(!/\b(?:addEmail|addSms|login|trackEvent|addTag|sendOutcome)\s*\(/.test(original));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-function simulate({code=original,root='https://amitbhai-2152.github.io/Vishwakarma-Enterprises/',page='',secure=true,online=true,supported=true,lang='hi',denied=false,granted=false,permissionResult='granted',providerSupport=true,initFail=false,optOutFail=false,optInFail=false,existing=false}={}){
- const nodes=Object.fromEntries(['title','desc','provider','policy','allow','stop','status','test'].map(key=>[key,{hidden:key==='stop',disabled:false,textContent:'',events:{},addEventListener(name,fn){this.events[name]=fn}}]));
- const section={hidden:true,querySelector(sel){return nodes[sel.match(/"([^"]+)"/)[1]]}};
+function simulate({code=original,root='https://amitbhai-2152.github.io/Vishwakarma-Enterprises/',page='',secure=true,online=true,supported=true,lang='hi',denied=false,granted=false,permissionResult='granted',providerSupport=true,initFail=false,optOutFail=false,optInFail=false,existing=false,storage=new Map(),storageFail=false,overlay=false}={}){
+ const nodes=Object.fromEntries(['title','desc','policy','allow','stop','dismiss','status','test'].map(key=>[key,{hidden:key==='stop',disabled:false,textContent:'',events:{},addEventListener(name,fn){this.events[name]=fn}}]));
+ const section={hidden:true,dataset:{},querySelector(sel){return nodes[sel.match(/"([^"]+)"/)[1]]}};
  const added=[],calls=[],listeners={},timers=new Map();let nextTimer=0,mutate;
  const u=new URL(page,root);
- const window={isSecureContext:secure,Notification:supported?{permission:denied?'denied':granted?'granted':'default',requestPermission(){calls.push(['permission']);this.permission=permissionResult;return Promise.resolve(permissionResult)}}:undefined,PushManager:supported?function(){}:undefined,addEventListener(name,fn){listeners[name]=fn}};
+ const window={localStorage:{getItem(k){if(storageFail)throw Error('disabled');return storage.get(k)??null},setItem(k,v){if(storageFail)throw Error('disabled');storage.set(k,v)}},isSecureContext:secure,Notification:supported?{permission:denied?'denied':granted?'granted':'default',requestPermission(){calls.push(['permission']);this.permission=permissionResult;return Promise.resolve(permissionResult)}}:undefined,PushManager:supported?function(){}:undefined,addEventListener(name,fn){listeners[name]=fn}};
  if(existing)window.OneSignalDeferred=[];
  const navigator={onLine:online,serviceWorker:supported?{}:undefined};
- const document={currentScript:{src:new URL('js/notifications.js',root).href},documentElement:{lang},getElementById(){return section},head:{appendChild(tag){added.push(tag)}},createElement(){return {} }};
+ const document={currentScript:{src:new URL('js/notifications.js',root).href},documentElement:{lang},getElementById(id){return id==='ve-push-settings'?section:id==='ve-intro-overlay'?{hidden:!overlay}:null},head:{appendChild(tag){added.push(tag)}},createElement(){return {} }};
  const subscription={id:null,optedIn:false,addEventListener(n,fn){listeners[n]=fn},optIn(){calls.push(['optIn']);if(optInFail)throw Error('gesture required');window.Notification.permission='granted';SDK.Notifications.permission=true;this.optedIn=true;this.id='mock';listeners.change?.();},optOut(){calls.push(['optOut']);if(optOutFail)throw Error('failure');this.optedIn=false;listeners.change?.();}};
  const SDK={setConsentRequired(v){calls.push(['required',v]);},setConsentGiven(v){calls.push(['consent',v]);},init:async opts=>{calls.push(['init',opts]);if(initFail)throw Error('failed')},Notifications:{permission:false,isPushSupported:()=>providerSupport,addEventListener(n,fn){listeners[n]=fn}},User:{PushSubscription:subscription}};
  const context={window,document,navigator,location:{origin:u.origin,pathname:u.pathname},URL,MutationObserver:class{constructor(fn){mutate=fn}observe(){}},setTimeout(fn){timers.set(++nextTimer,fn);return nextTimer},clearTimeout(id){timers.delete(id)}};
  vm.runInNewContext(code,context);
- return {nodes,section,added,calls,window,navigator,document,SDK,listeners,timers,context,language(v){document.documentElement.lang=v;mutate?.();},
+ return {nodes,section,added,calls,storage,runTimer(){const first=timers.entries().next().value;if(first){timers.delete(first[0]);first[1]();}},window,navigator,document,SDK,listeners,timers,context,language(v){document.documentElement.lang=v;mutate?.();},
  async connect(key='allow'){await nodes[key].events.click?.();await settle();if(added.length)await window.OneSignalDeferred[0](SDK);await settle();},
  async click(key){await nodes[key].events.click?.();await settle();}};
 }
@@ -74,4 +74,9 @@ const refused=simulate({code:enabled,permissionResult:'denied',lang:'en'});await
 const returning=simulate({code:enabled,granted:true});assert(!returning.nodes.stop.hidden);await returning.connect('stop');assert(!returning.calls.some(c=>c[0]==='permission'||c[0]==='optIn'));assert(returning.calls.some(c=>c[0]==='optOut'));assert(returning.nodes.stop.hidden);
 const gesture=simulate({code:enabled,optInFail:true,lang:'en'});await gesture.connect();assert(!gesture.nodes.allow.disabled);assert.match(gesture.nodes.status.textContent,/Tap enable again/);assert.equal(gesture.added.length,1);
 assert(!home.includes('data-push="connect"'));
-console.log('PASS: one-click native permission, deferred SDK, dismiss-and-retry, denied guidance, returning-user opt-out, gesture fallback, TEST isolation and original push worker safeguards.');
+const invitation=simulate({code:enabled,lang:'en'});assert.equal(invitation.section.dataset.popup,'false');invitation.runTimer();assert.equal(invitation.section.dataset.popup,'true');assert(!invitation.nodes.dismiss.hidden);assert.equal(invitation.added.length,0);assert.equal(invitation.calls.length,0);assert.equal(invitation.nodes.dismiss.textContent,'Not now');await invitation.click('dismiss');assert.equal(invitation.section.dataset.popup,'false');assert(!invitation.section.hidden);assert(!invitation.nodes.allow.hidden);
+const repeat=simulate({code:enabled,storage:invitation.storage});repeat.runTimer();assert.equal(repeat.section.dataset.popup,'false');assert(!repeat.section.hidden);
+for(const opts of [{granted:true},{denied:true},{online:false},{supported:false},{storageFail:true},{overlay:true}]){const a=simulate({code:enabled,...opts});a.runTimer();assert.equal(a.section.dataset.popup,'false');assert.equal(a.added.length,0);assert.equal(a.calls.length,0);}
+const popupDismiss=simulate({code:enabled,permissionResult:'default'});popupDismiss.runTimer();await popupDismiss.connect();assert.equal(popupDismiss.section.dataset.popup,'false');assert(!popupDismiss.nodes.allow.disabled);assert.equal(popupDismiss.added.length,0);
+const expired=simulate({code:enabled,storage:new Map([['ve-push-prompt:/Vishwakarma-Enterprises/',String(Date.now()-8*86400000)]])});expired.runTimer();assert.equal(expired.section.dataset.popup,'true');
+console.log('PASS: compact seven-day invitation, no auto permission or SDK, dismissible with inline fallback; existing enable, opt-out, TEST and worker safeguards.');
