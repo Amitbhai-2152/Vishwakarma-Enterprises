@@ -1,8 +1,19 @@
 {
   "schemaVersion": 1,
-  "enabled": false,
+  "enabled": true,
   "unknownVillage": "request",
-  "freeDeliveryEnabled": false,
-  "freeDeliveryMinPaise": null,
-  "villages": []
+  "freeDeliveryEnabled": true,
+  "freeDeliveryMinPaise": 200000,
+  "villages": [
+    {
+      "id": "v-67c090439f56450096190333a27ff454",
+      "nameEn": "Fictional TEST village",
+      "nameHi": "काल्पनिक गाँव",
+      "pin": "123456",
+      "available": true,
+      "pricing": "fixed",
+      "feePaise": 5000,
+      "minPaise": 0
+    }
+  ]
 }
