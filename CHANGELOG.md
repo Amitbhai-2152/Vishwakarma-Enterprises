@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — TEST Cloudflare preview build compatibility
+- Cloudflare check on TEST PR #36 failed; the TEST branch lacked the configured build script and Wrangler preview block. Add a separate TEST-only build producing an inert informational page with no storefront, scripts, checkout, tracking, notifications, customer assets or production activation. Existing Netlify TEST deployment remains authoritative.
+- Verification: local mock build passes for TEST/review branches even with a live flag, rejects main/missing CI branch, refuses unrelated output directories, and verifies the preview asset allowlist. External Cloudflare preview result remains pending. No Worker settings, production branch files, register, data or credentials changed. Rollback: revert this follow-up on TEST.
+
 ## Unreleased — 2026-12-22 — Phase 16A TEST synchronization
 - Port reviewed My Orders UI and reliable refresh recovery from production PR #35 to the isolated TEST branch. Preserve fictional registration, TEST tracking endpoints and existing safety banner; disable calling and use TEST-specific fulfilment copy. Checkout changes only the tracking panel wording and cache version.
 - Add TEST-only, explicit browsing-page release checks (release 2026.12.22-test-16a.1) on the canonical TEST origin; never on production, previews, checkout, or tracking, never clear saved data or force reload. Existing disabled PWA installation/offline policy remains unchanged.
