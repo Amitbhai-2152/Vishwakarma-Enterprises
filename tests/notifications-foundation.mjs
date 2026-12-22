@@ -2,17 +2,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 const read=path=>fs.readFileSync(new URL('../'+path,import.meta.url),'utf8');
-const original=read('js/notifications.js');
+const source=read('js/notifications.js');
 const prodOff="production:{enabled:false,freePlanConfirmed:false,privacyReviewed:false,appId:''}";
 const testOff="test:{enabled:false,freePlanConfirmed:false,privacyReviewed:false,appId:''}";
-assert(original.includes(prodOff)&&original.includes(testOff),'Both provider deployments must remain disabled in foundation');
+const prodLive="production:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,appId:'2bf9dc55-536d-4750-af42-7d2c1adca286'}";
+assert(source.includes(prodLive)&&source.includes(testOff),'Reviewed production ID enabled; TEST remains disabled');
+const original=source.replace(prodLive,prodOff);
 const prodId='11111111-1111-4111-8111-111111111111',testId='22222222-2222-4222-8222-222222222222';
 const prodOn="production:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,appId:'"+prodId+"'}";
 const testOn="test:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,appId:'"+testId+"'}";
 const enabled=original.replace(prodOff,prodOn).replace(testOff,testOn);
 const home=read('index.html');
 assert(home.includes('id="ve-push-settings" class="ve-push-settings" aria-labelledby="ve-push-title" hidden'));
-assert(home.includes('src="js/notifications.js?v=phase14a1"'));
+assert(home.includes('src="js/notifications.js?v=phase14b1"'));
 for(const path of ['products.html','product.html','cart.html','track.html','complaint.html','privacy.html','terms.html','delivery.html','returns.html','offline.html'])assert(!read(path).includes('js/notifications.js'));
 assert(!read('service-worker.js').includes('OneSignal'));
 assert.equal(read('push/onesignal/OneSignalSDKWorker.js').trim().split('\n').at(-1),'importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");');
@@ -39,6 +41,9 @@ function simulate({code=original,root='https://amitbhai-2152.github.io/Vishwakar
 for(const opts of [{},{root:'https://vishwakarma-enterprises-test.netlify.app/'},{code:enabled,root:'https://raw.githack.com/'},{code:enabled,root:'https://deploy-preview-1--vishwakarma-enterprises-test.netlify.app/'},{code:enabled,page:'products.html'},{code:enabled,page:'cart.html'},{code:enabled,page:'/other/'},{code:enabled,secure:false},{code:enabled.replace("freePlanConfirmed:true","freePlanConfirmed:false")},{code:enabled.replace("privacyReviewed:true","privacyReviewed:false")},{code:enabled.replace(prodId,'bad')},{code:enabled.replace(testId,prodId)}]){
  const x=simulate(opts);assert(x.section.hidden);await x.connect();assert.equal(x.added.length,0);assert.equal(x.calls.length,0);
 }
+const live=simulate({code:source});assert(!live.section.hidden);assert.equal(live.added.length,0);await live.connect();assert.equal(live.calls[2][1].appId,'2bf9dc55-536d-4750-af42-7d2c1adca286');
+const liveTest=simulate({code:source,root:'https://vishwakarma-enterprises-test.netlify.app/'});assert(liveTest.section.hidden);await liveTest.connect();assert.equal(liveTest.added.length,0);
+assert(read('privacy.html').includes('Optional shop and offer notifications'));
 const x=simulate({code:enabled});assert(!x.section.hidden);assert.equal(x.added.length,0);assert.equal(x.calls.length,0);assert(x.nodes.allow.hidden);assert(x.nodes.test.hidden);
 await x.connect();assert.equal(x.added.length,1);assert.equal(x.added[0].src,'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js');
 assert.deepEqual(x.calls.map(c=>c[0]),['required','consent','init']);
@@ -62,4 +67,4 @@ const optFail=simulate({code:enabled,optOutFail:true});await optFail.connect();a
 const stale=simulate({code:enabled});stale.nodes.connect.events.click();for(const timer of stale.timers.values())timer();await stale.window.OneSignalDeferred[0](stale.SDK);assert.equal(stale.calls.length,0,'expired script cannot initialize late');
 const collision=simulate({code:enabled,existing:true});await collision.connect();assert.equal(collision.added.length,0);
 const moved=simulate({code:enabled});await moved.connect();moved.context.location.pathname='/Vishwakarma-Enterprises/cart.html';await moved.click('allow');assert(!moved.calls.some(c=>c[0]==='optIn'));
-console.log('PASS: disabled defaults, exact environment/home scope, cost/privacy gates, distinct IDs, explicit SDK connection and separate opt-in, unsubscribe, denied/offline, no auto prompts, scoped worker, provider errors and late SDK guard.');
+console.log('PASS: reviewed production activation, disabled TEST, exact environment/home scope, cost/privacy gates, distinct IDs, explicit SDK connection and separate opt-in, unsubscribe, denied/offline, no auto prompts, scoped worker, provider errors and late SDK guard.');
