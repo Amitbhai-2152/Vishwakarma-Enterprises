@@ -7,6 +7,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.cloudflare-preview');
 const live = process.env.VE_CLOUDFLARE_LIVE === 'PUBLISH LIVE STOREFRONT' &&
   process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'main';
+// Log statuses only, never environment values or credentials.
+console.log('Activation checks: switch='+(!Object.hasOwn(process.env,'VE_CLOUDFLARE_LIVE')?'MISSING':process.env.VE_CLOUDFLARE_LIVE==='PUBLISH LIVE STOREFRONT'?'MATCH':'MISMATCH')+'; Cloudflare CI='+(process.env.WORKERS_CI==='1'?'MATCH':'MISSING_OR_MISMATCH')+'; main branch='+(process.env.WORKERS_CI_BRANCH==='main'?'MATCH':'MISSING_OR_MISMATCH'));
 const oldOrigin = 'https://amitbhai-2152.github.io';
 const newOrigin = 'https://vishwakarma-enterprises.navodaya2152.workers.dev';
 const oldRoot = oldOrigin + '/Vishwakarma-Enterprises/';
