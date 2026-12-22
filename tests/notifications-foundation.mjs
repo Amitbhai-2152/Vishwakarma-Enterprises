@@ -14,57 +14,64 @@ const testOn="test:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,app
 const enabled=original.replace(prodOff,prodOn).replace(testOff,testOn);
 const home=read('index.html');
 assert(home.includes('id="ve-push-settings" class="ve-push-settings" aria-labelledby="ve-push-title" hidden'));
-assert(home.includes('src="js/notifications.js?v=phase14b1"'));
+assert(home.includes('src="js/notifications.js?v=phase14c1"'));
 for(const path of ['products.html','product.html','cart.html','track.html','complaint.html','privacy.html','terms.html','delivery.html','returns.html','offline.html'])assert(!read(path).includes('js/notifications.js'));
 assert(!read('service-worker.js').includes('OneSignal'));
 assert.equal(read('push/onesignal/OneSignalSDKWorker.js').trim().split('\n').at(-1),'importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");');
 assert(!/\b(?:localStorage|sessionStorage|indexedDB|fetch)\b/.test(original));
 assert(!/\b(?:addEmail|addSms|login|trackEvent|addTag|sendOutcome)\s*\(/.test(original));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-function simulate({code=original,root='https://amitbhai-2152.github.io/Vishwakarma-Enterprises/',page='',secure=true,online=true,supported=true,lang='hi',denied=false,providerSupport=true,initFail=false,optOutFail=false,existing=false}={}){
- const nodes=Object.fromEntries(['title','desc','provider','policy','connect','allow','stop','status','test'].map(key=>[key,{hidden:key==='allow'||key==='stop',disabled:false,textContent:'',events:{},addEventListener(name,fn){this.events[name]=fn}}]));
+function simulate({code=original,root='https://amitbhai-2152.github.io/Vishwakarma-Enterprises/',page='',secure=true,online=true,supported=true,lang='hi',denied=false,granted=false,permissionResult='granted',providerSupport=true,initFail=false,optOutFail=false,optInFail=false,existing=false}={}){
+ const nodes=Object.fromEntries(['title','desc','provider','policy','allow','stop','status','test'].map(key=>[key,{hidden:key==='stop',disabled:false,textContent:'',events:{},addEventListener(name,fn){this.events[name]=fn}}]));
  const section={hidden:true,querySelector(sel){return nodes[sel.match(/"([^"]+)"/)[1]]}};
  const added=[],calls=[],listeners={},timers=new Map();let nextTimer=0,mutate;
  const u=new URL(page,root);
- const window={isSecureContext:secure,Notification:supported?{permission:denied?'denied':'default'}:undefined,PushManager:supported?function(){}:undefined,addEventListener(name,fn){listeners[name]=fn}};
+ const window={isSecureContext:secure,Notification:supported?{permission:denied?'denied':granted?'granted':'default',requestPermission(){calls.push(['permission']);this.permission=permissionResult;return Promise.resolve(permissionResult)}}:undefined,PushManager:supported?function(){}:undefined,addEventListener(name,fn){listeners[name]=fn}};
  if(existing)window.OneSignalDeferred=[];
  const navigator={onLine:online,serviceWorker:supported?{}:undefined};
  const document={currentScript:{src:new URL('js/notifications.js',root).href},documentElement:{lang},getElementById(){return section},head:{appendChild(tag){added.push(tag)}},createElement(){return {} }};
- const subscription={id:null,optedIn:false,addEventListener(n,fn){listeners[n]=fn},optIn(){calls.push(['optIn']);window.Notification.permission='granted';SDK.Notifications.permission=true;this.optedIn=true;this.id='mock';listeners.change?.();},optOut(){calls.push(['optOut']);if(optOutFail)throw Error('failure');this.optedIn=false;listeners.change?.();}};
+ const subscription={id:null,optedIn:false,addEventListener(n,fn){listeners[n]=fn},optIn(){calls.push(['optIn']);if(optInFail)throw Error('gesture required');window.Notification.permission='granted';SDK.Notifications.permission=true;this.optedIn=true;this.id='mock';listeners.change?.();},optOut(){calls.push(['optOut']);if(optOutFail)throw Error('failure');this.optedIn=false;listeners.change?.();}};
  const SDK={setConsentRequired(v){calls.push(['required',v]);},setConsentGiven(v){calls.push(['consent',v]);},init:async opts=>{calls.push(['init',opts]);if(initFail)throw Error('failed')},Notifications:{permission:false,isPushSupported:()=>providerSupport,addEventListener(n,fn){listeners[n]=fn}},User:{PushSubscription:subscription}};
  const context={window,document,navigator,location:{origin:u.origin,pathname:u.pathname},URL,MutationObserver:class{constructor(fn){mutate=fn}observe(){}},setTimeout(fn){timers.set(++nextTimer,fn);return nextTimer},clearTimeout(id){timers.delete(id)}};
  vm.runInNewContext(code,context);
  return {nodes,section,added,calls,window,navigator,document,SDK,listeners,timers,context,language(v){document.documentElement.lang=v;mutate?.();},
- async connect(){nodes.connect.events.click?.();await settle();if(added.length)await window.OneSignalDeferred[0](SDK);await settle();},
+ async connect(key='allow'){await nodes[key].events.click?.();await settle();if(added.length)await window.OneSignalDeferred[0](SDK);await settle();},
  async click(key){await nodes[key].events.click?.();await settle();}};
 }
 for(const opts of [{},{root:'https://vishwakarma-enterprises-test.netlify.app/'},{code:enabled,root:'https://raw.githack.com/'},{code:enabled,root:'https://deploy-preview-1--vishwakarma-enterprises-test.netlify.app/'},{code:enabled,page:'products.html'},{code:enabled,page:'cart.html'},{code:enabled,page:'/other/'},{code:enabled,secure:false},{code:enabled.replace("freePlanConfirmed:true","freePlanConfirmed:false")},{code:enabled.replace("privacyReviewed:true","privacyReviewed:false")},{code:enabled.replace(prodId,'bad')},{code:enabled.replace(testId,prodId)}]){
  const x=simulate(opts);assert(x.section.hidden);await x.connect();assert.equal(x.added.length,0);assert.equal(x.calls.length,0);
 }
-const live=simulate({code:source});assert(!live.section.hidden);assert.equal(live.added.length,0);await live.connect();assert.equal(live.calls[2][1].appId,'2bf9dc55-536d-4750-af42-7d2c1adca286');
+const live=simulate({code:source});assert(!live.section.hidden);assert.equal(live.added.length,0);await live.connect();assert.equal(live.calls.find(c=>c[0]==='init')[1].appId,'2bf9dc55-536d-4750-af42-7d2c1adca286');
 const liveTest=simulate({code:source,root:'https://vishwakarma-enterprises-test.netlify.app/'});assert(liveTest.section.hidden);await liveTest.connect();assert.equal(liveTest.added.length,0);
 assert(read('privacy.html').includes('Optional shop and offer notifications'));
-const x=simulate({code:enabled});assert(!x.section.hidden);assert.equal(x.added.length,0);assert.equal(x.calls.length,0);assert(x.nodes.allow.hidden);assert(x.nodes.test.hidden);
+const x=simulate({code:enabled});assert(!x.section.hidden);assert.equal(x.added.length,0);assert.equal(x.calls.length,0);assert(!x.nodes.allow.hidden);assert(x.nodes.stop.hidden);assert(x.nodes.test.hidden);
 await x.connect();assert.equal(x.added.length,1);assert.equal(x.added[0].src,'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js');
-assert.deepEqual(x.calls.map(c=>c[0]),['required','consent','init']);
-const cfg=x.calls[2][1];
+assert.deepEqual(x.calls.map(c=>c[0]),['permission','required','consent','init','optIn']);
+const cfg=x.calls.find(c=>c[0]==='init')[1];
 assert.equal(cfg.appId,prodId);
 assert.equal(cfg.serviceWorkerPath,'Vishwakarma-Enterprises/push/onesignal/OneSignalSDKWorker.js');assert.equal(cfg.serviceWorkerParam.scope,'/Vishwakarma-Enterprises/push/onesignal/');
 assert.equal(cfg.requiresUserPrivacyConsent,true);assert.equal(cfg.autoResubscribe,false);assert.equal(cfg.notifyButton.enable,false);assert.equal(cfg.welcomeNotification.disable,true);assert.equal(cfg.promptOptions.slidedown.prompts[0].autoPrompt,false);
-assert(!x.nodes.allow.hidden);assert.equal(x.calls.filter(c=>c[0]==='optIn').length,0);
+assert(x.nodes.allow.hidden);assert(!x.nodes.stop.hidden);assert.equal(x.calls.filter(c=>c[0]==='optIn').length,1);
 x.language('en');assert.equal(x.nodes.allow.textContent,'Enable notifications');
-await x.click('allow');assert(x.nodes.allow.disabled);assert.match(x.nodes.status.textContent,/enabled on this browser/);assert.equal(x.calls.filter(c=>c[0]==='optIn').length,1);
+assert.match(x.nodes.status.textContent,/enabled on this browser/);assert.equal(x.calls.filter(c=>c[0]==='optIn').length,1);
 await x.click('stop');assert.match(x.nodes.status.textContent,/turned off/);assert.equal(x.calls.at(-1)[0],'consent');assert.equal(x.calls.at(-1)[1],false);
 await x.click('allow');assert.equal(x.calls.at(-2)[0],'consent');assert.equal(x.calls.at(-2)[1],true);assert.equal(x.calls.at(-1)[0],'optIn');
-const t=simulate({code:enabled,root:'https://vishwakarma-enterprises-test.netlify.app/'});await t.connect();assert(!t.nodes.test.hidden);assert.equal(t.calls[2][1].appId,testId);assert.equal(t.calls[2][1].serviceWorkerParam.scope,'/push/onesignal/');assert.equal(t.calls[2][1].serviceWorkerPath,'push/onesignal/OneSignalSDKWorker.js');
+const t=simulate({code:enabled,root:'https://vishwakarma-enterprises-test.netlify.app/'});await t.connect();assert(!t.nodes.test.hidden);assert.equal(t.calls.find(c=>c[0]==='init')[1].appId,testId);assert.equal(t.calls.find(c=>c[0]==='init')[1].serviceWorkerParam.scope,'/push/onesignal/');assert.equal(t.calls.find(c=>c[0]==='init')[1].serviceWorkerPath,'push/onesignal/OneSignalSDKWorker.js');
 for(const opts of [{online:false},{supported:false}]){
- const a=simulate({code:enabled,...opts});assert(a.nodes.connect.disabled);await a.connect();assert.equal(a.added.length,0);
+ const a=simulate({code:enabled,...opts});assert(a.nodes.allow.disabled);await a.connect();assert.equal(a.added.length,0);
 }
 const blocked=simulate({code:enabled,denied:true});await blocked.connect();assert(blocked.nodes.allow.disabled);await blocked.click('allow');assert.equal(blocked.calls.filter(c=>c[0]==='optIn').length,0);
-const failing=simulate({code:enabled,initFail:true});await failing.connect();assert(failing.nodes.connect.disabled);assert(failing.nodes.allow.hidden);assert(failing.nodes.status.textContent.length>0);
-const unsupported=simulate({code:enabled,providerSupport:false});await unsupported.connect();assert(unsupported.nodes.allow.hidden);
-const optFail=simulate({code:enabled,optOutFail:true});await optFail.connect();await optFail.click('allow');await optFail.click('stop');assert(optFail.nodes.allow.disabled);assert(!optFail.calls.some(c=>c[0]==='consent'&&c[1]===false));
-const stale=simulate({code:enabled});stale.nodes.connect.events.click();for(const timer of stale.timers.values())timer();await stale.window.OneSignalDeferred[0](stale.SDK);assert.equal(stale.calls.length,0,'expired script cannot initialize late');
+const failing=simulate({code:enabled,initFail:true});await failing.connect();assert(failing.nodes.allow.disabled);assert(failing.nodes.status.textContent.length>0);
+const unsupported=simulate({code:enabled,providerSupport:false});await unsupported.connect();assert(unsupported.nodes.allow.disabled);
+const optFail=simulate({code:enabled,optOutFail:true});await optFail.connect();await optFail.click('stop');assert(optFail.nodes.allow.disabled);assert(!optFail.calls.some(c=>c[0]==='consent'&&c[1]===false));
+const stale=simulate({code:enabled});await stale.click('allow');for(const timer of stale.timers.values())timer();await stale.window.OneSignalDeferred[0](stale.SDK);assert.deepEqual(stale.calls,[['permission']],'expired script cannot initialize late');
+const revoked=simulate({code:enabled});await revoked.click('allow');revoked.window.Notification.permission='denied';await revoked.window.OneSignalDeferred[0](revoked.SDK);assert.deepEqual(revoked.calls,[['permission']]);
 const collision=simulate({code:enabled,existing:true});await collision.connect();assert.equal(collision.added.length,0);
-const moved=simulate({code:enabled});await moved.connect();moved.context.location.pathname='/Vishwakarma-Enterprises/cart.html';await moved.click('allow');assert(!moved.calls.some(c=>c[0]==='optIn'));
-console.log('PASS: reviewed production activation, disabled TEST, exact environment/home scope, cost/privacy gates, distinct IDs, explicit SDK connection and separate opt-in, unsubscribe, denied/offline, no auto prompts, scoped worker, provider errors and late SDK guard.');
+const moved=simulate({code:enabled});await moved.click('allow');moved.context.location.pathname='/Vishwakarma-Enterprises/cart.html';await moved.window.OneSignalDeferred[0](moved.SDK);assert(!moved.calls.some(c=>c[0]==='optIn'));
+const dismissed=simulate({code:enabled,permissionResult:'default',lang:'en'});await dismissed.connect();assert.equal(dismissed.added.length,0);assert.deepEqual(dismissed.calls,[['permission']]);assert(!dismissed.nodes.allow.disabled);assert.match(dismissed.nodes.status.textContent,/dismissed/);
+dismissed.window.Notification.requestPermission=function(){dismissed.calls.push(['permission']);this.permission='granted';return Promise.resolve('granted')};await dismissed.connect();assert(dismissed.nodes.allow.hidden);assert.equal(dismissed.calls.filter(c=>c[0]==='optIn').length,1);
+const refused=simulate({code:enabled,permissionResult:'denied',lang:'en'});await refused.connect();assert.equal(refused.added.length,0);assert(refused.nodes.allow.disabled);assert.match(refused.nodes.status.textContent,/site settings/);
+const returning=simulate({code:enabled,granted:true});assert(!returning.nodes.stop.hidden);await returning.connect('stop');assert(!returning.calls.some(c=>c[0]==='permission'||c[0]==='optIn'));assert(returning.calls.some(c=>c[0]==='optOut'));assert(returning.nodes.stop.hidden);
+const gesture=simulate({code:enabled,optInFail:true,lang:'en'});await gesture.connect();assert(!gesture.nodes.allow.disabled);assert.match(gesture.nodes.status.textContent,/Tap enable again/);assert.equal(gesture.added.length,1);
+assert(!home.includes('data-push="connect"'));
+console.log('PASS: one-click native permission, deferred SDK, dismiss-and-retry, denied guidance, returning-user opt-out, gesture fallback, TEST isolation and original push worker safeguards.');
