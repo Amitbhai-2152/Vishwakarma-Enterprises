@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — Phase 15C: web push subscription repair
+- Fix explicitly requested web push enrollment when browser permission is granted and the SDK reports opted-in but has no push token. Request provider registration before opting in; require permission, token and confirmed subscription ID before displaying success. Preserve consent, opt-out, origin isolation and worker scope.
+- Owner confirmed the laptop subscribed after the manual SDK registration call. Regression mocks cover missing token, registration refusal, existing token, delayed ID and no registration from stop. Physical-device verification of the deployed patch remains pending.
+- Bump the installed app release and notification script cache version. No sender, pricing, order, catalogue, admin, storage or deployment configuration changes. Roll back by reverting this reviewed patch; existing provider subscriptions are not deleted.
+
 ## Unreleased — 2026-12-22 — production build activation diagnostics
 - Owner reported retry build #93a17465 remained review-only. Add status-only build log for the existing activation phrase, Cloudflare CI marker and main branch checks. No condition changed, no secrets printed, no source runtime or production data changes. Fresh main build follows owner review/merge.
 - Verification: local syntax check and fixture review/live isolation and rollback tests passed. Actual main build log and production verification pending. Rollback: revert this diagnostic-only PR.

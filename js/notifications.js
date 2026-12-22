@@ -1,4 +1,4 @@
-/* Phase 14D: voluntary promotional web push. No sender or billing integration. */
+/* Phase 15C: voluntary promotional web push. No sender or billing integration. */
 (() => {
   'use strict';
   const script=document.currentScript;
@@ -35,7 +35,7 @@
   const supported=()=>!!(typeof window.Notification?.requestPermission==='function' && window.PushManager && navigator.serviceWorker);
   const online=()=>navigator.onLine!==false;
   let SDK=null, starting=false, attempted=false, busy=false, state='', consent=false, broken=false;
-  const active=()=>!!(window.Notification?.permission==='granted' && SDK?.Notifications?.permission && SDK?.User?.PushSubscription?.optedIn && SDK?.User?.PushSubscription?.id);
+  const active=()=>!!(window.Notification?.permission==='granted' && SDK?.Notifications?.permission && SDK?.User?.PushSubscription?.optedIn && SDK?.User?.PushSubscription?.token && SDK?.User?.PushSubscription?.id && !SDK.User.PushSubscription.id.startsWith('local-'));
   const permission=()=>window.Notification?.permission;
   let popup=false, interacted=false;
   const promptKey='ve-push-prompt:'+root.pathname;
@@ -140,12 +140,22 @@
     if(!SDK || busy || broken || !online() || environment()!==env)return;
     if(enable && (active() || permission()!=='granted'))return;
     busy=true;state='';render();
-    let timer;
+    let timer, expired=false;
     try{
       if(enable && !consent){SDK.setConsentGiven(true);consent=true;}
-      // Native permission was granted before initialization. On browsers requiring another gesture, retain the enable control.
-      const action=enable?SDK.User.PushSubscription.optIn():SDK.User.PushSubscription.optOut();
-      await Promise.race([Promise.resolve(action),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),15000);})]);
+      const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('timeout'));},15000);});
+      const action=async()=>{
+        const subscription=SDK.User.PushSubscription;
+        if(!enable){await subscription.optOut();return;}
+        // Already-granted browser permission and optIn alone do not create a push token.
+        // Explicitly register missing tokens, only after the visitor chooses Enable.
+        if(!subscription.token){
+          const registered=await SDK.Notifications.requestPermission();
+          if(!registered || expired || environment()!==env || permission()!=='granted')throw Error('Registration not confirmed');
+        }
+        if(!subscription.optedIn)await subscription.optIn();
+      };
+      await Promise.race([action(),deadline]);
       if(!enable && SDK.User.PushSubscription.optedIn===false){
         // Stop SDK data collection after opting out. Existing provider records are not deleted.
         SDK.setConsentGiven(false);consent=false;state='stopped';
