@@ -48,3 +48,8 @@
   for = "/data/*"
   [headers.values]
     Cache-Control = "no-cache, must-revalidate"
+
+[[headers]]
+  for = "/app-release.json"
+  [headers.values]
+    Cache-Control = "no-store, must-revalidate"
