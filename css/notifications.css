@@ -1,0 +1,13 @@
+.ve-push-settings[hidden],.ve-push-settings [hidden]{display:none!important}
+.ve-push-settings{width:min(900px,94%);margin:16px auto 28px;padding:19px 22px;box-sizing:border-box;border:1px solid #dce2e9;border-radius:15px;background:#fff;color:#334155}
+.ve-push-settings h2{font-size:1.15rem;color:#24364f;margin:0 0 7px}
+.ve-push-settings p{margin:6px 0;line-height:1.65;font-size:.95rem}
+.ve-push-settings .ve-push-disclosure{font-size:.82rem;color:#525f70}
+.ve-push-disclosure a{font-weight:650;color:#174e91;text-decoration:underline}
+.ve-push-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ve-push-actions button{min-height:44px;padding:9px 14px;background:#fff;color:#25374f;border:1px solid #c2cfdd;border-radius:10px;font:inherit;font-weight:650;cursor:pointer}
+.ve-push-actions button[data-push=allow],.ve-push-actions button[data-push=connect]{background:#a91d1d;color:#fff;border-color:#a91d1d}
+.ve-push-actions button:disabled{opacity:.6;cursor:default}
+.ve-push-actions button:focus-visible{outline:3px solid #315d93;outline-offset:2px}
+.ve-push-settings [data-push=test]{color:#845500;font-weight:700}
+.ve-push-settings [data-push=status]:empty{display:none}
