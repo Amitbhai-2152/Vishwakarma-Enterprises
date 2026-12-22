@@ -6,8 +6,17 @@
 .ve-push-disclosure a{font-weight:650;color:#174e91;text-decoration:underline}
 .ve-push-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .ve-push-actions button{min-height:44px;padding:9px 14px;background:#fff;color:#25374f;border:1px solid #c2cfdd;border-radius:10px;font:inherit;font-weight:650;cursor:pointer}
-.ve-push-actions button[data-push=allow],.ve-push-actions button[data-push=connect]{background:#a91d1d;color:#fff;border-color:#a91d1d}
+.ve-push-actions button[data-push=allow]{background:#a91d1d;color:#fff;border-color:#a91d1d}
 .ve-push-actions button:disabled{opacity:.6;cursor:default}
 .ve-push-actions button:focus-visible{outline:3px solid #315d93;outline-offset:2px}
 .ve-push-settings [data-push=test]{color:#845500;font-weight:700}
 .ve-push-settings [data-push=status]:empty{display:none}
+
+/* Nonmodal invitation; controls remain inline after dismissal. */
+.ve-push-settings[data-popup="true"]{position:fixed;z-index:1050;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(350px,calc(100vw - 28px));margin:0;padding:15px 16px;border-color:#ccd6e1;box-shadow:0 8px 28px #15263c24;background:#fff}
+.ve-push-settings[data-popup="true"] h2{font-size:1.05rem;margin:0 0 4px}
+.ve-push-settings[data-popup="true"] p{margin:4px 0;font-size:.86rem}
+.ve-push-settings[data-popup="true"] .ve-push-disclosure{font-size:.76rem;margin-top:8px}
+.ve-push-settings[data-popup="true"] .ve-push-actions{margin-top:9px}
+.ve-push-settings[data-popup="true"] .ve-push-actions button{font-size:.88rem;flex:1 1 auto}
+@media(max-width:576px){.ve-push-settings[data-popup="true"]{bottom:calc(142px + env(safe-area-inset-bottom,0px));width:min(338px,calc(100vw - 24px))}}

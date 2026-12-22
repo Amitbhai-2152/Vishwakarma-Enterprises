@@ -1,4 +1,4 @@
-/* Phase 14C: voluntary promotional web push. No sender or billing integration. */
+/* Phase 14D: voluntary promotional web push. No sender or billing integration. */
 (() => {
   'use strict';
   const script=document.currentScript;
@@ -24,12 +24,12 @@
      !validId(config.appId) || config.appId.toLowerCase()===SETTINGS[env==='production'?'test':'production'].appId.toLowerCase())return;
   const section=document.getElementById('ve-push-settings');
   if(!section)return;
-  const keys=['title','desc','provider','policy','allow','stop','status','test'];
+  const keys=['title','desc','policy','allow','stop','dismiss','status','test'];
   const ui=Object.fromEntries(keys.map(key=>[key,section.querySelector('[data-push="'+key+'"]')]));
   if(Object.values(ui).some(x=>!x))return;
   const copy={
-    hi:{title:'ऑफ़र की सूचना पाएँ',desc:'नई सामग्री, ऑफ़र और दुकान के समाचार के लिए स्वैच्छिक सूचनाएँ। खरीदारी के लिए ज़रूरी नहीं।',provider:'सूचनाएँ चालू या बंद करने पर OneSignal आपके ब्राउज़र और डिवाइस से जुड़ी जानकारी संसाधित करेगा। हम आपका नाम, फ़ोन या ऑर्डर विवरण नहीं भेजते।',policy:'OneSignal की गोपनीयता नीति',allow:'सूचनाएँ चालू करें',stop:'सूचनाएँ बंद करें',test:'केवल परीक्षण — असली ग्राहकों को संदेश नहीं।',loading:'सूचना सेवा जोड़ रहे हैं…',ready:'सूचनाएँ चालू या बंद करने के लिए बटन दबाएँ।',dismissed:'अनुमति नहीं मिली। जब चाहें सूचनाएँ चालू करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',retry:'सूचनाएँ चालू करने के लिए फिर दबाएँ।',active:'इस ब्राउज़र पर सूचनाएँ चालू हैं।',inactive:'सूचनाएँ अभी चालू नहीं हैं।',stopped:'इस ब्राउज़र पर सूचनाएँ बंद हैं।',blocked:'ब्राउज़र में इस साइट की सूचनाएँ बंद हैं। साइट की सेटिंग में सूचनाएँ Allow करें, फिर यहाँ लौटें।',unsupported:'इस ब्राउज़र में वेब सूचनाएँ उपलब्ध नहीं हैं।',offline:'इंटरनेट से जुड़कर फिर कोशिश करें।',saving:'सेटिंग बदल रहे हैं…',error:'सेवा पूरी नहीं हुई। फिर कोशिश करने के लिए पेज दोबारा खोलें; सूचनाएँ रोकने के लिए ब्राउज़र सेटिंग का उपयोग करें।'},
-    en:{title:'Get shop updates',desc:'Optional alerts for new products, offers and shop news. Not required for shopping.',provider:'Enabling or managing notifications uses OneSignal to process browser and device information. We do not send your name, phone or order details.',policy:'OneSignal privacy policy',allow:'Enable notifications',stop:'Turn off notifications',test:'TEST only — no real customer messages.',loading:'Connecting notification service…',ready:'Choose whether to enable or turn off notifications.',dismissed:'Permission was dismissed. Enable notifications whenever you want.',permission:'Allow or dismiss the browser permission request.',retry:'Tap enable again to complete notification setup.',active:'Notifications are enabled on this browser.',inactive:'Notifications are not enabled yet.',stopped:'Notifications are turned off on this browser.',blocked:'Notifications are blocked. In your browser site settings, allow notifications for this site, then return here.',unsupported:'Web notifications are not available in this browser.',offline:'Connect to the internet and try again.',saving:'Updating preferences…',error:'Could not complete the change. Reopen this page to retry; use browser settings to stop notifications.'}
+    hi:{title:'ऑफ़र की सूचना पाएँ',desc:'नए ऑफ़र और सामान की खबरें।',policy:'गोपनीयता नीति',dismiss:'अभी नहीं',allow:'सूचनाएँ चालू करें',stop:'सूचनाएँ बंद करें',test:'केवल परीक्षण — असली ग्राहकों को संदेश नहीं।',loading:'चालू हो रहा है…',ready:'',dismissed:'अनुमति नहीं मिली। जब चाहें सूचनाएँ चालू करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',retry:'सूचनाएँ चालू करने के लिए फिर दबाएँ।',active:'इस ब्राउज़र पर सूचनाएँ चालू हैं।',inactive:'',stopped:'इस ब्राउज़र पर सूचनाएँ बंद हैं।',blocked:'ब्राउज़र में इस साइट की सूचनाएँ बंद हैं। साइट की सेटिंग में सूचनाएँ Allow करें, फिर यहाँ लौटें।',unsupported:'इस ब्राउज़र में वेब सूचनाएँ उपलब्ध नहीं हैं।',offline:'इंटरनेट से जुड़कर फिर कोशिश करें।',saving:'सेटिंग बदल रहे हैं…',error:'सेवा पूरी नहीं हुई। फिर कोशिश करने के लिए पेज दोबारा खोलें; सूचनाएँ रोकने के लिए ब्राउज़र सेटिंग का उपयोग करें।'},
+    en:{title:'Get shop updates',desc:'New offers and products.',policy:'Privacy policy',dismiss:'Not now',allow:'Enable notifications',stop:'Turn off notifications',test:'TEST only — no real customer messages.',loading:'Enabling…',ready:'',dismissed:'Permission was dismissed. Enable notifications whenever you want.',permission:'Allow or dismiss the browser permission request.',retry:'Tap enable again to complete notification setup.',active:'Notifications are enabled on this browser.',inactive:'',stopped:'Notifications are turned off on this browser.',blocked:'Notifications are blocked. In your browser site settings, allow notifications for this site, then return here.',unsupported:'Web notifications are not available in this browser.',offline:'Connect to the internet and try again.',saving:'Updating preferences…',error:'Could not complete the change. Reopen this page to retry; use browser settings to stop notifications.'}
   };
   const text=()=>copy[document.documentElement.lang==='en'?'en':'hi'];
   const supported=()=>!!(typeof window.Notification?.requestPermission==='function' && window.PushManager && navigator.serviceWorker);
@@ -37,11 +37,31 @@
   let SDK=null, starting=false, attempted=false, busy=false, state='', consent=false, broken=false;
   const active=()=>!!(window.Notification?.permission==='granted' && SDK?.Notifications?.permission && SDK?.User?.PushSubscription?.optedIn && SDK?.User?.PushSubscription?.id);
   const permission=()=>window.Notification?.permission;
+  let popup=false, interacted=false;
+  const promptKey='ve-push-prompt:'+root.pathname;
+  const promptCooldown=7*24*60*60*1000;
+  // Only a local display timestamp; no identity or subscription data.
+  function rememberPrompt(){try{window.localStorage.setItem(promptKey,String(Date.now()));return true;}catch{return false;}}
+  function maybeShowPopup(attempt=0){
+    if(interacted || environment()!==env || !supported() || !online() || permission()!=='default')return;
+    if(document.hidden || document.getElementById('ve-intro-overlay')?.hidden===false || document.getElementById('ve-release-notice')?.hidden===false){
+      if(attempt<3)setTimeout(()=>maybeShowPopup(attempt+1),4000);
+      return;
+    }
+    try{const last=Number(window.localStorage.getItem(promptKey)||0);if(!Number.isFinite(last)||Date.now()-last<promptCooldown)return;}catch{return;}
+    if(!rememberPrompt())return;
+    popup=true;render();
+  }
+  function dismissPopup(){interacted=true;popup=false;rememberPrompt();render();}
   function render(){
     if(environment()!==env){section.hidden=true;return;}
     const c=text();
     section.hidden=false;
-    for(const key of ['title','desc','provider','policy','allow','stop','test'])ui[key].textContent=c[key];
+    if(active() || permission()==='denied' || state==='dismissed')popup=false;
+    section.dataset.popup=String(popup);
+    ui.dismiss.hidden=!popup;
+    ui.dismiss.disabled=busy || starting;
+    for(const key of ['title','desc','policy','allow','stop','dismiss','test'])ui[key].textContent=c[key];
     ui.test.hidden=env!=='test';
     ui.allow.hidden=active();
     // A previously opted-in visitor can stop without having to enable or connect again.
@@ -55,6 +75,7 @@
   }
   async function enable(){
     if(starting || busy || broken || !online() || !supported() || environment()!==env || active() || permission()==='denied')return;
+    interacted=true;rememberPrompt();
     if(permission()!=='granted'){
       busy=true;state='permission';render();
       try{
@@ -70,6 +91,7 @@
   }
   function stop(){
     if(starting || busy || broken || !online() || !supported() || environment()!==env || permission()!=='granted')return;
+    interacted=true;rememberPrompt();
     if(SDK)change(false);else connect(false);
   }
   function connect(enableRequested){
@@ -132,6 +154,7 @@
     }catch(e){if(enable && e?.message!=='timeout'){state='retry';}else{broken=true;}}
     finally{clearTimeout(timer);busy=false;render();}
   }
+  ui.dismiss.addEventListener('click',dismissPopup);
   ui.allow.addEventListener('click',enable);
   ui.stop.addEventListener('click',stop);
   new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
@@ -139,4 +162,5 @@
   window.addEventListener('offline',render);
   window.addEventListener('focus',render);
   render();
+  setTimeout(maybeShowPopup,4500);
 })();
