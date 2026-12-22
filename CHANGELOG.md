@@ -2,6 +2,16 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — TEST Cloudflare preview build compatibility
+- Cloudflare check on TEST PR #36 failed; the TEST branch lacked the configured build script and Wrangler preview block. Add a separate TEST-only build producing an inert informational page with no storefront, scripts, checkout, tracking, notifications, customer assets or production activation. Existing Netlify TEST deployment remains authoritative.
+- Verification: local mock build passes for TEST/review branches even with a live flag, rejects main/missing CI branch, refuses unrelated output directories, and verifies the preview asset allowlist. External Cloudflare preview result remains pending. No Worker settings, production branch files, register, data or credentials changed. Rollback: revert this follow-up on TEST.
+
+## Unreleased — 2026-12-22 — Phase 16A TEST synchronization
+- Port reviewed My Orders UI and reliable refresh recovery from production PR #35 to the isolated TEST branch. Preserve fictional registration, TEST tracking endpoints and existing safety banner; disable calling and use TEST-specific fulfilment copy. Checkout changes only the tracking panel wording and cache version.
+- Add TEST-only, explicit browsing-page release checks (release 2026.12.22-test-16a.1) on the canonical TEST origin; never on production, previews, checkout, or tracking, never clear saved data or force reload. Existing disabled PWA installation/offline policy remains unchanged.
+- Verification: local syntax, mocked order-centre and browsing release tests, TEST-only endpoint/origin and contact guard regression passed. Netlify deployment and physical mobile verification pending.
+- No catalogue, settings, order data, register endpoints, credentials, service-worker, admin, or Apps Script changes. Rollback by reverting the TEST PR; private links remain untouched. Production PR #35 remains independent.
+
 ## Unreleased — 2026-12-22 — Tracking checkout timeout follow-up
 - The dedicated TEST checkout acknowledged a fictional order; owner confirmed the row in TEST Sheets and admin Orders. Initial tracking enrolment timed out or failed; retry from My Orders succeeded and actual pending status was displayed. Checkout had a 3.5s transport timeout while My Orders uses 12s. Use the existing 12s default transport timeout in checkout, keeping the separate 3.5s WhatsApp wait limit unchanged. No change to access proofs, routing, data, or Apps Script. No production deployment or rate activation.
 - Verification: local regression of transport/wait separation and existing public suite; fresh live checkout after deployment pending. Rollback: revert checkout timeout commit; saved pending tokens remain retryable from My Orders. Related admin PR #19 / public PR #22.
