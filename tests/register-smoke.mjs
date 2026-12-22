@@ -13,6 +13,7 @@ const rows=[];
 const props=new Map([['PRIVATE_REGISTER_SPREADSHEET_ID','TEST_SHEET']]);
 let held=false,locks=0,flushes=0,external=0,failAppend=false,failProperty=false,available=true;
 let mrp=450,controlMode='inquire',operational=null;
+const defaultFees={schemaVersion:1,enabled:false,unknownVillage:'request',freeDeliveryEnabled:false,freeDeliveryMinPaise:null,villages:[]};let deliverySettings=defaultFees,feeAvailable=true;const feeFetches=[];
 const formats=[];
 function range(row,col,n=1,m=1,data=rows){
   return {getValues(){return Array.from({length:n},(_,i)=>Array.from({length:m},(_,j)=>data[row+i-1]?.[col+j-1]??''))},
@@ -33,7 +34,7 @@ const ctx=vm.createContext({console,Date:TestDate,JSON,Math,Set,Map,Number,Strin
   PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)??null,setProperty(k,v){if(failProperty&&k==='PRIVATE_REGISTER_HIGH_WATER'){failProperty=false;throw Error('ack lost');}props.set(k,v)}})},
   LockService:{getScriptLock(){return {tryLock(){assert(!held);held=true;locks++;return true},releaseLock(){assert(held);held=false}}}},
   Utilities:{DigestAlgorithm:{SHA_256:'sha256'},Charset:{UTF_8:'UTF-8'},computeDigest:(_,s)=>[...crypto.createHash('sha256').update(s).digest()],computeHmacSha256Signature:(s,k)=>[...crypto.createHmac('sha256',k).update(s).digest()]},
-  UrlFetchApp:{fetchAll(){external++;return [rawProducts(),offerConfig,operational??{schemaVersion:1,mrpMode:controlMode}].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
+  UrlFetchApp:{fetch(url){feeFetches.push(url);assert.match(url,/^https:\/\/raw\.githubusercontent\.com\/Amitbhai-2152\/Vishwakarma-Enterprises\/(main|ve-test-customer)\/data\/delivery-settings\.json\?v=/);return {getResponseCode:()=>feeAvailable?200:503,getContentText:()=>JSON.stringify(deliverySettings)}},fetchAll(){external++;return [rawProducts(),offerConfig,operational??{schemaVersion:1,mrpMode:controlMode}].map(v=>({getResponseCode:()=>available?200:503,getContentText:()=>JSON.stringify(v)}))}},
   ContentService:{MimeType:{JSON:'json'},createTextOutput(s){return{setMimeType(){return JSON.parse(s)}}}}
 });
 vm.runInContext(bundle,ctx);
@@ -206,3 +207,19 @@ for(const bad of ['', 'x'.repeat(281), '\u0000']){const p=clone(pickupAddress);p
 const wrongMethod=clone(pickupAddress);wrongMethod.estimate.delivery={method:'delivery',feePaise:null};assert.equal(post(wrongMethod).code,'BAD_REQUEST');
 assert.equal(rows.length,beforePickup+1);
 console.log('PASS: pickup address stored in existing safe literal cell, v2 exact retry, v1 compatibility, bad requests rejected, zero pickup fee.');
+
+// Authoritative delivery v3: exact price, legacy bypass rejection and retries.
+now+=86400000;operational=defaults;
+deliverySettings={...defaultFees,enabled:true,freeDeliveryEnabled:true,freeDeliveryMinPaise:200000,villages:[{id:'v-'+'a'.repeat(32),nameEn:'Fictional village',nameHi:'काल्पनिक गाँव',pin:'123456',available:true,pricing:'fixed',feePaise:5000,minPaise:0}]};
+const priced=next('e','Z');priced.version=3;priced.contact.mobile='9876543214';priced.deliveryLocation={village:'Fictional village',pin:'123456',address:'Fictional address'};priced.contact.address='Village: Fictional village | PIN: 123456 | Address: Fictional address';priced.estimate.delivery={method:'delivery',feePaise:5000};const beforeV3=rows.length;
+const legacyDelivery=clone(priced);legacyDelivery.version=1;delete legacyDelivery.deliveryLocation;legacyDelivery.estimate.delivery.feePaise=null;assert.equal(post(legacyDelivery).code,'DELIVERY_CHANGED');
+const forgedFee=clone(priced);forgedFee.estimate.delivery.feePaise=0;assert.equal(post(forgedFee).code,'DELIVERY_CHANGED');assert.equal(rows.length,beforeV3);
+const badPin=clone(priced);badPin.deliveryLocation.pin='654321';badPin.contact.address='Village: Fictional village | PIN: 654321 | Address: Fictional address';assert.equal(post(badPin).code,'PIN_MISMATCH');
+const spoof=clone(priced);spoof.contact.address='Other address';assert.equal(post(spoof).code,'BAD_REQUEST');
+feeAvailable=false;assert.equal(post(priced).code,'DATA_UNAVAILABLE');feeAvailable=true;
+const ackV3=post(priced);assert(ackV3.ok);assert.equal(ackV3.version,1);assert.equal(ackV3.deliveryPricingSaved,true);assert.equal(rows.length,beforeV3+1);assert.equal(rows.at(-1)[14],50);assert.equal(rows.at(-1)[15],1850);assert.equal(rows.at(-1).length,21);
+assert(feeFetches.some(u=>u.includes('/ve-test-customer/')));assert(feeFetches.at(-1).includes('/main/'));
+feeAvailable=false;assert.deepEqual(post(priced),ackV3);feeAvailable=true;assert.equal(rows.length,beforeV3+1);
+const free=clone(priced);free.requestId='ef'.repeat(16);free.estimate.reference='VE-22222222';free.contact.mobile='9876543215';free.estimate.delivery.feePaise=0;deliverySettings={...deliverySettings,freeDeliveryMinPaise:180000};assert(post(free).ok);assert.equal(rows.at(-1)[14],0);assert.equal(rows.at(-1)[15],1800);
+const pendingV3=clone(priced);pendingV3.requestId='9a'.repeat(16);pendingV3.estimate.reference='VE-33333333';pendingV3.contact.mobile='9876543216';pendingV3.deliveryLocation={village:'Unlisted fictional village',pin:'123456',address:'Fictional address'};pendingV3.contact.address='Village: Unlisted fictional village | PIN: 123456 | Address: Fictional address';pendingV3.estimate.delivery.feePaise=null;assert(post(pendingV3).ok);assert.equal(rows.at(-1)[14],'Pending confirmation');assert.equal(rows.at(-1)[15],'Pending confirmation');
+console.log('PASS: authoritative v3 fixed/free/manual rates, forged fee and legacy bypass denied, exact address/PIN, fixed environment URL, outage and exact retry, original Sheet schema.');

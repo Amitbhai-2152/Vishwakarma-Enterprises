@@ -348,3 +348,7 @@ await import('./catalogue-controls.mjs');
 await import('./store-controls.mjs');
 
 await import('./delivery-contact.mjs');
+
+await import('./delivery-pricing.mjs');
+
+await import("./tracking-checkout-timeout.mjs");

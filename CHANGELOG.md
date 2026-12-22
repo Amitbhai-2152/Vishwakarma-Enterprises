@@ -2,6 +2,21 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — Tracking checkout timeout follow-up
+- The dedicated TEST checkout acknowledged a fictional order; owner confirmed the row in TEST Sheets and admin Orders. Initial tracking enrolment timed out or failed; retry from My Orders succeeded and actual pending status was displayed. Checkout had a 3.5s transport timeout while My Orders uses 12s. Use the existing 12s default transport timeout in checkout, keeping the separate 3.5s WhatsApp wait limit unchanged. No change to access proofs, routing, data, or Apps Script. No production deployment or rate activation.
+- Verification: local regression of transport/wait separation and existing public suite; fresh live checkout after deployment pending. Rollback: revert checkout timeout commit; saved pending tokens remain retryable from My Orders. Related admin PR #19 / public PR #22.
+ 
+## Unreleased — 2026-12-21 — Phase 12A.3B: Authoritative delivery estimate
+- **Scope:** Shared customer/register delivery pricing with bilingual name and PIN matching, fixed/free/manual quotation, minimum/availability checks, version 3 request for enabled pricing, unchanged v1/v2 pickup and disabled delivery. Existing invoice, PDF, WhatsApp and address/fee/total Sheet columns. No actual village/rate data invented or enabled.
+- **Security:** Server independently fetches the exact bound register's environment configuration and verifies the fee from validated catalogue/discount totals; rejects stale or tampered charges and legacy new delivery requests if pricing is enabled. Exact already-registered retries retain their original acknowledgement. Unavailable/invalid config blocks new delivery without affecting pickup.
+- **Verification:** Full public smoke suite and mocked register, fixed/free/manual quotes, wrong PIN, forged fee, config outage, retry and tracking-compatible acknowledgement passed. Separate TEST customer demo available; owner deployed script and live integration test pending.
+- **Release / rollback:** See [Phase 12A.3B](PHASE-12A3B.md). Keep rates disabled until admin Orders bridge can show numeric estimates and owner approves actual rules. No Sheet schema changes; deploy compatible register on existing URL only. Do not downgrade after accepting v3 records.
+
+## Unreleased — 2026-12-21 — Phase 12A.3A: Inactive delivery configuration
+- **Scope:** Add an empty, disabled delivery-settings.json, with unknown villages defaulting to shop-confirmed delivery. No customer UI, catalogue, prices, register, Apps Script or Sheet changes.
+- **Verification:** JSON defaults inspected; companion admin publishing tests verify inactive-only saving and fixed TEST/production branches. Live TEST publication pending.
+- **Rollback:** Revert configuration seed only if no owner settings are stored; otherwise preserve configuration and history. Future server-side checkout integration requires separate review.
+
 ## Unreleased — 2026-12-21 — Pickup address (Phase 12A.2 follow-up)
 - **Scope:** Add a bilingual optional pickup address, independent of delivery fields. Estimate, WhatsApp, and private register use the existing address column; no column changes, fees, catalogue updates or new secrets.
 - **Compatibility:** Non-empty pickup address uses request v2; old servers safely reject it. Existing v1 pickup/delivery and exact retries keep their original fingerprints; successful v2 responses keep tracking-compatible acknowledgement v1 with a confirmation flag. 
