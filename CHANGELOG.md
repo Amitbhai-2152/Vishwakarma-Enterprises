@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — Cloudflare Preview configuration repair
+- Owner-provided Cloudflare log confirms review build succeeded (84 assets; checkout disabled); Wrangler Preview deployment failed because `previews` was absent. Add empty `previews` block as required by Cloudflare's Preview configuration docs. Static assets and production configuration otherwise unchanged. Local JSON parse and exact field comparison passed; actual Cloudflare Preview rebuild pending.
+- Rollback: revert this configuration-only change if needed; production gate, checkout isolation, source data and existing hosting unchanged. Related PR #32.
+
 ## Unreleased — 2026-12-22 — Phase 15A.2/3: staged Cloudflare activation
 - Review homepage and catalogue verified at the new workers.dev address. Generated export remains review-only by default; exact production CI branch + explicit owner build variable required for live output. Exact new origin/path gates for orders, tracking, complaints, PWA and optional separately configured push; preserve source, private data, current GitHub and TEST behaviour. Updated canonical and sitemap in live output only. Paired admin review branch: `phase15b-cloudflare-complaints`.
 - Local fixture checks passed: default and non-main review, live exact origin, preview/foreign origin rejection, source controls unchanged, old OneSignal app ID rejected, separate app opt-in configured only in export, rollback to review. Actual live build, provider settings, backend and physical-device verification pending. No live order or notification sent. Roll back by removing the activation variable and rebuilding; see migration runbook.
