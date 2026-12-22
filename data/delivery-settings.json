@@ -4,5 +4,16 @@
   "unknownVillage": "request",
   "freeDeliveryEnabled": false,
   "freeDeliveryMinPaise": null,
-  "villages": []
+  "villages": [
+    {
+      "id": "v-bc66f9d934c544e3bc5c98fac6d76d91",
+      "nameEn": "Kajpa",
+      "nameHi": "कजपा",
+      "pin": "824122",
+      "available": true,
+      "pricing": "fixed",
+      "feePaise": 2000,
+      "minPaise": 10000
+    }
+  ]
 }
