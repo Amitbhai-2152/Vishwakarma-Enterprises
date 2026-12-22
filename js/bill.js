@@ -275,9 +275,9 @@ function trackingPanel(){
   const ref=estimate.number,entry=trackingStore.read(ref),job=trackingJobs.get(ref);
   const ready=entry?.state==='ready',pending=!!job;
   return `<div id="tracking-panel" class="tracking-panel" data-state="${ready?'ready':'pending'}" aria-live="polite">
-    <strong>${ready?icon('check')+t('मेरा ऑर्डर तैयार है','Tracking link ready'):pending?'<span class="tracking-dot" aria-hidden="true"></span>'+t('ट्रैकिंग लिंक बन रहा है…','Preparing tracking link…'):t('ट्रैकिंग लिंक','Tracking link')}</strong>
-    <p>${ready?t('इस फोन से बिना खाते के ऑर्डर की स्थिति देखें।','Check status from this device without an account.'):pending?t('आपकी पर्ची दर्ज हो चुकी है। लिंक अलग से तैयार हो रहा है।','Your estimate is registered. Tracking is being prepared separately.'):t('पर्ची दर्ज है। लिंक के लिए दोबारा कोशिश करें।','Your estimate is registered. Retry the tracking link separately.')}</p>
-    ${ready?`<button class="primary" data-track-open>${t('मेरा ऑर्डर देखें','View my order')}${icon('next')}</button>`:`<button class="plain" data-track-retry ${pending?'disabled':''}>${t('लिंक फिर बनाएँ','Retry tracking link')}</button>`}
+    <strong>${ready?icon('check')+t('TEST अनुरोध दर्ज है','TEST request registered'):pending?'<span class="tracking-dot" aria-hidden="true"></span>'+t('ट्रैकिंग लिंक बन रहा है…','Preparing tracking link…'):t('ट्रैकिंग लिंक','Tracking link')}</strong>
+    <p>${ready?t('TEST ऑर्डर की पुष्टि और डिलीवरी की स्थिति देखें। कोई असली संदेश नहीं भेजा जाएगा।','Follow TEST confirmation and delivery status. No real message will be sent.'):pending?t('आपकी पर्ची दर्ज हो चुकी है। लिंक अलग से तैयार हो रहा है।','Your estimate is registered. Tracking is being prepared separately.'):t('पर्ची दर्ज है। लिंक के लिए दोबारा कोशिश करें।','Your estimate is registered. Retry the tracking link separately.')}</p>
+    ${ready?`<button class="primary" data-track-open>${t('ऑर्डर की स्थिति देखें','Track my order')}${icon('next')}</button>`:`<button class="plain" data-track-retry ${pending?'disabled':''}>${t('लिंक फिर बनाएँ','Retry tracking link')}</button>`}
   </div>`;
 }
 function updateTrackingPanel(ref){
@@ -434,7 +434,7 @@ function options(info) {
     <button type="submit" class="primary">${t('बिल जाँचें','Review estimate')}${icon('next')}</button>
     </form>${edit}`;
   return `${head(3,t('बिल जाँच लें','Review your estimate'))}
-    <p>${demo||staging?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
+    <p>${demo||staging||testMode?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
     ${orderButton()}
     ${trackingPanel()}
     ${sampleRegistrationPanel()}

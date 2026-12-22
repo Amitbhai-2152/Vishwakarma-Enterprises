@@ -10,7 +10,7 @@ let storage;try{storage=localStorage;}catch{storage={getItem(){throw Error('STOR
 const store=enabled?createTrackingStore({storage,transport:createTransport()}):null;
 const COPY={
  hi:{
- location:'कजपा, औरंगाबाद · बिहार',heading:'मेरा ऑर्डर',subheading:'अपने ऑर्डर की जानकारी आसानी से देखें।',myOrders:'मेरे ऑर्डर',
+ location:'कजपा, औरंगाबाद · बिहार',heading:'मेरे ऑर्डर',subheading:'अपने ऑर्डर की जानकारी आसानी से देखें।',myOrders:'मेरे ऑर्डर',
  notLive:'ऑर्डर ट्रैकिंग अभी शुरू नहीं हुई है।',notLiveText:'यह सुविधा अभी तैयार हो रही है। उपलब्ध होने पर दुकान से मिला निजी लिंक खोलें।',viewDemo:'नमूना देखें',
  tryDemo:'नमूना बदलें',reset:'फिर से शुरू करें',methodLabel:'सामान प्राप्त करने का तरीका',methodLabelShort:'प्राप्त करने का तरीका',stateLabel:'ऑर्डर की स्थिति',
  current:'अभी की स्थिति',lastUpdate:'आखिरी बदलाव',refresh:'फिर से देखें',refreshing:'देख रहे हैं…',progress:'ऑर्डर की यात्रा',details:'ऑर्डर की जानकारी',reference:'ऑर्डर रेफरेंस',copy:'कॉपी',registered:'अनुरोध दर्ज हुआ',
@@ -30,7 +30,7 @@ const COPY={
  savedTitle:'मेरे ऑर्डर',savedText:'यह नमूना सूची केवल इस पेज के खुले रहने तक है। असली सुविधा में निजी लिंक अपने फोन पर रख सकेंगे।',savedEmpty:'अभी कोई नमूना नहीं रखा गया है।',viewSaved:'नमूना ऑर्डर खोलें',clearSaved:'नमूना सूची साफ करें',supportTitle:'दुकान से सहायता',supportText:'असली सुविधा में अपना ऑर्डर रेफरेंस बताकर दुकान से संपर्क कर पाएँगे। यह नमूना किसी को संदेश नहीं भेजता।',supportCopied:'नमूना संदेश कॉपी हुआ।',sampleMessage:'नमस्ते, मुझे नमूना ऑर्डर VE-DEMO7A01 की स्थिति जाननी है।',close:'बंद करें',savedOpenLabel:'मेरे ऑर्डर खोलें',
  },
  en:{
- location:'Kajpa, Aurangabad · Bihar',heading:'My order',subheading:'Check your order status without an account.',myOrders:'My orders',
+ location:'Kajpa, Aurangabad · Bihar',heading:'My orders',subheading:'Check your order status without an account.',myOrders:'My orders',
  notLive:'Order tracking is not live yet.',notLiveText:'This feature is being prepared. When available, open the private link provided by the shop.',viewDemo:'View sample',
  tryDemo:'Try sample states',reset:'Reset sample',methodLabel:'Fulfilment method',methodLabelShort:'Fulfilment',stateLabel:'Order status',
  current:'Current status',lastUpdate:'Last change',refresh:'Refresh',refreshing:'Checking…',progress:'Order progress',details:'Order details',reference:'Order reference',copy:'Copy',registered:'Request registered',
@@ -51,7 +51,13 @@ Object.assign(COPY.hi,{savedText:'इस फोन में आपके नि
 Object.assign(COPY.en,{savedText:'Your private order links are saved in this browser. Do not share them.',savedEmpty:'No orders saved on this device. Open your private link or place an order.',viewSaved:'View order',saveButton:'Copy private link',support:'Copy reference',copyFallback:'Select and copy the text below.',copied:'Reference copied.',copiedLink:'Private link copied.',saved:'Link kept in this browser.',refreshDone:'Status refreshed.',returnSample:'My orders',backCart:'View estimate',pendingLink:'Tracking setup pending',retryLink:'Retry tracking setup',forget:'Remove from this device',forgetConfirm:'Remove this private link from this device? Without a copy, you may lose tracking access. This does not cancel the order.',forgetYes:'Remove link',forgetNo:'Keep link',removed:'Link removed from this device.',linkFailed:'Tracking setup could not be confirmed. Try again later.',keepFailed:'Could not save the link in this browser. Copy it and keep it private.',amountCancelledText:'No amount due is shown for a cancelled order.',helpText:'Tell the shop your order reference if you need help. Call 90060 73802.',privateNote:'Anyone with the private link can see limited order status. Keep it private.'});
 Object.assign(COPY.hi,{backHome:'दुकान देखें',notLive:'ऑर्डर ट्रैकिंग अभी उपलब्ध नहीं है।',notLiveText:'अपनी पर्ची या ऑर्डर रेफरेंस के साथ दुकान से संपर्क करें।'});
 Object.assign(COPY.en,{backHome:'Browse shop',notLive:'Order tracking is not available yet.',notLiveText:'Contact the shop with your estimate or order reference.'});
-let lastVisualState='';
+Object.assign(COPY.hi,{savedOrders:'इस फोन के ऑर्डर',savedOn:'इस फोन में रखा गया',latest:'सबसे नया',openOrder:'स्थिति देखें',savedReady:'निजी ट्रैकिंग लिंक उपलब्ध',emptyHeading:'अभी कोई ऑर्डर नहीं',continueShopping:'और सामान देखें',callShop:'दुकान को कॉल करें',nextTitle:'आगे क्या होगा?',nextPending:'WhatsApp पर संदेश भेजना बाकी है तो भेजें। दुकान कीमत और उपलब्धता देखकर पुष्टि करेगी।',nextConfirmed:'दुकान अगली स्थिति दर्ज करेगी। अभी आपको कुछ करने की जरूरत नहीं है।',nextReady:'दुकान से सामान लेने का समय तय करें।',nextDispatch:'सामान डिलीवरी के लिए निकल चुका है। सटीक समय के लिए दुकान को कॉल करें।',nextDone:'खरीदारी के लिए धन्यवाद! आप फिर से दुकान के उत्पाद देख सकते हैं।',nextCancelled:'मदद के लिए दुकान से संपर्क करें या नया ऑर्डर करें।',lastChecked:'स्थिति देखी',stale:'नई स्थिति नहीं मिल सकी। नीचे अंतिम बार सफलतापूर्वक मिली जानकारी है।',checking:'नई स्थिति देख रहे हैं…',offline:'इंटरनेट उपलब्ध नहीं है। फिर से जुड़ने पर स्थिति देखें।',savedUnavailable:'निजी लिंक की वैधता समाप्त हो सकती है। दुकान से संपर्क करें।',savedText:'इस फोन पर रखे निजी लिंक से बिना खाते के स्थिति देखें।',unconfirmedMsg:'आपका अनुरोध दर्ज हो गया है।',confirmedMsg:'दुकान ने कीमत और उपलब्धता की पुष्टि कर दी है।',readyMsg:'सामान दुकान से लेने के लिए तैयार है।',dispatchedMsg:'दुकान ने सामान डिलीवरी के लिए भेज दिया है।',completedMsg:'दुकान ने ऑर्डर पूरा दर्ज किया है।',cancelledMsg:'दुकान ने ऑर्डर रद्द दर्ज किया है।'});
+Object.assign(COPY.en,{savedOrders:'Orders on this device',savedOn:'Saved on this device',latest:'Most recent',openOrder:'View status',savedReady:'Private tracking link saved',emptyHeading:'No saved orders yet',continueShopping:'Continue shopping',callShop:'Call the shop',nextTitle:'What happens next?',nextPending:'Send the WhatsApp message if you have not already. The shop will check prices and availability before confirming.',nextConfirmed:'The shop will record the next update. There is nothing you need to do right now.',nextReady:'Contact the shop to arrange a convenient pickup time.',nextDispatch:'Your items are out for delivery. Call the shop for the expected timing.',nextDone:'Thank you for shopping with us! Browse the shop whenever you need something else.',nextCancelled:'Contact the shop for help or place a new order.',lastChecked:'Last checked',stale:'Could not refresh. Showing the last successfully retrieved information.',checking:'Checking for updates…',offline:'You are offline. Reconnect to check the latest status.',savedUnavailable:'This private link may have expired. Contact the shop.',savedText:'Use private links saved on this device to check your orders without an account.',unconfirmedMsg:'Your request has been registered.',confirmedMsg:'The shop has confirmed the price and availability.',readyMsg:'Your items are ready to collect from the shop.',dispatchedMsg:'The shop has dispatched your items for delivery.',completedMsg:'The shop has marked the order completed.',cancelledMsg:'The shop has marked this order cancelled.'});
+// TEST-only contact and fulfilment copy: real calls and WhatsApp are disabled.
+Object.assign(COPY.hi,{callShop:'TEST · कॉल बंद है',helpText:'यह काल्पनिक TEST ऑर्डर है। दुकान से वास्तविक संपर्क न करें।',nextPending:'TEST अनुरोध दर्ज है। TEST admin से कीमत और उपलब्धता की पुष्टि का अभ्यास करें। कोई WhatsApp संदेश नहीं भेजा जाएगा।',nextReady:'TEST में दुकान से सामान लेने की स्थिति का अभ्यास करें।',nextDispatch:'TEST में डिलीवरी की स्थिति का अभ्यास करें। असली सामान नहीं भेजा जाएगा।',nextCancelled:'यह काल्पनिक ऑर्डर रद्द है। दूसरा TEST ऑर्डर बना सकते हैं।'});
+Object.assign(COPY.en,{callShop:'TEST · calling disabled',helpText:'This is a fictional TEST order. Do not contact the real shop.',nextPending:'The TEST request is registered. Practice confirmation in TEST admin. No WhatsApp message will be sent.',nextReady:'Practice the pickup state in TEST; no real collection.',nextDispatch:'Practice the delivery state in TEST; no actual items are dispatched.',nextCancelled:'This fictional order was cancelled. You may create another TEST order.'});
+const nextCopy={UNCONFIRMED:'nextPending',CONFIRMED:'nextConfirmed',READY:'nextReady',OUT_FOR_DELIVERY:'nextDispatch',COMPLETED:'nextDone',CANCELLED:'nextCancelled'};
+let lastVisualState='', stale=false;
 let lang='hi',record=null,busy=false,refreshTimer=0,toastTimer=0,returnFocus=null,problem='LOADING',lastCheck=0;
 try{lang=localStorage.getItem('ve-language')==='en'?'en':'hi';}catch{}
 const t=k=>COPY[lang][k]||k;
@@ -95,21 +101,30 @@ async function copy(value,success){
 function renderSaved(){
  const dest=$('saved-list');replace(dest);
  const entries=store.list();
- if(!entries.length){dest.append(el('p',t('savedEmpty')));return;}
- for(const entry of entries){
-  const card=el('div','','sample-saved');card.append(el('strong',entry.reference),el('p',entry.state==='ready'?t('registered')+' · '+formatDate(new Date(entry.createdAt).toISOString()):t('pendingLink')));
-  if(entry.state==='ready')card.append(button(t('viewSaved'),()=>location.assign(trackingLink(entry.token)),'primary'));
+ if(!entries.length){
+  const empty=el('div','','panel saved-empty');const link=el('a',t('continueShopping'),'btn primary');link.href='products.html';
+  empty.append(el('span','▤','empty-icon'),el('h3',t('emptyHeading')),el('p',t('savedEmpty')),link);dest.append(empty);return;
+ }
+ entries.forEach((entry,index)=>{
+  const card=el('article','','saved-card');const header=el('div','','saved-card-header');
+  const label=el('div');label.append(el('p',t('reference'),'saved-kicker'),el('strong',entry.reference));
+  header.append(label);if(index===0)header.append(el('span',t('latest'),'recent-badge'));
+  const expired=entry.state==='ready'&&Date.parse(entry.expiresAt)<=Date.now();
+  const state=el('p',t(expired?'savedUnavailable':entry.state==='ready'?'savedReady':'pendingLink'),'saved-state');
+  state.dataset.state=expired?'expired':entry.state;
+  card.append(header,state,el('p',t('savedOn')+' · '+formatDate(new Date(entry.createdAt).toISOString()),'saved-date'));
+  if(entry.state==='ready')card.append(button(t('openOrder'),()=>location.assign(trackingLink(entry.token)),'primary'));
   else card.append(button(t('retryLink'),async()=>{
    const b=card.querySelector('button');b.disabled=true;
    try{await store.activate(entry);renderSaved();}
    catch{notify(t('linkFailed'));b.disabled=false;}
   },'primary'));
-  card.append(button(t('forget'),()=>{
+  const forgetButton=button(t('forget'),()=>{
    openModal(t('forget'),t('forgetConfirm'));
    $('modalContent').append(button(t('forgetYes'),async()=>{try{await store.forget(entry.reference);$('modal').close();renderSaved();notify(t('removed'));}catch{notify(t('keepFailed'));}},'primary'),button(t('forgetNo'),()=>$('modal').close()));
-  }));
+  });forgetButton.className='saved-forget';card.append(forgetButton);
   dest.append(card);
- }
+ });
 }
 function renderTimeline(o){
  const steps=[
@@ -144,6 +159,7 @@ function render(){
  syncText();if(!enabled)return;
  $('unavailable').hidden=true;$('demo').hidden=false;$('savedOpen').hidden=false;
  const listMode=!token;
+ $('savedOpen').hidden=listMode;
  $('saved-page').hidden=!listMode;$('problem').hidden=listMode||!!record;$('workspace').hidden=listMode||!record;
  if(listMode){clearOrderScene();lastVisualState='';renderSaved();return;}
  if(!record){
@@ -152,13 +168,20 @@ function render(){
   $('problem').setAttribute('aria-busy',String(busy));$('retry').hidden=problem!=='ERROR';$('problemReset').hidden=false;text('announce',t(p+'Title'));return;
  }
  const o=record.order;
+ const offline=navigator.onLine===false;
+ $('staleNotice').hidden=!stale&&!offline;
+ text('staleNotice',t(offline?'offline':'stale'));
+ text('checkedAt',busy?t('checking'):lastCheck?t('lastChecked')+' · '+formatDate(new Date(lastCheck).toISOString()):'');
+ text('nextText',t(nextCopy[o.status]));
+ $('nextShop').hidden=!['COMPLETED','CANCELLED'].includes(o.status);
+ $('nextCall').hidden=!['READY','OUT_FOR_DELIVERY','CANCELLED'].includes(o.status);
  const workspace=$('workspace'), visualState=token+':'+o.status;
  const visualChanged=lastVisualState!==visualState;lastVisualState=visualState;workspace.dataset.status=o.status;
  workspace.classList.remove('status-changed');
  $('statusCard').dataset.tone=tone[o.status];$('statusIcon').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[o.status]+'</svg>';
  text('statusPill',t(o.method));text('statusTitle',t(o.status));text('statusMessage',t(message[o.status]));text('reference',o.reference);
  text('updatedAt',formatDate(o.updatedAt));text('registeredAt',formatDate(o.registeredAt));text('methodValue',t(o.method));
- $('refresh').disabled=busy;$('refresh').setAttribute('aria-busy',String(busy));if(busy)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
+ $('refresh').disabled=busy||offline;$('refresh').setAttribute('aria-busy',String(busy));if(busy)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
  renderTimeline(o);renderAmount(o);
  showOrderScene(o.status,$('orderScene'));
  if(visualChanged&&!matchMedia('(prefers-reduced-motion: reduce)').matches){void workspace.offsetWidth;workspace.classList.add('status-changed');}
@@ -168,14 +191,15 @@ function render(){
 }
 function schedule(){
  clearTimeout(refreshTimer);
- if(record&&!['COMPLETED','CANCELLED'].includes(record.order.status)&&!document.hidden)refreshTimer=setTimeout(()=>load(),60000);
+ if(record&&!['COMPLETED','CANCELLED'].includes(record.order.status)&&!document.hidden&&navigator.onLine!==false)refreshTimer=setTimeout(()=>load(),60000);
 }
 async function load(user=false){
  if(!enabled||busy||!validToken(token))return;
+ if(navigator.onLine===false){if(record)stale=true;else problem='ERROR';render();return;}
  const revision=routeRevision,currentToken=token;
  busy=true;problem='LOADING';render();
- try{const data=await store.lookup(currentToken);if(revision!==routeRevision)return;record=data;lastCheck=Date.now();if(user)notify(t('refreshDone'));}
- catch(e){if(revision!==routeRevision)return;record=null;problem=e.code==='UNAVAILABLE'?'INVALID':'ERROR';}
+ try{const data=await store.lookup(currentToken);if(revision!==routeRevision)return;record=data;stale=false;lastCheck=Date.now();if(user)notify(t('refreshDone'));}
+ catch(e){if(revision!==routeRevision)return;if(e.code==='UNAVAILABLE'){record=null;stale=false;problem='INVALID';}else if(record){stale=true;problem='ERROR';}else{problem='ERROR';}}
  finally{if(revision===routeRevision){busy=false;render();schedule();}}
 }
 $('language').onclick=()=>{lang=lang==='hi'?'en':'hi';try{storage.setItem('ve-language',lang);}catch{}render();};
@@ -188,8 +212,12 @@ if(enabled){
  $('saveDevice').onclick=async()=>{try{if(record){await store.keep(token,record);render();notify(t('saved'));}}catch{notify(t('keepFailed'));}};
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(refreshTimer);else if(record&&!['COMPLETED','CANCELLED'].includes(record.order.status)){if(Date.now()-lastCheck>=60000)load();else schedule();}});
  window.addEventListener('pagehide',()=>clearTimeout(refreshTimer));
+ window.addEventListener('offline',()=>{clearTimeout(refreshTimer);if(record)stale=true;render();});
+ window.addEventListener('online',()=>{if(validToken(token))load();});
+ window.addEventListener('storage',e=>{if(!token&&(!e.key||e.key.startsWith('ve-order-tracking-v1:')))renderSaved();});
+ window.addEventListener('pageshow',e=>{if(e.persisted){if(!token)renderSaved();else if(!record||!['COMPLETED','CANCELLED'].includes(record.order.status))load();}});
  function route(){
-  routeRevision++;clearTimeout(refreshTimer);token=location.hash.slice(1);record=null;busy=false;lastCheck=0;problem=token&&!validToken(token)?'INVALID':'LOADING';render();if(validToken(token))load();
+  routeRevision++;clearTimeout(refreshTimer);token=location.hash.slice(1);record=null;stale=false;busy=false;lastCheck=0;problem=token&&!validToken(token)?'INVALID':'LOADING';render();if(validToken(token))load();
  }
  window.addEventListener('hashchange',route);route();
 }else render();

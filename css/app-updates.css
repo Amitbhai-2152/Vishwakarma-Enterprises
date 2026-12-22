@@ -1,0 +1,13 @@
+/* Release status and explicit refresh: browsing pages only. */
+.ve-release-info[hidden],.ve-release-notice[hidden]{display:none!important}
+.ve-release-info{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;padding:12px 16px;background:#f5f7fa;color:#4e5b6e;border-top:1px solid #dce2e9;font-size:.8rem}
+.ve-release-info p{flex-basis:100%;text-align:center;margin:0}
+.ve-release-info p:empty{display:none}
+.ve-release-info button,.ve-release-notice button{border:1px solid #c7d0dc;border-radius:9px;min-height:44px;padding:8px 13px;font:inherit;font-weight:650;cursor:pointer;background:#fff;color:#24364f}
+.ve-release-notice{position:fixed;z-index:1100;top:calc(env(safe-area-inset-top,0px) + 12px);right:12px;max-width: min(420px,calc(100vw - 24px));box-sizing:border-box;padding:17px;background:#fff;color:#24364f;border:1px solid #d7dee8;border-left:4px solid #c62828;border-radius:14px;box-shadow:0 8px 30px #1e293b25;font-size:.9rem;line-height:1.5}
+.ve-release-notice h2{font-size:1rem;margin:0 0 5px;color:#263650}
+.ve-release-notice p{margin:0 0 12px}
+.ve-release-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ve-release-notice #ve-release-apply{background:#b71c1c;border-color:#b71c1c;color:#fff}
+.ve-release-info button:disabled,.ve-release-notice button:disabled{opacity:.6;cursor:default}
+.ve-release-info button:focus-visible,.ve-release-notice button:focus-visible{outline:3px solid #315d93;outline-offset:2px}
