@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "enabled": true,
+  "enabled": false,
   "unknownVillage": "request",
   "freeDeliveryEnabled": true,
   "freeDeliveryMinPaise": 200000,
