@@ -17,7 +17,7 @@ const query=new URLSearchParams(location.search);
 const demo=query.get('offer-demo')==='1';
 const staging=!demo&&!isProductionRegisterPage(location);
 let trackingStore=null;
-try{if(!demo&&!staging&&trackingEnabled(location,'cart'))trackingStore=createTrackingStore({storage:localStorage,transport:createTransport({timeout:3500})});}catch{}
+try{if(!demo&&!staging&&trackingEnabled(location,'cart'))trackingStore=createTrackingStore({storage:localStorage,transport:createTransport()});}catch{}
 const trackingJobs=new Map();
 const registerDemo=demo&&query.get('register-demo')==='1';
 const registryEnabled=registerDemo||!demo&&!staging&&REGISTER_ENDPOINT!=='';
