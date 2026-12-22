@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — Phase 13A: comprehensive automated regression checks
+- Add a separate read-only full-regression CI job, preserving the existing workflow name, triggers and smoke job. Discover and run all 13 current public regression entry points (tests/*.mjs) covering registration, tracking, fulfilment, catalogue, controls, offers, PWA and SEO; check the generated Apps Script bundle against its source. Report each suite independently and fail the job if any suite fails; no deployment, external credentials, data writes, branch protection or required-check changes.
+- Verification: Phase 13 local Node 24 regression 13/13 public entry points passed on the pinned production source; new GitHub Actions Node 20 job must pass on this PR before owner review. Tests use mock services; no new live orders or live deployment checks. Runtime, product editor and configured rates unchanged.
+- Counterpart review branch: Vishwakarma-Enterprises-Admin / phase13a-full-regression. Rollback: revert only the workflow and changelog change; no external configuration or records to restore.
+
 ## Unreleased — 2026-12-22 — Tracking checkout timeout follow-up
 - The dedicated TEST checkout acknowledged a fictional order; owner confirmed the row in TEST Sheets and admin Orders. Initial tracking enrolment timed out or failed; retry from My Orders succeeded and actual pending status was displayed. Checkout had a 3.5s transport timeout while My Orders uses 12s. Use the existing 12s default transport timeout in checkout, keeping the separate 3.5s WhatsApp wait limit unchanged. No change to access proofs, routing, data, or Apps Script. No production deployment or rate activation.
 - Verification: local regression of transport/wait separation and existing public suite; fresh live checkout after deployment pending. Rollback: revert checkout timeout commit; saved pending tokens remain retryable from My Orders. Related admin PR #19 / public PR #22.
