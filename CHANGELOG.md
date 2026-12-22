@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — Phase 15A.1: isolated Cloudflare review deployment
+- Prepare a static-only Workers Free review build and setup runbook. Build output contains only explicit public assets, retains exact HTML paths, disables shop actions in the generated copy and sends noindex/no-store headers. Existing runtime code and production settings remain unchanged; no provider account or deployment has been configured.
+- Verification: local fixture build, repeat build, missing-file guard, output-only control changes, tracking production client (57 assertions), notification foundation, PWA safety and store control tests passed. Full remote checkout build, Cloudflare live routing/headers, account plan, mobile checks and origin-specific production configuration remain pending.
+- Rollback: revert this preparation PR; if deployed separately, disconnect/disable the review project after owner review. Do not restore or delete production records. See [Cloudflare migration runbook](docs/CLOUDFLARE-MIGRATION.md).
+
 ## Unreleased — 2026-12-22 — Phase 14D: compact notification invitation
 - Owner requested a short homepage popup without technical provider wording. Use a concise bilingual invitation, enable and Not now buttons, and privacy-policy link to existing provider disclosure. Show nonmodal invitation after a short delay only on supported online homepage with undecided permission; defer during intro/update notice and suppress repeated invitations for seven days with a local path-scoped display timestamp (no identity/subscription data). Controls remain inline after dismissal, or storage failure. No automatic native prompts, SDK loads, or provider configuration changes. Release 2026.12.22-14d.1.
 - Verification: 16/16 local Node 24 regression suites and generated register bundle check passed; popup/permission/SDK behavior mocked. A local visual browser run could not start because its Chromium binary was unavailable. Live visual and device verification pending. No product editor, catalogue, orders, delivery rates, Sheets or Apps Script changes.
