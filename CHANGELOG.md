@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-22 — production build activation diagnostics
+- Owner reported retry build #93a17465 remained review-only. Add status-only build log for the existing activation phrase, Cloudflare CI marker and main branch checks. No condition changed, no secrets printed, no source runtime or production data changes. Fresh main build follows owner review/merge.
+- Verification: local syntax check and fixture review/live isolation and rollback tests passed. Actual main build log and production verification pending. Rollback: revert this diagnostic-only PR.
+
 ## Unreleased — 2026-12-22 — Cloudflare Preview configuration repair
 - Owner-provided Cloudflare log confirms review build succeeded (84 assets; checkout disabled); Wrangler Preview deployment failed because `previews` was absent. Add empty `previews` block as required by Cloudflare's Preview configuration docs. Static assets and production configuration otherwise unchanged. Local JSON parse and exact field comparison passed; actual Cloudflare Preview rebuild pending.
 - Rollback: revert this configuration-only change if needed; production gate, checkout isolation, source data and existing hosting unchanged. Related PR #32.
