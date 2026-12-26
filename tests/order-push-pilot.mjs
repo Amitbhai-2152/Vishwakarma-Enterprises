@@ -23,3 +23,19 @@ const d=fixture({disabled:true});d.controller.update(token,true);await settle();
 const wrong=fixture({host:'https://vishwakarma-enterprises-test.netlify.app'});wrong.controller.update(token,true);assert.equal(wrong.calls.length,0);
 const stale=fixture();let release;stale.hold(new Promise(r=>release=r));stale.controller.update(token,true);stale.controller.update('',false);release();await settle();assert(stale.n.orderPushPilot.hidden);
 console.log('PASS: only approved production origin, disabled hidden, no saved-list requests, consent controls, verified device registration handoff, stale response protection.');
+
+// Parent suspended: device result in same-origin storage is recovered on focus without BroadcastChannel.
+const {registerDevice}=await import('../js/order-push-pilot.js');
+const values=new Map(),events=new Map();let opened='';
+globalThis.window={isSecureContext:true,crypto:globalThis.crypto,BroadcastChannel:false,localStorage:{
+ get length(){return values.size;},key:i=>Array.from(values.keys())[i],getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)},
+ addEventListener:(n,fn)=>events.set(n,fn),removeEventListener:(n)=>events.delete(n),open:url=>{opened=url;}};
+const result=registerDevice();
+assert.match(opened,/order-notifications\.html#[a-f0-9]{32}$/);
+const k='ve-order-push-handoff:'+opened.split('#')[1],marker=JSON.parse(values.get(k));
+assert.deepEqual(Object.keys(marker),['expires','type']);assert.equal(marker.type,'ALLOW');
+assert(!opened.includes(token));values.set(k,JSON.stringify({...marker,type:'DEVICE',id:'b1111111-2222-4333-8444-555555555555'}));
+events.get('focus')();assert.equal(await result,'b1111111-2222-4333-8444-555555555555');assert(!values.has(k));assert.equal(events.size,0);
+const staleResult=registerDevice(()=>false);const k2='ve-order-push-handoff:'+opened.split('#')[1];events.get('focus')();await assert.rejects(staleResult);assert(!values.has(k2));
+delete globalThis.window;
+console.log('PASS: paused parent recovers device result on focus; expired/stale route rejected and handoff cleared.');
