@@ -225,6 +225,7 @@ function trackingParse(event){
   if(trackingKeys(r,['version','action','reference','requestId','tokenHash'])&&r.version===TRACKING_VERSION&&r.action==='enrol'&&
     trackingReference(r.reference)&&trackingHex(r.requestId,32)&&trackingHex(r.tokenHash,64))return r;
   if(trackingKeys(r,['version','action','token'])&&r.version===TRACKING_VERSION&&r.action==='lookup'&&trackingHex(r.token,64))return r;
+  if(typeof orderPushParse==='function'){const push=orderPushParse(r);if(push)return push;}
   trackingFail('DENIED');
 }
 function trackingRate(request,now){
@@ -247,6 +248,7 @@ function doGet(){
 function doPost(event){
   try{
     const request=trackingParse(event);
+    if(request.action.startsWith('push_'))return trackingOutput(orderPushHandle(request));
     return trackingLocked(()=>{
       const now=Date.now();
       trackingRate(request,now);
