@@ -61,7 +61,7 @@ for(const name of ['index.html','products.html','product.html','cart.html','trac
  assert.equal((page.match(/rel="manifest"/g)||[]).length,1);
  assert.equal((page.match(/src="js\/pwa.js\?/g)||[]).length,1);
  assert.equal(page.includes('id="ve-app"'),name==='index.html');
- if(name==='index.html'){assert.match(page, /<div id="ve-app" class="ve-app-entry" hidden>/); assert(!page.includes('ve-app-card'));}
+ if(name==='index.html'){assert.match(page, /<div id="ve-app" class="ve-app-entry ve-install-promo ve-wrap" hidden>/); assert(!page.includes('ve-app-card'));assert(page.indexOf('id="categories"')<page.indexOf('id="ve-app"'));assert(page.indexOf('id="ve-app"')<page.indexOf('ve-featured-panel'));assert.match(page,/images\/app-icon-192\.png/);assert.equal((page.match(/id="ve-app"/g)||[]).length,1);}
 }
 assert(!source.includes('location.reload('));assert(!source.includes('setInterval('));
 console.log('PASS: explicit native install, cancel and retry, compact fallback instructions, bilingual copy, installed mode, footer reopening, no checkout prompt, throttled online update, no forced reload.');

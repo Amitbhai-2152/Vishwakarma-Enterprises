@@ -81,6 +81,15 @@ const controls = JSON.parse(readFileSync(controlsFile,'utf8'));
 if (controls.schemaVersion !== 2) throw Error('Unexpected control schema');
 Object.assign(controls,{orders:false,delivery:false,pickup:false,offers:false,install:false,tracking:false,announcement:false});
 writeFileSync(controlsFile,JSON.stringify(controls,null,2)+'\n');
+// Only the generated REVIEW homepage receives a static design sample. Keep the real
+// #ve-app hidden by install:false, with no live listener, manifest change or settings bypass.
+edit('index.html',html=>{
+  const top=html.match(/<!-- ve-install-top-start -->([\s\S]*?)<!-- ve-install-top-end -->/);
+  if(!top)throw Error('Install preview design missing');
+  const liveButton='<button type="button" class="ve-app-primary" data-app="primary" aria-controls="ve-app-guide" aria-expanded="false"></button>';
+  const sample=once(top[1],liveButton,'<button type="button" class="ve-app-primary" disabled data-i18n="homeInstallPreviewAction">ऐप इंस्टॉल करें</button>');
+  return once(html,'<!-- ve-install-preview-slot -->','<div class="ve-app-entry ve-install-promo ve-wrap" data-ve-install-review="true">'+sample+'<p class="ve-install-preview-note" data-i18n="homeInstallPreviewNote">केवल डिज़ाइन का पूर्वावलोकन · इंस्टॉलेशन बंद है।</p></div>');
+});
 const banner = '<div role="status" style="padding:10px;text-align:center;background:#fff4d3;color:#512b00;font:600 14px system-ui">केवल परीक्षण — असली ऑर्डर न करें। / REVIEW ONLY — no real orders.</div>';
 for (const path of pages) {
   const file = join(out,path);
@@ -100,3 +109,4 @@ writeFileSync(join(out,'_headers'),`/*
 writeFileSync(join(out,'_redirects'),'/ /index.html 302\n');
 writeFileSync(join(out,'.assetsignore'),marker+'\n');
 console.log((live?'Live output prepared for the exact approved host':'Review-only deployment prepared; checkout disabled')+': '+files.length+' assets; source untouched.');
+

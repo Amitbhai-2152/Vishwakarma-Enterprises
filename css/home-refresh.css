@@ -343,3 +343,39 @@
  .ve-home #ve-view{min-height:52px;font-size:15px;line-height:1.35;padding:10px 12px}
  .ve-home.ve-has-slip .ve-push-settings[data-popup="true"]{bottom:calc(154px + env(safe-area-inset-bottom));max-height:calc(100dvh - 178px - env(safe-area-inset-bottom))}
 }
+
+/* Phase 19D.2 — branded, optional install invitation, not a popup. */
+.ve-home .ve-install-promo{
+ position:relative;isolation:isolate;overflow:visible;display:flex;flex-direction:column;align-items:stretch;
+ margin-block:22px 0;padding:20px 24px;gap:0;border-radius:21px;
+ background:radial-gradient(ellipse at 95% 5%,#a54846 0%,transparent 65%),linear-gradient(120deg,#351925,#72263d);
+ color:#fff9ee;border:1px solid #a95650;box-shadow:0 9px 22px #44233224;
+}
+.ve-home .ve-install-top{display:flex;align-items:center;justify-content:space-between;gap:20px;min-width:0}
+.ve-home .ve-install-brand{display:flex;align-items:center;gap:16px;min-width:0}
+.ve-home .ve-install-icon{width:64px;height:64px;border-radius:16px;flex:none;object-fit:contain;background:#fff9ed;border:2px solid #f3d29a;box-shadow:0 4px 12px #28121e45}
+.ve-home .ve-install-copy{min-width:0}
+.ve-home .ve-install-copy h2{font-size:clamp(1.05rem,2vw,1.55rem);margin:0 0 4px;line-height:1.35;color:#fff6e8;overflow-wrap:anywhere;letter-spacing:0}
+.ve-home .ve-install-copy p{margin:0;color:#f5dcce;font-size:14px;line-height:1.5}
+.ve-home .ve-install-promo .ve-app-primary{
+ flex:none;justify-content:center;min-height:48px;max-width:100%;padding:12px 20px;
+ background:linear-gradient(135deg,#ffebbd,#e9b55e);border:1px solid #ffe5a7;
+ color:#40232c;border-radius:12px;text-align:center;box-shadow:0 3px 0 #aa7438,0 6px 14px #27151b35;
+ font-size:15px;animation:ve-install-pop .5s cubic-bezier(.2,.75,.25,1) both;
+}
+.ve-home .ve-install-promo .ve-app-primary::before{display:none}
+.ve-home .ve-install-promo .ve-app-primary::after{border-color:#67402e}
+.ve-home .ve-install-promo .ve-app-primary:disabled{animation:none;opacity:.83;cursor:not-allowed;transform:none;box-shadow:none}
+.ve-home .ve-install-promo .ve-app-primary:focus-visible{outline:3px solid #fff0b6;outline-offset:4px}
+.ve-home #ve-app.ve-install-promo .ve-app-test,.ve-home #ve-app.ve-install-promo .ve-app-status,.ve-home .ve-install-preview-note{color:#ffead0;font-size:.79rem;line-height:1.4;margin:10px 0 0}
+.ve-home .ve-install-promo .ve-app-guide{width:100%;max-width:640px;margin-top:14px}
+@keyframes ve-install-pop{from{opacity:1;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:768px){
+ .ve-home .ve-install-promo{padding:15px 14px;margin-block:16px 0;border-radius:17px}
+ .ve-home .ve-install-top{flex-direction:column;align-items:stretch;gap:12px}
+ .ve-home .ve-install-brand{gap:11px}
+ .ve-home .ve-install-icon{width:52px;height:52px;border-radius:12px}
+ .ve-home .ve-install-copy p{font-size:13px}
+ .ve-home .ve-install-promo .ve-app-primary{width:100%;min-height:48px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){.ve-home .ve-install-promo .ve-app-primary{animation:none;transition:none}}
