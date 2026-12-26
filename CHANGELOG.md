@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-26 — Phase 17C notification consent state reconciliation
+- On an ambiguous enrollment/confirmation/stop failure, make one authenticated read-only status request, never repeat a send. On focus recheck pending or failed consent; hide and disable Enable in PENDING/ACTIVE, show clear enabled confirmation only when server verifies it. Preserve genuine errors and manual fallback. Release 2026.12.26-17c.5. OneSignal reported one delivered verification notification; actual owner verification not confirmed.
+- Local lost response, genuine failure, 555 tracking assertions, order centre, app release and simulated Cloudflare build passed. No backend, production data, provider, admin editor or switch changes. Keep dispatch OFF; revert public patch if needed.
+
 ## Unreleased — 2026-12-26 — Phase 17C installed app return repair
 - Remove automatic and manual window.close on both notification pages (owner reported app exiting). Use same-window registration where storage is available, with short-lived session nonce/order-bound digest and same-origin device result, return through original history, recover on authenticated order resume. Separate-tab fallback stays open. No private tracking token enters SDK page; wrong-order, expired and duplicate handoffs rejected. Release 2026.12.26-17c.4. No Apps Script, spreadsheet, provider, activation, pricing or admin changes.
 - Local device/parent same-window and no-close tests, 555 tracking assertions, app release, Cloudflare build, order centre and PWA safety passed. Actual installed-device verification pending. Revert reviewed patch if needed; keep dispatch OFF.
