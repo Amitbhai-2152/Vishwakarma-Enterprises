@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-26 — Phase 18A animated customer guide
+- Add standalone Hindi guide with ten chapters, cropped production storefront captures, existing app logo/product and order illustration assets, local-only quantity/status practice, explicit next/replay controls and reduced-motion static artwork. Link from homepage, shared navigation and footer. Images reflect release 2026.12.26-17c.5; example prices are not live quotes. Release 2026.12.26-18a.1.
+- Guide neither sends orders/notifications nor stores personal data. No admin editor, catalogue/settings, server code, worker cache or production register changes. Guide requires internet on initial visit; no new offline caching. Local guide, Cloudflare preview/live build, release, catalogue, PWA, order centre and promotional notification regression checks passed; visual review of the new page on a real mobile device and Cloudflare preview remains pending. Revert reviewed PR if needed (no migration). TEST branch remains separate. [Guide maintenance](docs/USER-GUIDE.md).
+
 ## Unreleased — 2026-12-26 — Phase 17C notification consent state reconciliation
 - On an ambiguous enrollment/confirmation/stop failure, make one authenticated read-only status request, never repeat a send. On focus recheck pending or failed consent; hide and disable Enable in PENDING/ACTIVE, show clear enabled confirmation only when server verifies it. Preserve genuine errors and manual fallback. Release 2026.12.26-17c.5. OneSignal reported one delivered verification notification; actual owner verification not confirmed.
 - Local lost response, genuine failure, 555 tracking assertions, order centre, app release and simulated Cloudflare build passed. No backend, production data, provider, admin editor or switch changes. Keep dispatch OFF; revert public patch if needed.
