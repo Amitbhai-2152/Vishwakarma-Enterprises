@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
-import {createHash} from 'node:crypto';
+import {createHash,createHmac,randomUUID} from 'node:crypto';
 
-const code=fs.readFileSync(new URL('../apps-script/Tracking.gs',import.meta.url),'utf8');
+const code=fs.readFileSync(new URL('../apps-script/Tracking.gs',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../apps-script/OrderPushTest.gs',import.meta.url),'utf8');
 const digest=v=>createHash('sha256').update(v,'utf8').digest('hex');
 const day=86400000,initial=Date.UTC(2026,11,18,4,30,1,123);
 const id='TEST_SHEET_ID_ONLY_123456789',name='Vishwakarma Enterprises – Estimate Register (TEST)';
@@ -26,7 +26,7 @@ const denied={ok:false,version:1,mode:'TEST',code:'UNAVAILABLE'},retry={ok:false
 function fixture({title=name,configured=true,activity=true,access=false,sourceRows=[A,B,C]}={}){
  let now=initial,locked=false,blocked=false,flushes=0,failFlush=false;
  const props=new Map(configured?[['TRACKING_TEST_SHEET_ID',id]]:[]),cache=new Map(),reads=[],writes=[],logs=[];
- const cells=new Map(),books=new Map();
+ const cells=new Map(),books=new Map(),pushes=[];let providerFailure=false;
  const fakeDate=class extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}};
  class Range{
   constructor(sheet,r,c,n=1,m=1){this.s=sheet;this.r=r;this.c=c;this.n=n;this.m=m;}
@@ -35,13 +35,13 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
   getValue(){return this.getValues()[0][0];}
   getFormulas(){return Array.from({length:this.n},(_,i)=>Array.from({length:this.m},(_,j)=>this.s.formulas.get((this.r+i)+':'+(this.c+j))||''));}
   setValues(values){
-   assert.equal(this.s.name,'Tracking Access','attempted write to an existing source tab');
+   assert.ok(['Tracking Access','Order Push TEST'].includes(this.s.name),'attempted write to an existing source tab');
    assert.equal(values.length,this.n);assert.ok(values.every(r=>r.length===this.m));
    writes.push([this.s.name,this.r,this.c,this.n,this.m]);
    for(let i=0;i<this.n;i++){const row=this.s.rows[this.r+i-1]??(this.s.rows[this.r+i-1]=[]);for(let j=0;j<this.m;j++)row[this.c+j-1]=values[i][j];}
    return this;
   }
-  format(){assert.equal(this.s.name,'Tracking Access','attempted format of source tab');return this;}
+  format(){assert.ok(['Tracking Access','Order Push TEST'].includes(this.s.name),'attempted format of source tab');return this;}
   setBackground(){return this.format();}setFontColor(){return this.format();}setFontWeight(){return this.format();}setNumberFormat(){return this.format();}
   createTextFinder(v){
    const self=this,options={};return {
@@ -56,14 +56,14 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
   getLastColumn(){return this.rows.reduce((max,r)=>Math.max(max,r.length),0);}
   getMaxRows(){return this.max;}
   getRange(r,c,n,m){return new Range(this,r,c,n,m);}
-  insertRowsAfter(old,num){assert.equal(this.name,'Tracking Access');assert.equal(old,this.max);this.max+=num;}
-  setFrozenRows(){assert.equal(this.name,'Tracking Access');}setColumnWidth(){assert.equal(this.name,'Tracking Access');}setColumnWidths(){assert.equal(this.name,'Tracking Access');}
+  insertRowsAfter(old,num){assert.ok(['Tracking Access','Order Push TEST'].includes(this.name));assert.equal(old,this.max);this.max+=num;}
+  setFrozenRows(){assert.ok(['Tracking Access','Order Push TEST'].includes(this.name));}setColumnWidth(){assert.ok(['Tracking Access','Order Push TEST'].includes(this.name));}setColumnWidths(){assert.ok(['Tracking Access','Order Push TEST'].includes(this.name));}
  }
  const register=new Sheet('Estimate Register',[REGS.slice(),...sourceRows.map((o,i)=>makeRow(o,i+1))]);cells.set(register.name,register);
  const history=new Sheet('Order Activity',[ACT.slice()]);if(activity)cells.set(history.name,history);
  if(access)cells.set('Tracking Access',new Sheet('Tracking Access',[ACCESS.slice()]));
  let bookTitle=title;
- const book={getId:()=>id,getName:()=>bookTitle,getSheetByName:n=>cells.get(n)||null,insertSheet:n=>{assert.equal(n,'Tracking Access');assert.ok(!cells.has(n));const sheet=new Sheet(n);cells.set(n,sheet);return sheet;}};
+ const book={getId:()=>id,getName:()=>bookTitle,getSheetByName:n=>cells.get(n)||null,insertSheet:n=>{assert.ok(['Tracking Access','Order Push TEST'].includes(n));assert.ok(!cells.has(n));const sheet=new Sheet(n);cells.set(n,sheet);return sheet;}};
  books.set(id,book);
  const scriptProperties={getProperty:k=>props.get(k)??null,setProperty:(k,v)=>{props.set(k,v);return scriptProperties;},deleteProperty:k=>{props.delete(k);return scriptProperties;}};
  const ctx=vm.createContext({
@@ -72,7 +72,8 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
   SpreadsheetApp:{openById:key=>{if(!books.has(key))throw Error('wrong sheet');return books.get(key);},flush(){flushes++;if(failFlush){failFlush=false;throw Error('simulated lost response');}}},
   LockService:{getScriptLock:()=>({tryLock(){if(blocked||locked)return false;locked=true;return true;},releaseLock(){assert.ok(locked);locked=false;}})},
   CacheService:{getScriptCache:()=>({get:k=>cache.get(k)??null,put:(k,v)=>{assert.ok(locked);cache.set(k,v);}})},
-  Utilities:{DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(algo,value,charset)=>{assert.equal(algo,'SHA_256');assert.equal(charset,'UTF_8');return [...Buffer.from(digest(value),'hex')].map(b=>b>127?b-256:b);}},
+  UrlFetchApp:{fetch(url,options){assert.equal(locked,false,'never perform network under tracking lock');assert.equal(url,'https://api.onesignal.com/notifications');const payload=JSON.parse(options.payload);pushes.push({payload,options});if(providerFailure)throw Error('simulated provider timeout');return {getResponseCode:()=>200,getContentText:()=>JSON.stringify({id:randomUUID()})};}},
+  Utilities:{getUuid:randomUUID,computeHmacSha256Signature:(value,key)=>[...createHmac('sha256',key).update(value).digest()].map(b=>b>127?b-256:b),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(algo,value,charset)=>{assert.equal(algo,'SHA_256');assert.equal(charset,'UTF_8');return [...Buffer.from(digest(value),'hex')].map(b=>b>127?b-256:b);}},
   ContentService:{MimeType:{JSON:'json'},createTextOutput:body=>({setMimeType(v){assert.equal(v,'json');return this;},getContent:()=>body})}
  });
  vm.runInContext(code,ctx);
@@ -80,7 +81,7 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
  const enrol=(o,hash=digest(o.token),req=o.proof,ref=o.ref)=>call({version:1,action:'enrol',reference:ref,requestId:req,tokenHash:hash});
  const lookup=token=>call({version:1,action:'lookup',token});
  const event=(o,status,revision,items='',fee='',total='',date=new Date(now-1000),ref=o.ref,id=o.id)=>history.rows.push([id,ref,revision,date,status,items,fee,total,'PRIVATE NOTE']);
- return {ctx,props,cache,reads,writes,logs,register,history,book,cells,call,enrol,lookup,event,setup:()=>ctx.setupTracking(),verify:()=>ctx.verifyTrackingSetup(),access:()=>cells.get('Tracking Access'),setNow:v=>now=v,advance:ms=>now+=ms,now:()=>now,clearRate:()=>cache.clear(),rename:v=>bookTitle=v,setBlocked:v=>blocked=v,lostResponse:()=>failFlush=true,locked:()=>locked,flushes:()=>flushes};
+ return {ctx,props,cache,reads,writes,logs,pushes,providerError:()=>providerFailure=true,register,history,book,cells,call,enrol,lookup,event,setup:()=>ctx.setupTracking(),verify:()=>ctx.verifyTrackingSetup(),access:()=>cells.get('Tracking Access'),setNow:v=>now=v,advance:ms=>now+=ms,now:()=>now,clearRate:()=>cache.clear(),rename:v=>bookTitle=v,setBlocked:v=>blocked=v,lostResponse:()=>failFlush=true,locked:()=>locked,flushes:()=>flushes};
 }
 function privacy(reply){
  const serial=JSON.stringify(reply);
@@ -223,3 +224,65 @@ for(const mutate of [
  const f=fixture();f.setup();f.lostResponse();equal(f.enrol(A),retry,'lost append response is retryable');equal(f.access().rows.length,2,'append persisted');yes(f.enrol(A).ok,'exact retry recovers');equal(f.access().rows.length,2,'no duplicates after lost response');yes(!f.locked(),'lock released after error');
 }
 console.log('PASS: '+checks+' assertions; isolated TEST setup, authorization, privacy, immutable source rows, expiry, binding, status validation, revocation and retry safeguards.');
+
+// Phase 17A: mocked OneSignal transport; deliberately no real credentials or sends.
+const demoApp='a1111111-2222-4333-8444-555555555555', device='b1111111-2222-4333-8444-555555555555',other='c1111111-2222-4333-8444-555555555555', demoKey='fixture-only-fake-secret-not-a-real-key';
+function pushFixture(){
+ const f=fixture();f.setup();f.enrol(A);f.enrol(B);f.ctx.setupOrderPushTest();f.props.set('ORDER_PUSH_TEST_APP_ID',demoApp);f.props.set('ORDER_PUSH_TEST_REST_KEY',demoKey);f.ctx.bindOrderPushTestApp();return f;
+}
+const enable=f=>f.props.set('ORDER_PUSH_TEST_ENABLE','ENABLE TEST ORDER DEVICE LINKING');
+const push=(f,action,token=A.token,subscriptionId=device,extra={})=>f.call({version:1,action,token,...(action==='push_stop'?{}:{subscriptionId}),...extra});
+const pendingCode=f=>f.pushes.at(-1).payload.contents.en.match(/[a-f0-9]{8}$/)[0];
+{
+ const f=pushFixture(),original=clone(f.register.rows),activity=clone(f.history.rows),access=clone(f.access().rows);
+ equal(push(f,'push_begin'),denied,'disabled by default');equal(f.pushes.length,0);
+ enable(f);
+ equal(push(f,'push_begin',digest(A.token)),denied,'tracking bearer required');
+ equal(push(f,'push_begin',A.token,'local-123'),denied,'local or malformed subscription rejected');
+ equal(push(f,'push_begin',A.token,device,{reference:A.ref}),denied,'extra input rejected');
+ const start=push(f,'push_begin');equal(start.state,'PENDING');privacy(start);yes(!JSON.stringify(start).includes(device));
+ equal(f.pushes.length,1);const sent=f.pushes[0],p=sent.payload;
+ equal(p.app_id,demoApp);equal(p.include_subscription_ids,[device]);yes(!p.included_segments);equal(p.target_channel,'push');equal(p.ttl,300);
+ equal(sent.options.headers.Authorization,'Key '+demoKey);equal(sent.options.followRedirects,false);
+ equal(p.url,'https://vishwakarma-enterprises-test.netlify.app/track.html');privacy(p);
+ yes(!JSON.stringify(p).includes(demoKey));yes(!JSON.stringify(p).includes(A.ref));
+ const otp=pendingCode(f);const row=f.cells.get('Order Push TEST').rows[1];
+ yes(!JSON.stringify(row).includes(A.token));yes(!JSON.stringify(row).includes(otp));equal(row[3],'PENDING');equal(row[1],digest(A.token));
+ equal(push(f,'push_begin'),start,'retry never sends again');equal(f.pushes.length,1);
+ equal(push(f,'push_status',A.token,other).state,'INACTIVE','no other device status');
+ equal(push(f,'push_confirm',A.token,other,{code:otp}),denied);
+ equal(push(f,'push_confirm',B.token,device,{code:otp}),denied);
+ f.clearRate();equal(push(f,'push_confirm',A.token,device,{code:'00000000'===otp?'11111111':'00000000'}),denied);
+ equal(push(f,'push_confirm',A.token,device,{code:otp}).state,'ACTIVE');equal(f.cells.get('Order Push TEST').rows[1][5],'');
+ equal(push(f,'push_confirm',A.token,device,{code:otp}).state,'ACTIVE','safe confirm retry');
+ equal(push(f,'push_begin',A.token,other),denied,'no replacement of active binding');
+ equal(f.pushes.length,1);f.props.delete('ORDER_PUSH_TEST_ENABLE');
+ equal(push(f,'push_stop').state,'STOPPED','opt-out works even with switch off');equal(f.cells.get('Order Push TEST').rows[1][2],'');
+ equal(push(f,'push_stop').state,'STOPPED');equal(f.register.rows,original);equal(f.history.rows,activity);equal(f.access().rows,access);
+}
+{
+ const f=pushFixture();enable(f);f.props.set('ORDER_PUSH_TEST_APP_ID','25d16bf7-106c-49c4-a728-ea011b943504');equal(push(f,'push_begin'),retry);equal(f.pushes.length,0);
+ f.props.set('ORDER_PUSH_TEST_APP_ID',other);equal(push(f,'push_begin'),retry,'unbound app fails');equal(f.pushes.length,0);
+ f.props.set('ORDER_PUSH_TEST_APP_ID',demoApp);f.rename('Vishwakarma Enterprises – Estimate Register (PRODUCTION)');equal(push(f,'push_begin'),retry);equal(f.pushes.length,0);
+}
+{
+ const f=pushFixture();enable(f);push(f,'push_begin');const otp=pendingCode(f),wrong=otp==='ffffffff'?'00000000':'ffffffff';
+ for(let i=0;i<4;i++)equal(push(f,'push_confirm',A.token,device,{code:wrong}),denied);
+ equal(push(f,'push_confirm',A.token,device,{code:otp}),denied,'attempt cap');f.advance(300001);f.clearRate();equal(push(f,'push_confirm',A.token,device,{code:otp}),denied,'expired');
+ equal(push(f,'push_begin').state,'PENDING');equal(f.pushes.length,2);
+ const otp2=pendingCode(f);f.event(A,'CANCELLED',1);equal(push(f,'push_confirm',A.token,device,{code:otp2}),denied,'terminal status cannot link');
+}
+{
+ const f=pushFixture();enable(f);f.providerError();equal(push(f,'push_begin'),retry,'provider timeout');equal(f.pushes.length,1);equal(push(f,'push_begin').state,'PENDING','ambiguous send not retried');equal(f.pushes.length,1);
+ f.advance(300001);f.clearRate();equal(push(f,'push_begin'),retry);equal(f.pushes.length,2);
+ f.advance(300001);f.clearRate();equal(push(f,'push_begin'),retry);equal(f.pushes.length,3);
+ f.clearRate();equal(push(f,'push_begin',B.token,other),retry,'global durable send cap');equal(f.pushes.length,3);
+}
+{
+ const f=pushFixture();enable(f);push(f,'push_begin');const otp=pendingCode(f);f.props.set('TRACKING_REVOKE_REFERENCE',A.ref);f.ctx.revokeTracking();
+ equal(push(f,'push_confirm',A.token,device,{code:otp}),denied,'revocation ends linking');
+}
+{
+ const f=fixture({title:'Production'});throws(()=>f.ctx.setupOrderPushTest());yes(!f.cells.has('Order Push TEST'));
+}
+console.log('PASS: TEST order-device challenge, opt-out, wrong token/device, app binding, private payload, expiry, attempts, rate cap, no duplicate sends, provider failure and source-row preservation.');
