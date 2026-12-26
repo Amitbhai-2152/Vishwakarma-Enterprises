@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-26 — Phase 19C.3: TEST full Google Maps link
+- Owner reported a connection timeout on the Google Maps short-link domain. Replace the visible homepage map URL with a standard full Google Maps search URL targeting Vishwakarma Enterprises, Kajpa, Rafiganj, Aurangabad, Bihar 824122, India. No API key, paid service, or short-link redirect required; separate-tab isolation retained.
+- The exact listing/place ID could not be independently resolved; owner must verify that Maps selects the correct business and that the full domain is reachable. Local homepage link, motion and TEST release isolation regressions pass. TEST release 2026.12.26-test-19c.3. Rollback: revert this commit on the review branch only; production and business-profile settings unchanged.
+
 ## Unreleased — 2026-12-26 — Phase 19C.2: TEST direct business map link
 - Replace the visible homepage landmark-search map link with the owner's exact Google Maps share URL for Vishwakarma Enterprises, Kajpa. Open in a separate tab with opener/referrer isolation; leave address wording and other homepage functions unchanged.
 - Local homepage link and TEST isolation regressions pass. Exact share URL supplied by owner; external short-link redirect could not be independently resolved in search tooling, so owner should confirm the shop listing on their device. TEST release 2026.12.26-test-19c.2. Rollback: revert this commit on review branch; no production or business-profile settings changed.
