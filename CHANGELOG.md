@@ -2,6 +2,12 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-26 — Phase 19B: TEST premium visual redesign
+- Replace the rejected plain Phase 19A appearance with a warm ivory, burgundy and gold storefront; full-width gradient hero and one-shot light transition, intact original shop photo with gold framing, layered category panel, warmer product cards, contrasting delivery/guide panels, reorganized help/FAQ and refined mobile navigation. Preserve all Phase 19A catalogue discovery and TEST restrictions.
+- Reuse two already-vendored finite order-motion WebP animations (truck delivery service and box), loaded only when their service illustration enters the viewport. Motion is disabled for reduced-motion, Save-Data or slow connections; failure and page exit leave accessible static content. No new paid asset, network SDK, full-screen intro, checkout or catalogue data changes.
+- Local HTML nesting, JS syntax, homepage and motion tests, TEST checkout isolation, inert preview, delivery pricing, store controls, My Orders and order-motion tests passed. Hosted visual/browser review pending; local Chromium executable is unavailable. Existing unrelated legacy combined smoke limitations remain. Version 2026.12.26-test-19b.1.
+- Rollback: revert this review commit on ve-test-customer only. No production changes or external migrations. Prepare a separate production port only after owner approval.
+
 ## Unreleased — 2026-12-26 — Phase 19A: TEST homepage review
 - Replace the long landing page with compact bilingual, mobile-first product discovery; retain the original real shop hero photo, category links from the existing validated catalogue, capped featured families, actual brand labels, verified public coupons, delivery/pickup, short buying instructions, FAQ and help.
 - Add a homepage-only mobile shortcut bar and search/category query handoff to the catalogue. Do not load the automatic intro, duplicate popular renderer, unverified testimonials/counters or embedded map on this page. The existing introduction remains available on demand. No changes to the catalogue data, admin editor, order/notification/checkout scripts, registers, or hosts.
