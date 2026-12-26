@@ -33,7 +33,7 @@ if(typeof document!=='undefined'){
   if(result==='ACTIVE'){heading.textContent='ऑर्डर की सूचनाएँ चालू हैं / Order notifications enabled';status.textContent='फोन सत्यापित है। / Device verified.';}
   else{status.textContent='सत्यापन पूरा नहीं हुआ। उसी ब्राउज़र में मेरा ऑर्डर खोलें और सूचना का कोड डालें। / Open the original order in the same browser and enter the notification code if retry fails.';}
  }
- back.onclick=()=>{try{window.close();}catch{}};
+ back.onclick=()=>location.assign(HOST+'/track.html');
  let storage;try{storage=window.localStorage;}catch{}
  verifyTap({storage,onRetry:attempt=>{retry.onclick=async()=>{retry.disabled=true;status.textContent='प्रतीक्षा करें… / Please wait…';show(await attempt());retry.disabled=false;};}}).then(show);
 }

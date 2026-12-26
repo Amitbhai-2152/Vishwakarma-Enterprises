@@ -40,3 +40,14 @@ const staleResult=registerDevice(()=>false);const k2='ve-order-push-handoff:'+op
 const tap=fixture({tap:true});tap.controller.update(token,true);await settle();await tap.n.orderPushBegin.onclick();const ticketKey='ve-order-push-ticket:b1111111-2222-4333-8444-555555555555';const ticketRecord=JSON.parse(values.get(ticketKey));assert.equal(ticketRecord.ticket,'e'.repeat(64));assert.deepEqual(Object.keys(ticketRecord),['expires','ticket']);assert(!JSON.stringify(ticketRecord).includes(token));await tap.n.orderPushStop.onclick();assert(!values.has(ticketKey));
 delete globalThis.window;
 console.log('PASS: paused parent recovers device result on focus; expired/stale route rejected and handoff cleared.');
+
+const {beginSameTab,recoverSameTab}=await import('../js/order-push-pilot.js');
+const session=new Map(),local=new Map();const storageFor=m=>({getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
+let route='';const win={isSecureContext:true,crypto:globalThis.crypto,localStorage:storageFor(local),sessionStorage:storageFor(session),location:{assign:u=>route=u}};
+assert(await beginSameTab(token,win));assert.match(route,/order-notifications\.html#[a-f0-9]{32}$/);assert(!route.includes(token));
+const m=JSON.parse(session.get('ve-order-push-return'));assert.deepEqual(Object.keys(m),['nonce','expires','binding']);assert(!JSON.stringify(m).includes(token));
+const markerKey='ve-order-push-handoff:'+m.nonce;const value=JSON.parse(local.get(markerKey));local.set(markerKey,JSON.stringify({...value,type:'DEVICE',id:'b1111111-2222-4333-8444-555555555555'}));
+assert.equal(await recoverSameTab(second,win),null);assert(session.has('ve-order-push-return'));
+assert.equal(await recoverSameTab(token,win),'b1111111-2222-4333-8444-555555555555');assert.equal(await recoverSameTab(token,win),null);assert(!session.has('ve-order-push-return'));assert(!local.has(markerKey));
+assert(await beginSameTab(token,win));const expired=JSON.parse(session.get('ve-order-push-return'));session.set('ve-order-push-return',JSON.stringify({...expired,expires:Date.now()-1}));assert.equal(await recoverSameTab(token,win),null);assert(!session.has('ve-order-push-return'));
+console.log('PASS: same-window registration recovery, wrong order rejected, expiration, no private token shared.');
