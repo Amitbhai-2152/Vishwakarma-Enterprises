@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import {createOrderPilot} from '../js/order-push-pilot.js';
 const token='a'.repeat(64),second='b'.repeat(64),origin='https://vishwakarma-enterprises.navodaya2152.workers.dev';
 const ids=['orderPushPilot','orderPushTitle','orderPushIntro','orderPushBegin','orderPushForm','orderPushCode','orderPushCodeLabel','orderPushConfirm','orderPushStop','orderPushMessage'];
-const fixture=({host=origin,disabled=false}={})=>{
+const fixture=({host=origin,disabled=false,tap=false}={})=>{
  const n=Object.fromEntries(ids.map(id=>[id,{hidden:true,value:''}]));
  const doc={documentElement:{lang:'hi'},getElementById:id=>n[id]},calls=[];let state='INACTIVE',pending;
  const transport=async body=>{calls.push(body);if(disabled)return {ok:false,mode:'PRODUCTION',version:1,code:'UNAVAILABLE'};
   if(body.action==='push_begin')state='PENDING';if(body.action==='push_confirm')state='ACTIVE';if(body.action==='push_stop')state='STOPPED';
-  if(pending){await pending;pending=null;}return {ok:true,mode:'PRODUCTION',version:1,state,...(state==='PENDING'?{expiresAt:new Date(Date.now()+300000).toISOString()}: {})};};
+  if(pending){await pending;pending=null;}return {ok:true,mode:'PRODUCTION',version:1,state,...(state==='PENDING'?{expiresAt:new Date(Date.now()+300000).toISOString(),...(tap?{challengeId:'b1111111-2222-4333-8444-555555555555',browserTicket:'e'.repeat(64)}:{})}: {})};};
  return {n,doc,calls,controller:createOrderPilot({page:{origin:host,pathname:'/track.html',search:''},doc,transport,openDevice:async()=> 'b1111111-2222-4333-8444-555555555555'}),hold:p=>pending=p};
 };
 const settle=()=>new Promise(setImmediate);
@@ -37,5 +37,6 @@ assert.deepEqual(Object.keys(marker),['expires','type']);assert.equal(marker.typ
 assert(!opened.includes(token));values.set(k,JSON.stringify({...marker,type:'DEVICE',id:'b1111111-2222-4333-8444-555555555555'}));
 events.get('focus')();assert.equal(await result,'b1111111-2222-4333-8444-555555555555');assert(!values.has(k));assert.equal(events.size,0);
 const staleResult=registerDevice(()=>false);const k2='ve-order-push-handoff:'+opened.split('#')[1];events.get('focus')();await assert.rejects(staleResult);assert(!values.has(k2));
+const tap=fixture({tap:true});tap.controller.update(token,true);await settle();await tap.n.orderPushBegin.onclick();const ticketKey='ve-order-push-ticket:b1111111-2222-4333-8444-555555555555';const ticketRecord=JSON.parse(values.get(ticketKey));assert.equal(ticketRecord.ticket,'e'.repeat(64));assert.deepEqual(Object.keys(ticketRecord),['expires','ticket']);assert(!JSON.stringify(ticketRecord).includes(token));await tap.n.orderPushStop.onclick();assert(!values.has(ticketKey));
 delete globalThis.window;
 console.log('PASS: paused parent recovers device result on focus; expired/stale route rejected and handoff cleared.');
