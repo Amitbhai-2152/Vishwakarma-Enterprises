@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import fs from 'node:fs';
-import {createHash} from 'node:crypto';
+import {createHash,createHmac,randomUUID} from 'node:crypto';
 
-const code=fs.readFileSync(new URL('../apps-script/TrackingProduction.gs',import.meta.url),'utf8');
+const code=fs.readFileSync(new URL('../apps-script/TrackingProduction.gs',import.meta.url),'utf8')+'\n'+fs.readFileSync(new URL('../apps-script/OrderPushPilot.gs',import.meta.url),'utf8');
 const digest=v=>createHash('sha256').update(v,'utf8').digest('hex');
 const day=86400000,initial=Date.UTC(2026,11,18,4,30,1,123);
 const id='PROD_SHEET_ID_ONLY_123456789',name='Vishwakarma Enterprises – Estimate Register';
@@ -26,7 +26,7 @@ const denied={ok:false,version:1,mode:'PRODUCTION',code:'UNAVAILABLE'},retry={ok
 function fixture({title=name,configured=true,activity=true,access=false,sourceRows=[A,B,C]}={}){
  let now=initial,locked=false,blocked=false,flushes=0,failFlush=false;
  const props=new Map(configured?[['TRACKING_PROD_SHEET_ID',id]]:[]),cache=new Map(),reads=[],writes=[],logs=[];
- const cells=new Map(),books=new Map();
+ const cells=new Map(),books=new Map(),pushes=[];let providerFailure=false;
  const fakeDate=class extends Date{constructor(...args){super(...(args.length?args:[now]));}static now(){return now;}};
  class Range{
   constructor(sheet,r,c,n=1,m=1){this.s=sheet;this.r=r;this.c=c;this.n=n;this.m=m;}
@@ -35,13 +35,13 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
   getValue(){return this.getValues()[0][0];}
   getFormulas(){return Array.from({length:this.n},(_,i)=>Array.from({length:this.m},(_,j)=>this.s.formulas.get((this.r+i)+':'+(this.c+j))||''));}
   setValues(values){
-   assert.equal(this.s.name,'Tracking Access','attempted write to an existing source tab');
+   assert.ok(['Tracking Access','Order Push PILOT'].includes(this.s.name),'attempted write to an existing source tab');
    assert.equal(values.length,this.n);assert.ok(values.every(r=>r.length===this.m));
    writes.push([this.s.name,this.r,this.c,this.n,this.m]);
    for(let i=0;i<this.n;i++){const row=this.s.rows[this.r+i-1]??(this.s.rows[this.r+i-1]=[]);for(let j=0;j<this.m;j++)row[this.c+j-1]=values[i][j];}
    return this;
   }
-  format(){assert.equal(this.s.name,'Tracking Access','attempted format of source tab');return this;}
+  format(){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.s.name),'attempted format of source tab');return this;}
   setBackground(){return this.format();}setFontColor(){return this.format();}setFontWeight(){return this.format();}setNumberFormat(){return this.format();}
   createTextFinder(v){
    const self=this,options={};return {
@@ -56,14 +56,14 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
   getLastColumn(){return this.rows.reduce((max,r)=>Math.max(max,r.length),0);}
   getMaxRows(){return this.max;}
   getRange(r,c,n,m){return new Range(this,r,c,n,m);}
-  insertRowsAfter(old,num){assert.equal(this.name,'Tracking Access');assert.equal(old,this.max);this.max+=num;}
-  setFrozenRows(){assert.equal(this.name,'Tracking Access');}setColumnWidth(){assert.equal(this.name,'Tracking Access');}setColumnWidths(){assert.equal(this.name,'Tracking Access');}
+  insertRowsAfter(old,num){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.name));assert.equal(old,this.max);this.max+=num;}
+  setFrozenRows(){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.name));}setColumnWidth(){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.name));}setColumnWidths(){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.name));}
  }
  const register=new Sheet('Estimate Register',[REGS.slice(),...sourceRows.map((o,i)=>makeRow(o,i+1))]);cells.set(register.name,register);
  const history=new Sheet('Order Activity',[ACT.slice()]);if(activity)cells.set(history.name,history);
  if(access)cells.set('Tracking Access',new Sheet('Tracking Access',[ACCESS.slice()]));
  let bookTitle=title;
- const book={getId:()=>id,getName:()=>bookTitle,getSheetByName:n=>cells.get(n)||null,insertSheet:n=>{assert.equal(n,'Tracking Access');assert.ok(!cells.has(n));const sheet=new Sheet(n);cells.set(n,sheet);return sheet;}};
+ const book={getId:()=>id,getName:()=>bookTitle,getSheetByName:n=>cells.get(n)||null,insertSheet:n=>{assert.ok(['Tracking Access','Order Push PILOT'].includes(n));assert.ok(!cells.has(n));const sheet=new Sheet(n);cells.set(n,sheet);return sheet;}};
  books.set(id,book);
  const scriptProperties={getProperty:k=>props.get(k)??null,setProperty:(k,v)=>{props.set(k,v);return scriptProperties;},deleteProperty:k=>{props.delete(k);return scriptProperties;}};
  const ctx=vm.createContext({
@@ -72,7 +72,8 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
   SpreadsheetApp:{openById:key=>{if(!books.has(key))throw Error('wrong sheet');return books.get(key);},flush(){flushes++;if(failFlush){failFlush=false;throw Error('simulated lost response');}}},
   LockService:{getScriptLock:()=>({tryLock(){if(blocked||locked)return false;locked=true;return true;},releaseLock(){assert.ok(locked);locked=false;}})},
   CacheService:{getScriptCache:()=>({get:k=>cache.get(k)??null,put:(k,v)=>{assert.ok(locked);cache.set(k,v);}})},
-  Utilities:{DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(algo,value,charset)=>{assert.equal(algo,'SHA_256');assert.equal(charset,'UTF_8');return [...Buffer.from(digest(value),'hex')].map(b=>b>127?b-256:b);}},
+  UrlFetchApp:{fetch(url,options){assert.equal(locked,false,'no provider network under lock');assert.equal(url,'https://api.onesignal.com/notifications');const payload=JSON.parse(options.payload);pushes.push({payload,options});if(providerFailure)throw Error('simulated timeout');return {getResponseCode:()=>200,getContentText:()=>JSON.stringify({id:randomUUID()})};}},
+ Utilities:{getUuid:randomUUID,computeHmacSha256Signature:(value,key)=>[...createHmac('sha256',key).update(value).digest()].map(b=>b>127?b-256:b),DigestAlgorithm:{SHA_256:'SHA_256'},Charset:{UTF_8:'UTF_8'},computeDigest:(algo,value,charset)=>{assert.equal(algo,'SHA_256');assert.equal(charset,'UTF_8');return [...Buffer.from(digest(value),'hex')].map(b=>b>127?b-256:b);}},
   ContentService:{MimeType:{JSON:'json'},createTextOutput:body=>({setMimeType(v){assert.equal(v,'json');return this;},getContent:()=>body})}
  });
  vm.runInContext(code,ctx);
@@ -80,7 +81,7 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
  const enrol=(o,hash=digest(o.token),req=o.proof,ref=o.ref)=>call({version:1,mode:'PRODUCTION',action:'enrol',reference:ref,requestId:req,tokenHash:hash});
  const lookup=token=>call({version:1,mode:'PRODUCTION',action:'lookup',token});
  const event=(o,status,revision,items='',fee='',total='',date=new Date(now-1000),ref=o.ref,id=o.id)=>history.rows.push([id,ref,revision,date,status,items,fee,total,'PRIVATE NOTE']);
- return {ctx,props,cache,reads,writes,logs,register,history,book,cells,call,enrol,lookup,event,setup:()=>ctx.setupTracking(),verify:()=>ctx.verifyTrackingSetup(),access:()=>cells.get('Tracking Access'),setNow:v=>now=v,advance:ms=>now+=ms,now:()=>now,clearRate:()=>cache.clear(),rename:v=>bookTitle=v,setBlocked:v=>blocked=v,lostResponse:()=>failFlush=true,locked:()=>locked,flushes:()=>flushes};
+ return {ctx,props,cache,reads,writes,logs,pushes,providerError:()=>providerFailure=true,register,history,book,cells,call,enrol,lookup,event,setup:()=>ctx.setupTracking(),verify:()=>ctx.verifyTrackingSetup(),access:()=>cells.get('Tracking Access'),setNow:v=>now=v,advance:ms=>now+=ms,now:()=>now,clearRate:()=>cache.clear(),rename:v=>bookTitle=v,setBlocked:v=>blocked=v,lostResponse:()=>failFlush=true,locked:()=>locked,flushes:()=>flushes};
 }
 function privacy(reply){
  const serial=JSON.stringify(reply);
@@ -229,3 +230,43 @@ for(const mutate of [
  equal(f.access().rows,before,'cross-mode request cannot write');
 }
 console.log('PASS: '+checks+' assertions; isolated PRODUCTION setup, authorization, privacy, immutable source rows, expiry, binding, status validation, revocation and retry safeguards.');
+
+// Owner pilot only. Mock transport and fictional data; no network.
+const device='b1111111-2222-4333-8444-555555555555',other='c1111111-2222-4333-8444-555555555555',demoKey='fixture-only-fake-secret-not-a-real-key';
+function pilotFixture(){
+ const f=fixture();f.setup();f.enrol(A);f.enrol(B);f.ctx.setupOrderPushPilot();f.props.set('ORDER_PUSH_PILOT_REFERENCE',A.ref);f.props.set('ORDER_PUSH_PILOT_SUBSCRIPTION_ID',device);f.props.set('ORDER_PUSH_PILOT_REST_KEY',demoKey);f.ctx.bindOrderPushPilot();return f;
+}
+const enable=f=>f.props.set('ORDER_PUSH_PILOT_ENABLE','ENABLE OWNER ORDER PUSH PILOT');
+const push=(f,action,token=A.token,extra={})=>f.call({version:1,mode:'PRODUCTION',action,token,...extra});
+const otp=f=>f.pushes.at(-1).payload.contents.en.match(/[a-f0-9]{8}$/)[0];
+{
+ const f=pilotFixture(),original=clone(f.register.rows),activity=clone(f.history.rows),access=clone(f.access().rows);
+ const reads=f.reads.length;equal(push(f,'push_begin'),denied,'disabled');equal(f.reads.length,reads,'disabled does not read sheet');
+ enable(f);
+ equal(push(f,'push_begin',B.token),denied,'other genuine order forbidden');
+ equal(push(f,'push_begin',digest(A.token)),denied,'tracking bearer required');
+ equal(push(f,'push_begin',A.token,{subscriptionId:other}),denied,'client cannot choose recipient');
+ equal(push(f,'push_begin',A.token,{mode:'TEST'}),denied,'TEST request rejected');
+ equal(push(f,'push_status').state,'INACTIVE');
+ const start=push(f,'push_begin');equal(start.state,'PENDING');privacy(start);
+ equal(f.pushes.length,1);const sent=f.pushes[0],p=sent.payload;equal(p.app_id,'25d16bf7-106c-49c4-a728-ea011b943504');equal(p.include_subscription_ids,[device]);yes(!p.included_segments);equal(p.url,'https://vishwakarma-enterprises.navodaya2152.workers.dev/track.html');privacy(p);yes(!JSON.stringify(p).includes(A.ref));yes(!JSON.stringify(p).includes(demoKey));
+ const c=otp(f);yes(!JSON.stringify(f.cells.get('Order Push PILOT').rows[1]).includes(c));equal(push(f,'push_begin'),start);equal(f.pushes.length,1);
+ equal(push(f,'push_confirm',B.token,{code:c}),denied);equal(push(f,'push_confirm',A.token,{code:'00000000'===c?'11111111':'00000000'}),denied);
+ equal(push(f,'push_confirm',A.token,{code:c}).state,'ACTIVE');equal(push(f,'push_confirm',A.token,{code:c}).state,'ACTIVE');equal(f.pushes.length,1);
+ f.clearRate();f.props.delete('ORDER_PUSH_PILOT_ENABLE');equal(push(f,'push_stop').state,'STOPPED');equal(f.cells.get('Order Push PILOT').rows[1][2],'');
+ equal(f.register.rows,original);equal(f.history.rows,activity);equal(f.access().rows,access);
+}
+{
+ const f=pilotFixture();enable(f);f.props.set('ORDER_PUSH_PILOT_SUBSCRIPTION_ID',other);equal(push(f,'push_begin'),retry,'unbound device denied');f.props.set('ORDER_PUSH_PILOT_SUBSCRIPTION_ID',device);f.props.set('ORDER_PUSH_PILOT_REFERENCE',B.ref);equal(push(f,'push_begin',B.token),retry,'unbound order denied');f.props.set('ORDER_PUSH_PILOT_REFERENCE',A.ref);f.rename('Vishwakarma Enterprises – Estimate Register (TEST)');equal(push(f,'push_begin'),retry);equal(f.pushes.length,0);
+}
+{
+ const f=pilotFixture();enable(f);push(f,'push_begin');const c=otp(f),wrong=c==='ffffffff'?'00000000':'ffffffff';for(let i=0;i<4;i++)equal(push(f,'push_confirm',A.token,{code:wrong}),denied);equal(push(f,'push_confirm',A.token,{code:c}),denied);
+ f.advance(300001);f.clearRate();equal(push(f,'push_confirm',A.token,{code:c}),denied);equal(push(f,'push_begin').state,'PENDING');
+ f.event(A,'CANCELLED',1);equal(push(f,'push_confirm',A.token,{code:otp(f)}),denied);
+}
+{
+ const f=pilotFixture();enable(f);f.providerError();equal(push(f,'push_begin'),retry);equal(push(f,'push_begin').state,'PENDING');equal(f.pushes.length,1);
+ for(let i=0;i<2;i++){f.advance(300001);f.clearRate();equal(push(f,'push_begin'),retry);}
+ equal(f.pushes.length,3,'three reserved challenges');throws(()=>f.ctx.orderPushReserveLimit(f.now()),'fourth within 15 minutes rejected');f.advance(300001);f.clearRate();equal(push(f,'push_begin'),retry);equal(f.pushes.length,4,'first reservation now outside rolling window');
+}
+console.log('PASS: single existing order, owner subscription, explicit production mode, disabled guard, private challenge, opt-out, rate cap, data preservation.');

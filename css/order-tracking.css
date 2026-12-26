@@ -249,3 +249,5 @@ body{background:radial-gradient(ellipse at 50% 0,#e6eef6 0,transparent 440px),va
 @media(max-width:600px){.hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(98px,36%)}.order-scene:has(img){height:auto}}
 @media(max-width:360px){.hero-story:has(.order-scene:not([hidden])){grid-template-columns:1fr}.order-scene:has(img){width:136px;justify-self:end}}
 .scene-credit{font-size:12px;opacity:.85}.scene-credit a{color:inherit;text-decoration:underline}
+
+.order-push-pilot{display:grid;gap:12px}.order-push-pilot[hidden],.order-push-pilot [hidden]{display:none!important}.order-push-pilot p{margin:0}.order-push-pilot form{display:grid;gap:8px}.order-push-pilot input{width:100%;min-width:0;padding:10px;border:1px solid #b6cadc;border-radius:8px;font:inherit}.order-push-pilot .btn{width:100%}
