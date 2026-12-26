@@ -35,13 +35,13 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
   getValue(){return this.getValues()[0][0];}
   getFormulas(){return Array.from({length:this.n},(_,i)=>Array.from({length:this.m},(_,j)=>this.s.formulas.get((this.r+i)+':'+(this.c+j))||''));}
   setValues(values){
-   assert.ok(['Tracking Access','Order Push PILOT'].includes(this.s.name),'attempted write to an existing source tab');
+   assert.ok(['Tracking Access','Order Push Consent','Order Push Outbox'].includes(this.s.name),'attempted write to an existing source tab');
    assert.equal(values.length,this.n);assert.ok(values.every(r=>r.length===this.m));
    writes.push([this.s.name,this.r,this.c,this.n,this.m]);
    for(let i=0;i<this.n;i++){const row=this.s.rows[this.r+i-1]??(this.s.rows[this.r+i-1]=[]);for(let j=0;j<this.m;j++)row[this.c+j-1]=values[i][j];}
    return this;
   }
-  format(){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.s.name),'attempted format of source tab');return this;}
+  format(){assert.ok(['Tracking Access','Order Push Consent','Order Push Outbox'].includes(this.s.name),'attempted format of source tab');return this;}
   setBackground(){return this.format();}setFontColor(){return this.format();}setFontWeight(){return this.format();}setNumberFormat(){return this.format();}
   createTextFinder(v){
    const self=this,options={};return {
@@ -56,14 +56,14 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
   getLastColumn(){return this.rows.reduce((max,r)=>Math.max(max,r.length),0);}
   getMaxRows(){return this.max;}
   getRange(r,c,n,m){return new Range(this,r,c,n,m);}
-  insertRowsAfter(old,num){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.name));assert.equal(old,this.max);this.max+=num;}
-  setFrozenRows(){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.name));}setColumnWidth(){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.name));}setColumnWidths(){assert.ok(['Tracking Access','Order Push PILOT'].includes(this.name));}
+  insertRowsAfter(old,num){assert.ok(['Tracking Access','Order Push Consent','Order Push Outbox'].includes(this.name));assert.equal(old,this.max);this.max+=num;}
+  setFrozenRows(){assert.ok(['Tracking Access','Order Push Consent','Order Push Outbox'].includes(this.name));}setColumnWidth(){assert.ok(['Tracking Access','Order Push Consent','Order Push Outbox'].includes(this.name));}setColumnWidths(){assert.ok(['Tracking Access','Order Push Consent','Order Push Outbox'].includes(this.name));}
  }
  const register=new Sheet('Estimate Register',[REGS.slice(),...sourceRows.map((o,i)=>makeRow(o,i+1))]);cells.set(register.name,register);
  const history=new Sheet('Order Activity',[ACT.slice()]);if(activity)cells.set(history.name,history);
  if(access)cells.set('Tracking Access',new Sheet('Tracking Access',[ACCESS.slice()]));
  let bookTitle=title;
- const book={getId:()=>id,getName:()=>bookTitle,getSheetByName:n=>cells.get(n)||null,insertSheet:n=>{assert.ok(['Tracking Access','Order Push PILOT'].includes(n));assert.ok(!cells.has(n));const sheet=new Sheet(n);cells.set(n,sheet);return sheet;}};
+ const book={getId:()=>id,getName:()=>bookTitle,getSheetByName:n=>cells.get(n)||null,insertSheet:n=>{assert.ok(['Tracking Access','Order Push Consent','Order Push Outbox'].includes(n));assert.ok(!cells.has(n));const sheet=new Sheet(n);cells.set(n,sheet);return sheet;}};
  books.set(id,book);
  const scriptProperties={getProperty:k=>props.get(k)??null,setProperty:(k,v)=>{props.set(k,v);return scriptProperties;},deleteProperty:k=>{props.delete(k);return scriptProperties;}};
  const ctx=vm.createContext({
@@ -81,7 +81,7 @@ function fixture({title=name,configured=true,activity=true,access=false,sourceRo
  const enrol=(o,hash=digest(o.token),req=o.proof,ref=o.ref)=>call({version:1,mode:'PRODUCTION',action:'enrol',reference:ref,requestId:req,tokenHash:hash});
  const lookup=token=>call({version:1,mode:'PRODUCTION',action:'lookup',token});
  const event=(o,status,revision,items='',fee='',total='',date=new Date(now-1000),ref=o.ref,id=o.id)=>history.rows.push([id,ref,revision,date,status,items,fee,total,'PRIVATE NOTE']);
- return {ctx,props,cache,reads,writes,logs,pushes,providerError:()=>providerFailure=true,register,history,book,cells,call,enrol,lookup,event,setup:()=>ctx.setupTracking(),verify:()=>ctx.verifyTrackingSetup(),access:()=>cells.get('Tracking Access'),setNow:v=>now=v,advance:ms=>now+=ms,now:()=>now,clearRate:()=>cache.clear(),rename:v=>bookTitle=v,setBlocked:v=>blocked=v,lostResponse:()=>failFlush=true,locked:()=>locked,flushes:()=>flushes};
+ return {ctx,props,cache,reads,writes,logs,pushes,providerError:()=>providerFailure=true,providerRecover:()=>providerFailure=false,register,history,book,cells,call,enrol,lookup,event,setup:()=>ctx.setupTracking(),verify:()=>ctx.verifyTrackingSetup(),access:()=>cells.get('Tracking Access'),setNow:v=>now=v,advance:ms=>now+=ms,now:()=>now,clearRate:()=>cache.clear(),rename:v=>bookTitle=v,setBlocked:v=>blocked=v,lostResponse:()=>failFlush=true,locked:()=>locked,flushes:()=>flushes};
 }
 function privacy(reply){
  const serial=JSON.stringify(reply);
@@ -231,42 +231,69 @@ for(const mutate of [
 }
 console.log('PASS: '+checks+' assertions; isolated PRODUCTION setup, authorization, privacy, immutable source rows, expiry, binding, status validation, revocation and retry safeguards.');
 
-// Owner pilot only. Mock transport and fictional data; no network.
-const device='b1111111-2222-4333-8444-555555555555',other='c1111111-2222-4333-8444-555555555555',demoKey='fixture-only-fake-secret-not-a-real-key';
-function pilotFixture(){
- const f=fixture();f.setup();f.enrol(A);f.enrol(B);f.ctx.setupOrderPushPilot();f.props.set('ORDER_PUSH_PILOT_REFERENCE',A.ref);f.props.set('ORDER_PUSH_PILOT_SUBSCRIPTION_ID',device);f.props.set('ORDER_PUSH_PILOT_REST_KEY',demoKey);f.ctx.bindOrderPushPilot();return f;
-}
-const enable=f=>f.props.set('ORDER_PUSH_PILOT_ENABLE','ENABLE OWNER ORDER PUSH PILOT');
+const device='b1111111-2222-4333-8444-555555555555',other='c1111111-2222-4333-8444-555555555555';
 const push=(f,action,token=A.token,extra={})=>f.call({version:1,mode:'PRODUCTION',action,token,...extra});
 const otp=f=>f.pushes.at(-1).payload.contents.en.match(/[a-f0-9]{8}$/)[0];
+function customerFixture(){
+ const f=fixture();f.setup();f.enrol(A);f.enrol(B);f.ctx.setupOrderPush();
+ f.props.set('ORDER_PUSH_REST_KEY','fixture-only-fake-secret-not-a-real-key');return f;
+}
+function enable(f){f.props.set('ORDER_PUSH_ENROL_ENABLE','ENABLE ORDER PUSH ENROLMENT');f.props.set('ORDER_PUSH_PROMO_SEGMENT_CONFIRMED','PROMOTIONS TARGET OPTED IN ONLY');}
+function dispatch(f){f.props.set('ORDER_PUSH_DISPATCH_ENABLE','ENABLE ORDER PUSH DISPATCH');}
+function verifyDevice(f,o,d){
+ equal(push(f,'push_begin',o.token,{subscriptionId:d}).state,'PENDING');const c=otp(f);
+ equal(push(f,'push_confirm',o.token,{code:c}).state,'ACTIVE');
+}
 {
- const f=pilotFixture(),original=clone(f.register.rows),activity=clone(f.history.rows),access=clone(f.access().rows);
- const reads=f.reads.length;equal(push(f,'push_begin'),denied,'disabled');equal(f.reads.length,reads,'disabled does not read sheet');
- enable(f);
- equal(push(f,'push_begin',B.token),denied,'other genuine order forbidden');
- equal(push(f,'push_begin',digest(A.token)),denied,'tracking bearer required');
- equal(push(f,'push_begin',A.token,{subscriptionId:other}),denied,'client cannot choose recipient');
- equal(push(f,'push_begin',A.token,{mode:'TEST'}),denied,'TEST request rejected');
+ const f=customerFixture(),source=clone(f.register.rows),access=clone(f.access().rows);
+ equal(push(f,'push_begin',A.token,{subscriptionId:device}),denied);equal(f.pushes.length,0);
+ enable(f);equal(push(f,'push_begin',digest(A.token),{subscriptionId:device}),denied);
  equal(push(f,'push_status').state,'INACTIVE');
- const start=push(f,'push_begin');equal(start.state,'PENDING');privacy(start);
- equal(f.pushes.length,1);const sent=f.pushes[0],p=sent.payload;equal(p.app_id,'25d16bf7-106c-49c4-a728-ea011b943504');equal(p.include_subscription_ids,[device]);yes(!p.included_segments);equal(p.url,'https://vishwakarma-enterprises.navodaya2152.workers.dev/track.html');privacy(p);yes(!JSON.stringify(p).includes(A.ref));yes(!JSON.stringify(p).includes(demoKey));
- const c=otp(f);yes(!JSON.stringify(f.cells.get('Order Push PILOT').rows[1]).includes(c));equal(push(f,'push_begin'),start);equal(f.pushes.length,1);
- equal(push(f,'push_confirm',B.token,{code:c}),denied);equal(push(f,'push_confirm',A.token,{code:'00000000'===c?'11111111':'00000000'}),denied);
- equal(push(f,'push_confirm',A.token,{code:c}).state,'ACTIVE');equal(push(f,'push_confirm',A.token,{code:c}).state,'ACTIVE');equal(f.pushes.length,1);
- f.clearRate();f.props.delete('ORDER_PUSH_PILOT_ENABLE');equal(push(f,'push_stop').state,'STOPPED');equal(f.cells.get('Order Push PILOT').rows[1][2],'');
- equal(f.register.rows,original);equal(f.history.rows,activity);equal(f.access().rows,access);
+ equal(push(f,'push_send',A.token,{subscriptionId:device}),denied);
+ equal(push(f,'push_begin',A.token,{subscriptionId:device,mode:'TEST'}),denied);
+ equal(push(f,'push_begin',A.token,{subscriptionId:device}).state,'PENDING');
+ const c=otp(f);equal(f.pushes[0].payload.include_subscription_ids,[device]);privacy(f.pushes[0].payload);
+ yes(!JSON.stringify(f.cells.get('Order Push Consent').rows[1]).includes(c));
+ equal(push(f,'push_begin',A.token,{subscriptionId:device}).state,'PENDING');equal(f.pushes.length,1);
+ equal(push(f,'push_confirm',B.token,{code:c}),denied);
+ equal(push(f,'push_confirm',A.token,{code:c}).state,'ACTIVE');
+ verifyDevice(f,B,other);
+ equal(push(f,'push_begin',A.token,{subscriptionId:other}),denied);
+ f.event(A,'CONFIRMED',1,245000,15000,260000);
+ f.ctx.orderPushDispatchTick();equal(f.pushes.length,2,'dispatch disabled');
+ dispatch(f);f.ctx.orderPushDispatchTick();equal(f.pushes.length,3);const p=f.pushes[2].payload;
+ equal(p.include_subscription_ids,[device]);yes(!p.included_segments);privacy(p);yes(!JSON.stringify(p).includes(A.ref));yes(!JSON.stringify(p).includes(B.ref));
+ f.ctx.orderPushDispatchTick();equal(f.pushes.length,3,'no duplicate event');
+ f.advance(900001);f.clearRate();f.event(B,'CONFIRMED',1,245000,0,245000);
+ f.ctx.orderPushDispatchTick();equal(f.pushes.length,4);equal(f.pushes[3].payload.include_subscription_ids,[other]);
+ f.event(A,'OUT_FOR_DELIVERY',2,245000,15000,260000);equal(push(f,'push_stop').state,'STOPPED');
+ f.ctx.orderPushDispatchTick();equal(f.pushes.length,4);equal(f.cells.get('Order Push Consent').rows[1][2],'');
+ equal(f.register.rows,source);equal(f.access().rows,access);
 }
 {
- const f=pilotFixture();enable(f);f.props.set('ORDER_PUSH_PILOT_SUBSCRIPTION_ID',other);equal(push(f,'push_begin'),retry,'unbound device denied');f.props.set('ORDER_PUSH_PILOT_SUBSCRIPTION_ID',device);f.props.set('ORDER_PUSH_PILOT_REFERENCE',B.ref);equal(push(f,'push_begin',B.token),retry,'unbound order denied');f.props.set('ORDER_PUSH_PILOT_REFERENCE',A.ref);f.rename('Vishwakarma Enterprises – Estimate Register (TEST)');equal(push(f,'push_begin'),retry);equal(f.pushes.length,0);
+ const f=customerFixture();enable(f);verifyDevice(f,A,device);dispatch(f);
+ f.event(A,'CONFIRMED',1,245000,15000,260000);f.providerError();f.ctx.orderPushDispatchTick();equal(f.pushes.length,2);
+ const key=f.pushes[1].payload.idempotency_key;f.ctx.orderPushDispatchTick();equal(f.pushes.length,2);
+ f.advance(900001);f.providerRecover();f.ctx.orderPushDispatchTick();equal(f.pushes.length,3);equal(f.pushes[2].payload.idempotency_key,key);
+ f.ctx.orderPushDispatchTick();equal(f.pushes.length,3);
 }
 {
- const f=pilotFixture();enable(f);push(f,'push_begin');const c=otp(f),wrong=c==='ffffffff'?'00000000':'ffffffff';for(let i=0;i<4;i++)equal(push(f,'push_confirm',A.token,{code:wrong}),denied);equal(push(f,'push_confirm',A.token,{code:c}),denied);
- f.advance(300001);f.clearRate();equal(push(f,'push_confirm',A.token,{code:c}),denied);equal(push(f,'push_begin').state,'PENDING');
- f.event(A,'CANCELLED',1);equal(push(f,'push_confirm',A.token,{code:otp(f)}),denied);
+ const f=customerFixture();enable(f);verifyDevice(f,A,device);dispatch(f);
+ f.event(A,'CONFIRMED',1,245000,15000,260000);
+ const job=f.ctx.trackingLocked(()=>f.ctx.orderPushClaim(f.now()));yes(job);
+ equal(push(f,'push_stop').state,'STOPPED');equal(f.ctx.orderPushSendStatus(job),'DISCARDED');equal(f.pushes.length,1);
 }
 {
- const f=pilotFixture();enable(f);f.providerError();equal(push(f,'push_begin'),retry);equal(push(f,'push_begin').state,'PENDING');equal(f.pushes.length,1);
- for(let i=0;i<2;i++){f.advance(300001);f.clearRate();equal(push(f,'push_begin'),retry);}
- equal(f.pushes.length,3,'three reserved challenges');throws(()=>f.ctx.orderPushReserveLimit(f.now()),'fourth within 15 minutes rejected');f.advance(300001);f.clearRate();equal(push(f,'push_begin'),retry);equal(f.pushes.length,4,'first reservation now outside rolling window');
+ const f=customerFixture();enable(f);f.event(A,'CONFIRMED',1,245000,15000,260000);verifyDevice(f,A,device);dispatch(f);f.ctx.orderPushDispatchTick();equal(f.pushes.length,1,'no historical notification');
+ f.props.delete('ORDER_PUSH_ENROL_ENABLE');equal(push(f,'push_status').state,'ACTIVE');equal(push(f,'push_stop').state,'STOPPED');
 }
-console.log('PASS: single existing order, owner subscription, explicit production mode, disabled guard, private challenge, opt-out, rate cap, data preservation.');
+{
+ const f=customerFixture();enable(f);push(f,'push_begin',A.token,{subscriptionId:device});const c=otp(f),wrong=c==='ffffffff'?'00000000':'ffffffff';
+ for(let i=0;i<4;i++)equal(push(f,'push_confirm',A.token,{code:wrong}),denied);
+ equal(push(f,'push_confirm',A.token,{code:c}),denied);
+ f.advance(300001);f.clearRate();equal(push(f,'push_confirm',A.token,{code:c}),denied);
+ equal(push(f,'push_begin',A.token,{subscriptionId:device}).state,'PENDING');
+ f.advance(300001);f.clearRate();equal(push(f,'push_begin',A.token,{subscriptionId:device}).state,'PENDING');
+ throws(()=>f.ctx.orderPushReserveLimit(f.now()),'fourth within rolling window denied');
+}
+console.log('PASS: '+checks+' assertions total, including customer consent, exact-recipient delivery, no historical sends, stable retry UUID, stop and rate safeguards.');

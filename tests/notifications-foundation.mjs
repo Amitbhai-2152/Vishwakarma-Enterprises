@@ -14,12 +14,12 @@ const testOn="test:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,app
 const enabled=original.replace(prodOff,prodOn).replace(testOff,testOn);
 const home=read('index.html');
 assert(home.includes('id="ve-push-settings" class="ve-push-settings" aria-labelledby="ve-push-title" hidden'));
-assert(home.includes('src="js/notifications.js?v=phase15c1"'));
+assert(home.includes('src="js/notifications.js?v=phase17c1"'));
 for(const path of ['products.html','product.html','cart.html','track.html','complaint.html','privacy.html','terms.html','delivery.html','returns.html','offline.html'])assert(!read(path).includes('js/notifications.js'));
 assert(!read('service-worker.js').includes('OneSignal'));
 assert.equal(read('push/onesignal/OneSignalSDKWorker.js').trim().split('\n').at(-1),'importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");');
 assert(!/\b(?:sessionStorage|indexedDB|fetch)\b/.test(original));assert(original.includes("'ve-push-prompt:'+root.pathname"));assert(home.includes('href="privacy.html#section-8"'));assert(!home.includes('data-push="provider"'));
-assert(!/\b(?:addEmail|addSms|login|trackEvent|addTag|sendOutcome)\s*\(/.test(original));
+assert(!/\b(?:addEmail|addSms|login|trackEvent|sendOutcome)\s*\(/.test(original));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function simulate({code=original,root='https://amitbhai-2152.github.io/Vishwakarma-Enterprises/',page='',secure=true,online=true,supported=true,lang='hi',denied=false,granted=false,permissionResult='granted',providerSupport=true,initFail=false,optOutFail=false,optInFail=false,registrationFail=false,alreadyOptedIn=false,existingToken=false,delayedId=false,existing=false,storage=new Map(),storageFail=false,overlay=false}={}){
  const nodes=Object.fromEntries(['title','desc','policy','allow','stop','dismiss','status','test'].map(key=>[key,{hidden:key==='stop',disabled:false,textContent:'',events:{},addEventListener(name,fn){this.events[name]=fn}}]));
@@ -31,7 +31,7 @@ function simulate({code=original,root='https://amitbhai-2152.github.io/Vishwakar
  const navigator={onLine:online,serviceWorker:supported?{}:undefined};
  const document={currentScript:{src:new URL('js/notifications.js',root).href},documentElement:{lang},getElementById(id){return id==='ve-push-settings'?section:id==='ve-intro-overlay'?{hidden:!overlay}:null},head:{appendChild(tag){added.push(tag)}},createElement(){return {} }};
  const subscription={id:existingToken?'mock-id':null,token:existingToken?'mock-token':null,optedIn:alreadyOptedIn,addEventListener(n,fn){listeners[n]=fn},optIn(){calls.push(['optIn']);if(optInFail)throw Error('gesture required');window.Notification.permission='granted';SDK.Notifications.permission=true;this.optedIn=true;listeners.change?.();},optOut(){calls.push(['optOut']);if(optOutFail)throw Error('failure');this.optedIn=false;listeners.change?.();}};
- const SDK={setConsentRequired(v){calls.push(['required',v]);},setConsentGiven(v){calls.push(['consent',v]);},init:async opts=>{calls.push(['init',opts]);if(initFail)throw Error('failed');SDK.Notifications.permission=window.Notification.permission==='granted'},Notifications:{permission:false,async requestPermission(){calls.push(['register']);if(registrationFail)return false;subscription.token='mock-token';if(!delayedId)subscription.id='mock-id';listeners.change?.();return true;},isPushSupported:()=>providerSupport,addEventListener(n,fn){listeners[n]=fn}},User:{PushSubscription:subscription}};
+ const SDK={setConsentRequired(v){calls.push(['required',v]);},setConsentGiven(v){calls.push(['consent',v]);},init:async opts=>{calls.push(['init',opts]);if(initFail)throw Error('failed');SDK.Notifications.permission=window.Notification.permission==='granted'},Notifications:{permission:false,async requestPermission(){calls.push(['register']);if(registrationFail)return false;subscription.token='mock-token';if(!delayedId)subscription.id='mock-id';listeners.change?.();return true;},isPushSupported:()=>providerSupport,addEventListener(n,fn){listeners[n]=fn}},User:{PushSubscription:subscription,tags:{},addTag(k,v){calls.push(['tag',k,v]);this.tags[k]=v;},removeTag(k){calls.push(['untag',k]);delete this.tags[k];},getTags(){return this.tags;}}};
  const context={window,document,navigator,location:{origin:u.origin,pathname:u.pathname},URL,MutationObserver:class{constructor(fn){mutate=fn}observe(){}},setTimeout(fn){timers.set(++nextTimer,fn);return nextTimer},clearTimeout(id){timers.delete(id)}};
  vm.runInNewContext(code,context);
  return {nodes,section,added,calls,storage,runTimer(){const first=timers.entries().next().value;if(first){timers.delete(first[0]);first[1]();}},window,navigator,document,SDK,listeners,timers,context,language(v){document.documentElement.lang=v;mutate?.();},
@@ -84,3 +84,9 @@ for(const opts of [{granted:true},{denied:true},{online:false},{supported:false}
 const popupDismiss=simulate({code:enabled,permissionResult:'default'});popupDismiss.runTimer();await popupDismiss.connect();assert.equal(popupDismiss.section.dataset.popup,'false');assert(!popupDismiss.nodes.allow.disabled);assert.equal(popupDismiss.added.length,0);
 const expired=simulate({code:enabled,storage:new Map([['ve-push-prompt:/Vishwakarma-Enterprises/',String(Date.now()-8*86400000)]])});expired.runTimer();assert.equal(expired.section.dataset.popup,'true');
 console.log('PASS: compact seven-day invitation, no auto permission or SDK, dismissible with inline fallback; existing enable, opt-out, TEST and worker safeguards.');
+
+const cloudId='25d16bf7-106c-49c4-a728-ea011b943504';
+const cloudCode=source.replace('2bf9dc55-536d-4750-af42-7d2c1adca286',cloudId).replace('https://amitbhai-2152.github.io','https://vishwakarma-enterprises.navodaya2152.workers.dev').replace("root.pathname==='/Vishwakarma-Enterprises/'","root.pathname==='/'");
+const cloud=simulate({code:cloudCode,root:'https://vishwakarma-enterprises.navodaya2152.workers.dev/',granted:true,alreadyOptedIn:true,existingToken:true});
+assert.equal(cloud.calls.length,0);await cloud.connect();assert.deepEqual(cloud.SDK.User.tags,{ve_marketing:'1'});assert(cloud.nodes.allow.hidden);await cloud.click('stop');assert.deepEqual(cloud.SDK.User.tags,{});assert.equal(cloud.SDK.User.PushSubscription.optedIn,false);
+console.log('PASS: Cloudflare promotional consent tag only after explicit enable; removed on stop.');

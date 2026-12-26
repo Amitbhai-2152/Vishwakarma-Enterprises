@@ -8,7 +8,7 @@ const base = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fixture = mkdtempSync(join(tmpdir(),'ve-preview-'));
 try {
   for (const path of ['js','css','data','intro','push','images','vendor']) cpSync(join(base,path),join(fixture,path),{recursive:true});
-  for (const path of ['index.html','products.html','product.html','cart.html','track.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
+  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
   // Fixture-only stand-ins for assets not present in a text-only audit checkout.
   for (const name of ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
     const file=join(fixture,'images',name);
@@ -62,7 +62,11 @@ try {
   assert.notEqual(run({...live,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'2bf9dc55-536d-4750-af42-7d2c1adca286'}).status,0);
   assert.equal(run({...live,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'12345678-1234-1234-1234-123456789abc'}).status,0);
   assert.match(readFileSync(join(out,'js/notifications.js'),'utf8'),/production:\{enabled:true/);
+  assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=false/);
+  assert.equal(run({...live,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'25d16bf7-106c-49c4-a728-ea011b943504'}).status,0);
+  assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=true/);
   assert.equal(run().status,0);
+  assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=false/);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   rmSync(join(fixture,'images/logo.png'));
   assert.notEqual(run().status,0,'missing asset must fail before deploy');

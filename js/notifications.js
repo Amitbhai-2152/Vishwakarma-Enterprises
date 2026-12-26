@@ -35,7 +35,10 @@
   const supported=()=>!!(typeof window.Notification?.requestPermission==='function' && window.PushManager && navigator.serviceWorker);
   const online=()=>navigator.onLine!==false;
   let SDK=null, starting=false, attempted=false, busy=false, state='', consent=false, broken=false;
-  const active=()=>!!(window.Notification?.permission==='granted' && SDK?.Notifications?.permission && SDK?.User?.PushSubscription?.optedIn && SDK?.User?.PushSubscription?.token && SDK?.User?.PushSubscription?.id && !SDK.User.PushSubscription.id.startsWith('local-'));
+  const separateMarketing=config.appId==='25d16bf7-106c-49c4-a728-ea011b943504';
+  let marketingReady=false;
+  const deviceActive=()=>!!(window.Notification?.permission==='granted' && SDK?.Notifications?.permission && SDK?.User?.PushSubscription?.optedIn && SDK?.User?.PushSubscription?.token && SDK?.User?.PushSubscription?.id && !SDK.User.PushSubscription.id.startsWith('local-'));
+  const active=()=>deviceActive()&&(!separateMarketing||marketingReady);
   const permission=()=>window.Notification?.permission;
   let popup=false, interacted=false;
   const promptKey='ve-push-prompt:'+root.pathname;
@@ -146,7 +149,7 @@
       const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('timeout'));},15000);});
       const action=async()=>{
         const subscription=SDK.User.PushSubscription;
-        if(!enable){await subscription.optOut();return;}
+        if(!enable){if(separateMarketing){await SDK.User.removeTag('ve_marketing');marketingReady=false;}await subscription.optOut();return;}
         // Already-granted browser permission and optIn alone do not create a push token.
         // Explicitly register missing tokens, only after the visitor chooses Enable.
         if(!subscription.token){
@@ -154,6 +157,7 @@
           if(!registered || expired || environment()!==env || permission()!=='granted')throw Error('Registration not confirmed');
         }
         if(!subscription.optedIn)await subscription.optIn();
+        if(separateMarketing&&deviceActive()){await SDK.User.addTag('ve_marketing','1');const tags=await SDK.User.getTags();marketingReady=tags?.ve_marketing==='1';if(!marketingReady)throw Error('Marketing preference not confirmed');}
       };
       await Promise.race([action(),deadline]);
       if(!enable && SDK.User.PushSubscription.optedIn===false){

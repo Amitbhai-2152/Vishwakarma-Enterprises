@@ -18,7 +18,7 @@ if (newAppId && (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}
   ['00000000-0000-0000-0000-000000000000','2bf9dc55-536d-4750-af42-7d2c1adca286'].includes(newAppId.toLowerCase()))) {
   throw Error('A separate valid OneSignal app ID is required for the new origin');
 }
-const pages = ['index.html','products.html','product.html','cart.html','track.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html'];
+const pages = ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html'];
 const images = ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg','app-icon-192.png','app-icon-512.png','app-icon-maskable.png','apple-touch-icon.png','product-placeholder.svg'];
 // Explicit, reviewed motion assets (not the original editable artwork).
 const orderMotion = ['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(name=>'images/order-motion/'+name+'.webp');
@@ -68,6 +68,7 @@ if (live) {
     return once(s,"production:{enabled:true,freePlanConfirmed:true,privacyReviewed:true,appId:'2bf9dc55-536d-4750-af42-7d2c1adca286'}",
       "production:{enabled:"+Boolean(newAppId)+",freePlanConfirmed:"+Boolean(newAppId)+",privacyReviewed:"+Boolean(newAppId)+",appId:"+JSON.stringify(newAppId)+"}");
   });
+  edit('js/order-push-device.js',s=>once(s,'const ORDER_DEVICE_LIVE=false;','const ORDER_DEVICE_LIVE='+Boolean(newAppId==='25d16bf7-106c-49c4-a728-ea011b943504')+';'));
   for (const page of ['index.html','products.html'])edit(page,s=>s.replaceAll(oldRoot,newRoot));
   edit('index.html',s=>once(s,'rel="canonical" href="'+newRoot+'"','rel="canonical" href="'+newRoot+'index.html"'));
   writeFileSync(join(out,'sitemap.xml'),readFileSync(join(root,'sitemap.xml'),'utf8').replaceAll(oldRoot,newRoot).replace('<loc>'+newRoot+'</loc>','<loc>'+newRoot+'index.html</loc>'));
