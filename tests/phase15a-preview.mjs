@@ -36,6 +36,15 @@ try {
   const controls=JSON.parse(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'));
   for(const key of ['orders','delivery','pickup','offers','install','tracking','announcement']) assert.equal(controls[key],false);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  const reviewHome=readFileSync(join(out,'index.html'),'utf8');
+  assert.equal((reviewHome.match(/id="ve-app"/g)||[]).length,1);
+  const sample=reviewHome.match(/data-ve-install-review="true"[^>]*>([\s\S]*?)<p class="ve-install-preview-note"/);
+  assert(sample,'visual install card present in generated review HTML');
+  assert.match(sample[1],/<button type="button" class="ve-app-primary" disabled data-i18n="homeInstallPreviewAction">/);
+  assert(!sample[1].includes('data-app='),'sample has no live install handler');
+  assert(!readFileSync(join(fixture,'index.html'),'utf8').includes('data-ve-install-review="true"'));
+  assert.equal(readFileSync(join(out,'js/pwa.js'),'utf8'),readFileSync(join(fixture,'js/pwa.js'),'utf8'));
+
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);
   assert.match(readFileSync(join(out,'_redirects'),'utf8'),/^\/ \/index\.html 302/);
   for(const path of ['private-secret.txt','register-demo.html','apps-script','tests','scripts','sitemap.xml']) assert.equal(existsSync(join(out,path)),false,path);
@@ -49,6 +58,11 @@ try {
   checkMotion();
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  const liveHome=readFileSync(join(out,'index.html'),'utf8');
+  assert(!liveHome.includes('data-ve-install-review="true"'),'visual-only sample never ships to live output');
+  assert.match(liveHome,/<div id="ve-app" class="ve-app-entry ve-install-promo ve-wrap" hidden>/);
+  assert.equal(JSON.parse(readFileSync(join(out,'data/catalogue-controls.json'),'utf8')).install,JSON.parse(original).install);
+
   assert.doesNotMatch(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag/);
   assert.match(readFileSync(join(out,'sitemap.xml'),'utf8'),/vishwakarma-enterprises.navodaya2152.workers.dev/);
   assert.match(readFileSync(join(out,'js/notifications.js'),'utf8'),/production:\{enabled:false/);

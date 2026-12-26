@@ -103,8 +103,12 @@ function renderFeatured(){
     return;
   }
   const featured=productData.filter(product=>product.featured);
-  const selected=featured.length?productData.filter(product=>featured.some(item=>item.id===product.id||(item.familyId&&item.familyId===product.familyId))):productData.slice(0,4);
-  target.innerHTML=renderProductCards(selected);
+  const featuredIds=new Set(featured.map(item=>item.id)),featuredFamilies=new Set(featured.map(item=>item.familyId).filter(Boolean));
+  const selected=featured.length?productData.filter(product=>featuredIds.has(product.id)||featuredFamilies.has(product.familyId)):productData.slice(0,4);
+  if(document.getElementById("ve-home-refresh")){
+    const keys=new Set(),limited=selected.filter(p=>{const k=p.familyId||p.id;if(keys.has(k))return true;if(keys.size>=4)return false;keys.add(k);return true;});
+    target.innerHTML=renderProductCards(limited);
+  }else target.innerHTML=renderProductCards(selected);
 }
 function renderCatalogue(){
   const target=document.getElementById("products-grid");
@@ -162,7 +166,7 @@ function buildFilters(){
 }
 function loadSprintStyles(){if(document.getElementById("sprint3-styles"))return;const link=document.createElement("link");link.id="sprint3-styles";link.rel="stylesheet";link.href="css/sprint3.css";document.head.appendChild(link)}
 function animateCounters(){const values=[1000,10,98],suffixes=["+","+","%"];const counters=[...document.querySelectorAll(".stats-grid strong")];counters.forEach((counter,index)=>{counter.dataset.target=values[index];counter.dataset.suffix=suffixes[index];counter.textContent="0"});const start=()=>counters.forEach(counter=>{const target=Number(counter.dataset.target),startTime=performance.now();const tick=time=>{const value=Math.min(target,Math.floor((time-startTime)/1000*target));counter.textContent=`${value}${counter.dataset.suffix}`;if(value<target)requestAnimationFrame(tick)};requestAnimationFrame(tick)});const observer=new IntersectionObserver(entries=>{if(entries[0]?.isIntersecting){start();observer.disconnect()}},{threshold:.4});const section=document.querySelector(".stats-section");if(section)observer.observe(section)}
-function renderSprint3(){const main=document.querySelector("main");if(!main||!document.getElementById("featured-products"))return;loadSprintStyles();const lang=language(),copy=homeCopy[lang],reviews=[1,2,3].map(number=>({text:copy[`review${number}`],name:copy[`customer${number}`]}));let root=document.getElementById("sprint3-components");if(!root){root=document.createElement("div");root.id="sprint3-components";main.appendChild(root)}root.innerHTML=`<section class="section reviews-section"><div class="container"><div class="section-title"><span>${copy.reviews}</span><h2>${copy.reviewsTitle}</h2></div><div class="review-summary"><strong>4.8</strong><div><span class="stars" aria-label="4.8 out of 5 stars">★★★★★</span><p>${copy.rating} · 50+ reviews</p></div></div><div class="reviews-carousel" aria-live="polite"><button class="carousel-control previous" aria-label="Previous review">‹</button><article class="testimonial-card"><div class="stars">★★★★★</div><blockquote>“${reviews[0].text}”</blockquote><p>— ${reviews[0].name}</p></article><button class="carousel-control next" aria-label="Next review">›</button></div></div></section><section class="section section-soft"><div class="container"><div class="section-title"><span>${copy.gallery}</span><h2>${copy.galleryTitle}</h2></div><div class="store-gallery">${["images/shop1.jpeg","images/shop2.jpeg","images/shop3.jpeg"].map((image,index)=>`<button class="gallery-item" data-gallery-image="${image}" aria-label="Open shop image ${index+1}"><img src="${image}" loading="lazy" alt="Vishwakarma Enterprises shop view ${index+1}"></button>`).join("")}</div></div></section><section class="section"><div class="container map-contact-grid"><div class="map-panel"><span class="eyebrow">${copy.map}</span><h2>${copy.mapTitle}</h2><iframe title="Vishwakarma Enterprises location" loading="lazy" src="https://www.google.com/maps?q=Shiv%20Temple%20Kajpa%20Rafiganj%20Bihar&output=embed"></iframe><div class="map-actions"><a class="primary-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=Shiv%20Temple%20Kajpa%20Rafiganj%20Bihar">${copy.directions}</a><a class="map-link" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Shiv%20Temple%20Kajpa%20Rafiganj%20Bihar">${copy.openMap}</a></div></div><div class="contact-panel"><span class="eyebrow">${copy.contact}</span><h2>${copy.contactTitle}</h2><div class="contact-details"><p><strong>${copy.hours}</strong><br>${copy.hoursText}</p><p><strong>📞 9006073802</strong><br><strong>💬 8709820193</strong><br>✉ jitendra.hardware.shop@gmail.com</p></div><div class="contact-actions"><a class="primary-btn" href="tel:9006073802">${copy.call}</a><a class="secondary-btn" target="_blank" rel="noopener" href="https://wa.me/918709820193">${copy.whatsapp}</a><a class="map-link" href="mailto:jitendra.hardware.shop@gmail.com">${copy.email}</a></div></div></div></section>`;let index=0;const testimonial=root.querySelector(".testimonial-card"),show=()=>{const review=reviews[index];testimonial.innerHTML=`<div class="stars">★★★★★</div><blockquote>“${review.text}”</blockquote><p>— ${review.name}</p>`};root.querySelector(".previous").addEventListener("click",()=>{index=(index+reviews.length-1)%reviews.length;show()});root.querySelector(".next").addEventListener("click",()=>{index=(index+1)%reviews.length;show()});setInterval(()=>{index=(index+1)%reviews.length;show()},6000);root.querySelectorAll(".gallery-item").forEach(button=>button.addEventListener("click",()=>openGalleryLightbox(button.dataset.galleryImage,button.querySelector("img").alt)));animateCounters()}
+function renderSprint3(){const main=document.querySelector("main");if(!main||!document.getElementById("featured-products")||document.getElementById("ve-home-refresh"))return;loadSprintStyles();const lang=language(),copy=homeCopy[lang],reviews=[1,2,3].map(number=>({text:copy[`review${number}`],name:copy[`customer${number}`]}));let root=document.getElementById("sprint3-components");if(!root){root=document.createElement("div");root.id="sprint3-components";main.appendChild(root)}root.innerHTML=`<section class="section reviews-section"><div class="container"><div class="section-title"><span>${copy.reviews}</span><h2>${copy.reviewsTitle}</h2></div><div class="review-summary"><strong>4.8</strong><div><span class="stars" aria-label="4.8 out of 5 stars">★★★★★</span><p>${copy.rating} · 50+ reviews</p></div></div><div class="reviews-carousel" aria-live="polite"><button class="carousel-control previous" aria-label="Previous review">‹</button><article class="testimonial-card"><div class="stars">★★★★★</div><blockquote>“${reviews[0].text}”</blockquote><p>— ${reviews[0].name}</p></article><button class="carousel-control next" aria-label="Next review">›</button></div></div></section><section class="section section-soft"><div class="container"><div class="section-title"><span>${copy.gallery}</span><h2>${copy.galleryTitle}</h2></div><div class="store-gallery">${["images/shop1.jpeg","images/shop2.jpeg","images/shop3.jpeg"].map((image,index)=>`<button class="gallery-item" data-gallery-image="${image}" aria-label="Open shop image ${index+1}"><img src="${image}" loading="lazy" alt="Vishwakarma Enterprises shop view ${index+1}"></button>`).join("")}</div></div></section><section class="section"><div class="container map-contact-grid"><div class="map-panel"><span class="eyebrow">${copy.map}</span><h2>${copy.mapTitle}</h2><iframe title="Vishwakarma Enterprises location" loading="lazy" src="https://www.google.com/maps?q=Shiv%20Temple%20Kajpa%20Rafiganj%20Bihar&output=embed"></iframe><div class="map-actions"><a class="primary-btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=Shiv%20Temple%20Kajpa%20Rafiganj%20Bihar">${copy.directions}</a><a class="map-link" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=Shiv%20Temple%20Kajpa%20Rafiganj%20Bihar">${copy.openMap}</a></div></div><div class="contact-panel"><span class="eyebrow">${copy.contact}</span><h2>${copy.contactTitle}</h2><div class="contact-details"><p><strong>${copy.hours}</strong><br>${copy.hoursText}</p><p><strong>📞 9006073802</strong><br><strong>💬 8709820193</strong><br>✉ jitendra.hardware.shop@gmail.com</p></div><div class="contact-actions"><a class="primary-btn" href="tel:9006073802">${copy.call}</a><a class="secondary-btn" target="_blank" rel="noopener" href="https://wa.me/918709820193">${copy.whatsapp}</a><a class="map-link" href="mailto:jitendra.hardware.shop@gmail.com">${copy.email}</a></div></div></div></section>`;let index=0;const testimonial=root.querySelector(".testimonial-card"),show=()=>{const review=reviews[index];testimonial.innerHTML=`<div class="stars">★★★★★</div><blockquote>“${review.text}”</blockquote><p>— ${review.name}</p>`};root.querySelector(".previous").addEventListener("click",()=>{index=(index+reviews.length-1)%reviews.length;show()});root.querySelector(".next").addEventListener("click",()=>{index=(index+1)%reviews.length;show()});setInterval(()=>{index=(index+1)%reviews.length;show()},6000);root.querySelectorAll(".gallery-item").forEach(button=>button.addEventListener("click",()=>openGalleryLightbox(button.dataset.galleryImage,button.querySelector("img").alt)));animateCounters()}
 function openGalleryLightbox(src,alt){let box=document.getElementById("gallery-lightbox");if(!box){box=document.createElement("div");box.id="gallery-lightbox";box.className="gallery-lightbox";box.innerHTML='<button type="button" aria-label="Close image">×</button><img alt="">';document.body.appendChild(box);box.querySelector("button").addEventListener("click",()=>box.classList.remove("open"));box.addEventListener("click",event=>{if(event.target===box)box.classList.remove("open")})}box.querySelector("img").src=src;box.querySelector("img").alt=alt;box.classList.add("open")}
 
 async function loadProducts(){
@@ -170,6 +174,11 @@ async function loadProducts(){
   catalogueLoading=true;
   productData=[];
   buildFilters();
+  if(document.getElementById("products-grid")){
+    const query=new URLSearchParams(location.search),search=document.getElementById("searchInput"),category=document.getElementById("categoryFilter");
+    if(search&&query.has("q"))search.value=query.get("q").trim().slice(0,120);
+    if(category&&categoryIds.includes(query.get("category")))category.value=query.get("category");
+  }
   renderFeatured();
   renderCatalogue();
   renderSprint3();
@@ -181,6 +190,7 @@ async function loadProducts(){
     buildFilters();
     renderFeatured();
     renderCatalogue();
+    renderHomeDiscovery();
   }catch(error){
     catalogueLoadFailed=true;
     catalogueLoading=false;
@@ -188,8 +198,52 @@ async function loadProducts(){
     buildFilters();
     renderFeatured();
     renderCatalogue();
+    renderHomeDiscovery();
     console.warn("Live product catalogue could not be loaded; no sample products will be shown.",error);
   }
 }
 document.addEventListener("DOMContentLoaded",()=>{document.querySelector(".hero-float")?.remove();loadProducts()});
-document.addEventListener("languageChanged",()=>{buildFilters();renderFeatured();renderCatalogue();if(productData.length)renderSprint3()});
+document.addEventListener("languageChanged",()=>{buildFilters();renderFeatured();renderCatalogue();if(productData.length)renderSprint3();renderHomeDiscovery()});
+
+
+// Visually reviewed category representatives, ordered by image clarity and relevance.
+// IDs are only preferences: every candidate must still exist, be visible and belong to the current category.
+const homeCategoryPhotoPreferences=Object.freeze({
+  plumbing:["P020","P019","P029","P003"],
+  water:["P087","P095","P076","P093"],
+  pumps:["P177","P179","P178","P180"],
+  bathroom:["P170","P171","P172","P164"],
+  valves:["P114","P121","P163","P129"]
+});
+function categoryPhotoCandidates(id,items){
+  const visible=items.filter(p=>p.category===id&&p.status!=="hidden"&&p.availability!=="unavailable");
+  const preferred=(homeCategoryPhotoPreferences[id]||[]).map(wanted=>visible.find(p=>p.id===wanted)).filter(Boolean);
+  const others=[...visible].sort((a,b)=>Number(Boolean(b.featured))-Number(Boolean(a.featured)));
+  const images=[...new Set([...preferred,...others].map(p=>safeProductImage(p.image)).filter(src=>src!=="images/product-placeholder.svg"))];
+  return images.slice(0,4); // bounded fallback: never load every product image in a category
+}
+function appendCategoryPhoto(card,images){
+  if(!images.length)return;
+  const img=document.createElement("img");img.alt="";img.loading="lazy";img.decoding="async";img.width=180;img.height=120;
+  let index=0;
+  img.addEventListener("error",()=>{index++;if(index<images.length)img.src=images[index];else img.remove();});
+  card.append(img);img.src=images[index];
+}
+
+// Homepage reads the same validated catalogue; no second fetch or sample products.
+function renderHomeDiscovery(){
+  const target=document.getElementById("ve-home-categories");if(!target)return;
+  const lang=language();target.replaceChildren();
+  const categories=categoryIds.filter(id=>productData.some(p=>p.category===id&&! (p.status==="hidden")));
+  if(!categories.length){const p=document.createElement("p");p.className="ve-home-status";p.textContent=catalogueLoadFailed?productCopy[lang].catalogueUnavailable:catalogueLoading?productCopy[lang].loading:productCopy[lang].empty;target.append(p);}
+  for(const id of categories){
+    const items=productData.filter(p=>p.category===id);
+    const a=document.createElement("a");a.className="ve-category";a.dataset.category=id;a.href="products.html?category="+encodeURIComponent(id);
+    appendCategoryPhoto(a,categoryPhotoCandidates(id,items));
+    const label=document.createElement("span");label.className="ve-category-label";label.textContent=categoryCopy[lang][id];a.append(label);target.append(a);
+  }
+  const host=document.getElementById("ve-home-brands"),list=document.getElementById("ve-home-brand-list");if(!host||!list)return;
+  list.replaceChildren();const brands=[...new Set(productData.map(p=>String(p.brand||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  for(const brand of brands.slice(0,16)){const span=document.createElement("span");span.textContent=brand;list.append(span);}
+  host.hidden=!brands.length;
+}

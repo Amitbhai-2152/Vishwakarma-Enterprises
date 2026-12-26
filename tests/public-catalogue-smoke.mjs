@@ -72,8 +72,8 @@ assert.match(detail, /product-placeholder\.svg/, "the detail page must use the n
 
 assert.match(productHtml, /js\/product\.js\?v=phase11a4/, "the detail page must load the current product script");
 assert.match(productHtml, /css\/pages\.css\?v=20261206-1/, "the detail page must load the current styles");
-assert.match(listingHtml, /js\/products\.js\?v=phase11a4/, "the catalogue page must load the current product script");
-assert.match(homeHtml, /js\/products\.js\?v=phase11a4/, "the home page must load the current product script");
+assert.match(listingHtml, /js\/products\.js\?v=phase19d1/, "the catalogue page must load the current product script");
+assert.match(homeHtml, /js\/products\.js\?v=phase19d1/, "the home page must load the current product script");
 assert.match(pagesCss, /\.catalogue-select-row/, "catalogue dropdown filters must have a dedicated layout");
 assert.match(pagesCss, /\.catalogue-select:focus-visible/, "catalogue dropdowns must have a visible keyboard focus style");
 assert.match(pagesCss, /@media\(max-width:600px\)\{\.catalogue-select-row/, "catalogue dropdowns must stack on narrow screens");
@@ -352,3 +352,4 @@ await import('./delivery-contact.mjs');
 await import('./delivery-pricing.mjs');
 
 await import("./tracking-checkout-timeout.mjs");
+
