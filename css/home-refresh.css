@@ -188,3 +188,122 @@
  .ve-home.ve-motion-on .ve-hero h1,.ve-home.ve-motion-on .ve-home-search{animation:ve-hero-in .55s cubic-bezier(.2,.75,.25,1) both}
  .ve-home.ve-motion-on .ve-home-search{animation-delay:.08s}
 }
+
+/* Phase 19C — polish, curated photography and restrained motion. */
+.ve-home{
+ --ve-ink:#2a202b;--ve-muted:#514650;
+ background:radial-gradient(ellipse at 5% 17%,#ffe7c9 0,transparent 33%),radial-gradient(ellipse at 95% 52%,#f2e1ec 0,transparent 34%),#fffaf4;
+}
+.ve-home h2{letter-spacing:-.015em}
+.ve-home .ve-hero-accent{color:#f6d493;text-shadow:0 2px 12px #4f14251c}
+.ve-home .ve-hero-copy>p:not(.ve-location){color:#fff2e8}
+.ve-home .ve-location{color:#ffe0a7}
+.ve-home .ve-link{color:#711c32;text-underline-offset:3px}
+.ve-home .ve-category-panel{padding:26px 26px 28px;box-shadow:0 15px 35px #58331e1a}
+.ve-home .ve-categories{gap:14px}
+.ve-home .ve-category{
+ position:relative;isolation:isolate;overflow:hidden;min-height:176px;
+ display:flex;flex-direction:column;justify-content:center;align-items:center;
+ gap:9px;padding:13px 10px 15px;border-radius:16px;
+ background:linear-gradient(160deg,#fffdf9,#fae8d5);border:1px solid #ecd8be;
+ color:#41282d;box-shadow:0 4px 10px #5b3c2210;
+}
+.ve-home .ve-category[data-category="plumbing"]{background:linear-gradient(145deg,#fdfdff,#e4ecfa);border-color:#d9e4f4;color:#233b61}
+.ve-home .ve-category[data-category="water"]{background:linear-gradient(145deg,#fcffff,#dbf2f4);border-color:#cfe7e9;color:#18505b}
+.ve-home .ve-category[data-category="pumps"]{background:linear-gradient(145deg,#fcfff8,#e2eddd);border-color:#dce7d6;color:#2d4e35}
+.ve-home .ve-category[data-category="bathroom"]{background:linear-gradient(145deg,#fffdfb,#f5e4eb);border-color:#efdae3;color:#6f304c}
+.ve-home .ve-category[data-category="valves"]{background:linear-gradient(145deg,#fffdfa,#f7e7c7);border-color:#ebd9b4;color:#6a4724}
+.ve-home .ve-category img{
+ width:100%;height:117px;object-fit:contain;object-position:center;
+ background:transparent;border-radius:9px;mix-blend-mode:multiply;
+ transform:translateZ(0);
+}
+.ve-home .ve-category-label{font-size:15px;font-weight:750;line-height:1.45;overflow-wrap:anywhere}
+.ve-home .ve-category:focus-visible{outline-color:#9b4a21}
+.ve-home .ve-category::after{
+ content:"→";position:absolute;top:8px;right:8px;display:grid;place-items:center;
+ width:23px;height:23px;border-radius:50%;background:#ffffffb5;color:inherit;font:700 13px/1 system-ui,sans-serif;
+}
+.ve-home .ve-category:active{transform:scale(.98)}
+.ve-home .ve-section-head a:hover{text-decoration:underline}
+.ve-home #featured-products .product-card p{color:#514750}
+.ve-home #featured-products .product-category{color:#76243c}
+.ve-home .ve-shop-photo::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(115deg,transparent 28%,#fff2ba30 47%,transparent 64%);
+ transform:translateX(-110%);opacity:0;
+}
+@keyframes ve-orbit-light{
+ 0%{transform:rotate(-25deg) scale(.97);opacity:.65}
+ 50%{transform:rotate(-15deg) scale(1.035);opacity:1}
+ 100%{transform:rotate(-20deg) scale(1);opacity:.9}
+}
+@keyframes ve-hero-glow{
+ 0%{transform:translateX(-34%);opacity:.25}
+ 45%{transform:translateX(3%);opacity:1}
+ 100%{transform:translateX(12%);opacity:.75}
+}
+@keyframes ve-photo-shine{
+ 0%{transform:translateX(-110%);opacity:0}
+ 16%{opacity:1}
+ 80%{opacity:.45}
+ 100%{transform:translateX(110%);opacity:0}
+}
+@keyframes ve-soft-rise{
+ from{opacity:.78;transform:translateY(9px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@keyframes ve-photo-arrive{
+ from{opacity:.82;transform:translateY(10px) scale(.985)}
+ to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes ve-answer-in{
+ from{opacity:.65;transform:translateY(-3px)}
+ to{opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:no-preference){
+ .ve-home.ve-motion-on .ve-hero-copy{animation:none}
+ .ve-home.ve-motion-on .ve-hero-copy>.ve-location,
+ .ve-home.ve-motion-on .ve-hero-copy>h1,
+ .ve-home.ve-motion-on .ve-hero-copy>p:not(.ve-location),
+ .ve-home.ve-motion-on .ve-home-search,
+ .ve-home.ve-motion-on .ve-hero .ve-actions{animation:ve-soft-rise .65s cubic-bezier(.2,.75,.25,1) backwards}
+ .ve-home.ve-motion-on .ve-hero-copy>h1{animation-delay:.055s}
+ .ve-home.ve-motion-on .ve-hero-copy>p:not(.ve-location){animation-delay:.11s}
+ .ve-home.ve-motion-on .ve-home-search{animation-delay:.16s}
+ .ve-home.ve-motion-on .ve-hero .ve-actions{animation-delay:.21s}
+ .ve-home.ve-motion-on .ve-shop-photo{animation:ve-photo-arrive .8s cubic-bezier(.2,.75,.25,1) .08s both}
+ .ve-home.ve-motion-on .ve-hero-stage::before{animation:ve-orbit-light 5.5s ease-in-out 2 both}
+ .ve-home.ve-motion-on .ve-hero-stage::after{animation:ve-hero-glow 4s ease-in-out 2 both}
+ .ve-home.ve-motion-on .ve-shop-photo::after{animation:ve-photo-shine 1.7s ease-out .45s 1 both}
+ .ve-home.ve-motion-on .ve-revealed .ve-category,
+ .ve-home.ve-motion-on .ve-revealed #featured-products>.product-card,
+ .ve-home.ve-motion-on .ve-info-grid.ve-revealed>.ve-info{
+   animation:ve-soft-rise .55s cubic-bezier(.2,.75,.25,1) backwards;
+   animation-delay:var(--ve-stagger,0s)
+ }
+ .ve-home :is(.ve-category,.product-card,.ve-info):nth-child(2){--ve-stagger:.045s}
+ .ve-home :is(.ve-category,.product-card,.ve-info):nth-child(3){--ve-stagger:.09s}
+ .ve-home :is(.ve-category,.product-card,.ve-info):nth-child(4){--ve-stagger:.135s}
+ .ve-home .ve-category:nth-child(5){--ve-stagger:.18s}
+ .ve-home .ve-category:nth-child(n+6){--ve-stagger:.225s}
+ .ve-home .ve-faq details[open]>:not(summary){animation:ve-answer-in .23s ease-out both}
+ .ve-home .ve-main-btn,.ve-home .ve-outline-btn,.ve-home .ve-home-search button,.ve-home .ve-category,.ve-home .ve-bottom-nav a{transition:transform .2s ease,background-color .2s ease,border-color .2s ease,box-shadow .2s ease}
+ .ve-home .ve-main-btn:active,.ve-home .ve-outline-btn:active,.ve-home .ve-home-search button:active,.ve-home .ve-bottom-nav a:active{transform:scale(.97)}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+ .ve-home .ve-category img{transition:transform .3s cubic-bezier(.2,.75,.25,1)}
+ .ve-home .ve-category:hover{transform:translateY(-4px);border-color:#cbb18b;box-shadow:0 10px 22px #53312118}
+ .ve-home .ve-category:hover img{transform:translateY(-3px) scale(1.045)}
+ .ve-home .ve-main-btn:hover{box-shadow:0 6px 18px #efba6d38}
+}
+@media(max-width:760px){
+ .ve-home .ve-category-panel{padding:17px 12px 18px}
+ .ve-home .ve-categories{gap:8px}
+ .ve-home .ve-category{min-height:133px;padding:9px 5px 12px;gap:6px;border-radius:13px}
+ .ve-home .ve-category img{height:84px}
+ .ve-home .ve-category-label{font-size:12px;line-height:1.4}
+ .ve-home .ve-category::after{width:19px;height:19px;top:5px;right:5px;font-size:11px}
+ .ve-home .ve-hero-stage::before{inset:-7% -60% 5% 4%;box-shadow:0 0 0 20px #e5bd7810,0 0 0 45px #e5bd780b}
+}
+@media(prefers-reduced-motion:reduce){.ve-home .ve-category:active,.ve-home .ve-main-btn:active,.ve-home .ve-outline-btn:active{transform:none}}
