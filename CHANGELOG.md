@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-26 — Phase 19C.2: TEST direct business map link
+- Replace the visible homepage landmark-search map link with the owner's exact Google Maps share URL for Vishwakarma Enterprises, Kajpa. Open in a separate tab with opener/referrer isolation; leave address wording and other homepage functions unchanged.
+- Local homepage link and TEST isolation regressions pass. Exact share URL supplied by owner; external short-link redirect could not be independently resolved in search tooling, so owner should confirm the shop listing on their device. TEST release 2026.12.26-test-19c.2. Rollback: revert this commit on review branch; no production or business-profile settings changed.
+
 ## Unreleased — 2026-12-26 — Phase 19C: TEST visual polish and curated category photos
 - Visually compare 20 existing catalogue photographs and prioritize recognizable current products: UPVC pipes (P020), overhead water tank (P087), submersible pumps (P177), wash basin (P170) and bib cock (P114). Use only active current category records; validate image URL, skip unavailable records, deduplicate and try at most four alternatives if missing/broken. No catalogue data or product editor changes.
 - Increase category image space, give the five categories distinct soft colour backgrounds, improve text contrast, add hero lighting/orbit and photo highlight, stagger product/category/service transitions, touch feedback and FAQ entrance. All motion is finite; reduced-motion and existing low-data animated-media safeguards are retained. No new paid service, image download in app beyond existing catalogue or animation SDK.

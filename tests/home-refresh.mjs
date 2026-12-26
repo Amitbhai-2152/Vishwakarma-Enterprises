@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('index.html'),css=read('css/home-refresh.css'),scripts=read('js/products.js');
+assert.match(html,/<a data-i18n="homeMap" href="https:\/\/maps\.app\.goo\.gl\/Ku97inHy5RjiZRfj8" target="_blank" rel="noopener noreferrer"/);
+assert(!html.includes('query=Shiv%20Temple'),'homepage map must use the owner-provided business link, not landmark search');
 assert.match(html,/images\/shop1\.jpeg/);assert.match(html,/fetchpriority="high"/);
 assert.match(html,/action="products\.html" method="get"/);assert.match(html,/name="q"/);
 assert(!html.includes('1000+'));assert(!html.includes('98%'));assert(!html.includes('home-popular.js'));assert(!html.includes('ve-intro-overlay'));
