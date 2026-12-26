@@ -1,4 +1,4 @@
-import {showOrderScene,clearOrderScene} from './order-scenes.js?v=7f';
+import {showOrderScene,clearOrderScene} from './order-scenes.js?v=16b-test1';
 import {createTrackingStore,createTransport,validToken,trackingLink,savedListLink} from './tracking-client.js';
 const $=id=>document.getElementById(id);
 import {trackingEnabled} from './tracking-config.js';
@@ -183,7 +183,7 @@ function render(){
  text('updatedAt',formatDate(o.updatedAt));text('registeredAt',formatDate(o.registeredAt));text('methodValue',t(o.method));
  $('refresh').disabled=busy||offline;$('refresh').setAttribute('aria-busy',String(busy));if(busy)$('refresh').querySelector('[data-t]').textContent=t('refreshing');
  renderTimeline(o);renderAmount(o);
- showOrderScene(o.status,$('orderScene'));
+ showOrderScene(o.status,$('orderScene'),o.method);
  if(visualChanged&&!matchMedia('(prefers-reduced-motion: reduce)').matches){void workspace.offsetWidth;workspace.classList.add('status-changed');}
  const saved=store.read(o.reference)?.token===token;
  $('saveDevice').setAttribute('aria-pressed',String(saved));$('saveDevice').querySelector('span').textContent=t(saved?'savedDevice':'saveDevice');
