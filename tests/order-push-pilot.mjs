@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import {createOrderPilot} from '../js/order-push-pilot.js';
 const token='a'.repeat(64),second='b'.repeat(64),origin='https://vishwakarma-enterprises.navodaya2152.workers.dev';
 const ids=['orderPushPilot','orderPushTitle','orderPushIntro','orderPushBegin','orderPushForm','orderPushCode','orderPushCodeLabel','orderPushConfirm','orderPushStop','orderPushMessage'];
-const fixture=({host=origin,disabled=false,tap=false}={})=>{
+const fixture=({host=origin,disabled=false,tap=false,lostBegin=false,lostConfirm=false,noBegin=false}={})=>{
  const n=Object.fromEntries(ids.map(id=>[id,{hidden:true,value:''}]));
  const doc={documentElement:{lang:'hi'},getElementById:id=>n[id]},calls=[];let state='INACTIVE',pending;
  const transport=async body=>{calls.push(body);if(disabled)return {ok:false,mode:'PRODUCTION',version:1,code:'UNAVAILABLE'};
-  if(body.action==='push_begin')state='PENDING';if(body.action==='push_confirm')state='ACTIVE';if(body.action==='push_stop')state='STOPPED';
+  if(body.action==='push_begin'){if(noBegin)return {ok:false,mode:'PRODUCTION',version:1,code:'RETRY'};state='PENDING';if(lostBegin)throw Error('lost response');}if(body.action==='push_confirm'){state='ACTIVE';if(lostConfirm)throw Error('lost response');}if(body.action==='push_stop')state='STOPPED';
   if(pending){await pending;pending=null;}return {ok:true,mode:'PRODUCTION',version:1,state,...(state==='PENDING'?{expiresAt:new Date(Date.now()+300000).toISOString(),...(tap?{challengeId:'b1111111-2222-4333-8444-555555555555',browserTicket:'e'.repeat(64)}:{})}: {})};};
  return {n,doc,calls,controller:createOrderPilot({page:{origin:host,pathname:'/track.html',search:''},doc,transport,openDevice:async()=> 'b1111111-2222-4333-8444-555555555555'}),hold:p=>pending=p};
 };
@@ -14,7 +14,7 @@ const settle=()=>new Promise(setImmediate);
 const f=fixture();f.controller.update('',false);assert.equal(f.calls.length,0);f.controller.update(token,true);await settle();assert(!f.n.orderPushPilot.hidden);assert.equal(f.calls.length,1);
 f.controller.update(token,true);assert.equal(f.calls.length,1);
 await f.n.orderPushBegin.onclick();assert(!f.n.orderPushForm.hidden);assert(!f.n.orderPushStop.hidden);assert(f.n.orderPushBegin.hidden);
-f.n.orderPushCode.value='aabbccdd';f.n.orderPushForm.onsubmit({preventDefault(){}});await settle();assert(f.n.orderPushForm.hidden);assert.match(f.n.orderPushMessage.textContent,/सत्यापित/);
+f.n.orderPushCode.value='aabbccdd';f.n.orderPushForm.onsubmit({preventDefault(){}});await settle();assert(f.n.orderPushForm.hidden);assert.match(f.n.orderPushMessage.textContent,/सूचनाएँ चालू हैं/);
 assert(f.calls.every(c=>c.mode==='PRODUCTION'&&c.token===token&&(c.action==='push_begin'?c.subscriptionId==='b1111111-2222-4333-8444-555555555555':!('subscriptionId' in c))));
 await f.n.orderPushStop.onclick();assert(f.n.orderPushStop.hidden);assert(!f.n.orderPushBegin.hidden);
 f.doc.documentElement.lang='en';f.controller.update(token,true);assert.match(f.n.orderPushMessage.textContent,/off/);
@@ -51,3 +51,10 @@ assert.equal(await recoverSameTab(second,win),null);assert(session.has('ve-order
 assert.equal(await recoverSameTab(token,win),'b1111111-2222-4333-8444-555555555555');assert.equal(await recoverSameTab(token,win),null);assert(!session.has('ve-order-push-return'));assert(!local.has(markerKey));
 assert(await beginSameTab(token,win));const expired=JSON.parse(session.get('ve-order-push-return'));session.set('ve-order-push-return',JSON.stringify({...expired,expires:Date.now()-1}));assert.equal(await recoverSameTab(token,win),null);assert(!session.has('ve-order-push-return'));
 console.log('PASS: same-window registration recovery, wrong order rejected, expiration, no private token shared.');
+
+const lost=fixture({lostBegin:true,lostConfirm:true,tap:true});lost.controller.update(token,true);await settle();await lost.n.orderPushBegin.onclick();
+assert(lost.n.orderPushBegin.hidden);assert(lost.n.orderPushBegin.disabled);assert(!lost.n.orderPushForm.hidden);
+assert.deepEqual(lost.calls.map(c=>c.action),['push_status','push_begin','push_status']);assert.match(lost.n.orderPushMessage.textContent,/टैप/);
+lost.n.orderPushCode.value='aabbccdd';lost.n.orderPushForm.onsubmit({preventDefault(){}});await settle();assert(lost.n.orderPushBegin.hidden);assert(lost.n.orderPushBegin.disabled);assert(lost.n.orderPushForm.hidden);assert.match(lost.n.orderPushMessage.textContent,/सूचनाएँ चालू हैं/);
+const unavailable=fixture({noBegin:true});unavailable.controller.update(token,true);await settle();await unavailable.n.orderPushBegin.onclick();assert(!unavailable.n.orderPushBegin.hidden);assert(!unavailable.n.orderPushBegin.disabled);assert.match(unavailable.n.orderPushMessage.textContent,/अभी चालू नहीं हुई/);assert.equal(unavailable.calls.filter(c=>c.action==='push_begin').length,1);
+console.log('PASS: lost enrollment/verification response reconciles authenticated state and hides enabled button; genuine failure stays retryable.');

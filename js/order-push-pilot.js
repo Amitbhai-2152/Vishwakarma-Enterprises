@@ -4,8 +4,8 @@ const RETURN_KEY='ve-order-push-return',HANDOFF_PREFIX='ve-order-push-handoff:';
 const validId=v=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(v);
 const validToken=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const copy={
- hi:{title:'ऑर्डर की सूचनाएँ',intro:'इस ऑर्डर के अपडेट अपने फोन पर पाएँ। यह ऑफ़र की अनुमति नहीं है।',begin:'ऑर्डर सूचना चालू करें',code:'8 अक्षर का कोड',confirm:'सत्यापित करें',stop:'इस ऑर्डर की सूचनाएँ रोकें',pending:'आई हुई सूचना पर टैप करें। नहीं हो रहा? नीचे कोड डालें।',manual:'सूचना में आया कोड नीचे डालें।',active:'इस ऑर्डर के लिए फोन सत्यापित है। स्थिति बदलने पर सूचना मिल सकती है।',stopped:'इस ऑर्डर की सूचनाएँ बंद हैं।',error:'अभी पूरा नहीं हुआ। कोड नहीं आया तो 5 मिनट बाद फिर प्रयास करें।',wait:'प्रतीक्षा करें…'},
- en:{title:'Order notifications',intro:'Get updates for this order on your device. This does not consent to offers.',begin:'Enable order notifications',code:'8-character code',confirm:'Verify',stop:'Stop notifications for this order',pending:'Tap the verification notification. If that does not work, enter its code below.',manual:'Enter the code from the notification below.',active:'Device verified for this order. Status updates may arrive when the status changes.',stopped:'Notifications for this order are off.',error:'Could not complete the request. If no code arrives, try again after five minutes.',wait:'Please wait…'}
+ hi:{title:'ऑर्डर की सूचनाएँ',intro:'इस ऑर्डर के अपडेट अपने फोन पर पाएँ। यह ऑफ़र की अनुमति नहीं है।',begin:'ऑर्डर सूचना चालू करें',code:'8 अक्षर का कोड',confirm:'सत्यापित करें',stop:'इस ऑर्डर की सूचनाएँ रोकें',pending:'आई हुई सूचना पर टैप करें। नहीं हो रहा? नीचे कोड डालें।',manual:'सूचना में आया कोड नीचे डालें।',active:'✓ ऑर्डर की सूचनाएँ चालू हैं।',stopped:'इस ऑर्डर की सूचनाएँ बंद हैं।',error:'ऑर्डर की सूचना अभी चालू नहीं हुई। कुछ देर बाद फिर प्रयास करें।',confirmError:'सत्यापन नहीं हुआ। सूचना में आया सही कोड डालें।',stopError:'सूचना बंद नहीं हुई। फिर प्रयास करें।',wait:'प्रतीक्षा करें…'},
+ en:{title:'Order notifications',intro:'Get updates for this order on your device. This does not consent to offers.',begin:'Enable order notifications',code:'8-character code',confirm:'Verify',stop:'Stop notifications for this order',pending:'Tap the verification notification. If that does not work, enter its code below.',manual:'Enter the code from the notification below.',active:'✓ Order notifications enabled.',stopped:'Notifications for this order are off.',error:'Order notifications are not enabled yet. Try again shortly.',confirmError:'Verification is incomplete. Enter the correct code from the notification.',stopError:'Notifications could not be stopped. Try again.',wait:'Please wait…'}
 };
 // Keep the installed app in one window. Never send the private order token to
 // the SDK page. The session holds only an expiring, nonce-bound order digest.
@@ -55,26 +55,37 @@ export function createOrderPilot({page=location,doc=document,transport,openDevic
    s.setItem(ticketPrefix+challengeId,JSON.stringify({expires:expiry,ticket:reply.browserTicket}));}catch{}
  }
  // Refresh after the notification has been verified in its separate page.
- if(typeof window!=='undefined'){const resume=()=>{if(token&&state==='PENDING'&&!busy)request('push_status');else if(token&&state&&!busy)resumeDevice();};window.addEventListener('focus',resume);window.addEventListener('pageshow',resume);window.addEventListener('storage',e=>{if(challengeId&&e.key===ticketPrefix+challengeId&&e.newValue===null)resume();});}
+ if(typeof window!=='undefined'){const resume=()=>{if(token&&!busy&&(state==='PENDING'||err))request('push_status',{},err||'');else if(token&&state&&!busy)resumeDevice();};window.addEventListener('focus',resume);window.addEventListener('pageshow',resume);window.addEventListener('storage',e=>{if(challengeId&&e.key===ticketPrefix+challengeId&&e.newValue===null)resume();});}
 
  function render(){
   const t=copy[doc.documentElement.lang==='en'?'en':'hi'];panel.hidden=!token||!state;
   title.textContent=t.title;intro.textContent=t.intro;begin.textContent=t.begin;label.textContent=t.code;confirm.textContent=t.confirm;stop.textContent=t.stop;
   begin.hidden=state==='ACTIVE'||state==='PENDING';form.hidden=state!=='PENDING';stop.hidden=!['PENDING','ACTIVE'].includes(state);
-  for(const el of [begin,code,confirm,stop])el.disabled=busy;
-  msg.textContent=busy?t.wait:err?t.error:state==='PENDING'?(challengeId?t.pending:t.manual):state==='ACTIVE'?t.active:state==='STOPPED'?t.stopped:'';
+  for(const el of [code,confirm,stop])el.disabled=busy;begin.disabled=busy||state==='ACTIVE'||state==='PENDING';
+  msg.textContent=busy?t.wait:err?(err==='push_confirm'?t.confirmError:err==='push_stop'?t.stopError:t.error):state==='PENDING'?(challengeId?t.pending:t.manual):state==='ACTIVE'?t.active:state==='STOPPED'?t.stopped:'';
  }
- async function request(action,extra={}){
+ async function request(action,extra={},reconcile=''){
   const rev=revision,current=token;if(!current||busy)return;
-  busy=true;err=false;render();
+  busy=true;err=false;render();let failed=false;
   try{
    const reply=await transport({version:1,mode:'PRODUCTION',action,token:current,...extra});
    if(rev!==revision)return;
    if(!reply||reply.ok!==true||reply.version!==1||reply.mode!=='PRODUCTION'||!['INACTIVE','PENDING','ACTIVE','STOPPED'].includes(reply.state))throw Error('Unavailable');
    if(reply.state==='PENDING'&&(!Number.isFinite(Date.parse(reply.expiresAt))||typeof reply.expiresAt!=='string'))throw Error('Unavailable');
    state=reply.state;expiry=state==='PENDING'?Date.parse(reply.expiresAt):0;if(state==='PENDING')rememberTicket(reply);else forgetTicket();code.value='';
-  }catch{if(rev===revision&&action!=='push_status')err=true;}
-  finally{if(rev===revision){busy=false;render();if(action==='push_status'&&state)resumeDevice();}}
+   // A provider response may be lost after the server durably records consent.
+   // Trust the read-back, never local browser permission or a sending attempt.
+   if(reconcile){
+    const settled=reconcile==='push_begin'?['PENDING','ACTIVE'].includes(state):reconcile==='push_confirm'?state==='ACTIVE':reconcile==='push_stop'?state==='STOPPED':false;
+    if(!settled)err=reconcile;
+   }
+  }catch{if(rev===revision){failed=true;err=action==='push_status'?(reconcile||false):action;}}
+  finally{if(rev===revision){busy=false;render();}}
+  if(rev!==revision)return;
+  if(failed&&action!=='push_status'){
+   // Exactly one read-only reconciliation; never repeat a notification send.
+   await request('push_status',{},action);
+  }else if(action==='push_status'&&state&&!err)resumeDevice();
  }
  async function resumeDevice(){
   if(recovering||busy||!token||!['INACTIVE','STOPPED'].includes(state))return;
@@ -83,7 +94,7 @@ export function createOrderPilot({page=location,doc=document,transport,openDevic
  }
  begin.onclick=async()=>{if(busy||!token)return;const rev=revision;busy=true;err=false;render();
   if(openDevice===registerDevice){let navigated=false;try{navigated=await beginSameTab(token);}catch{}if(rev!==revision)return;if(navigated){busy=false;render();return;}}
-  let id;try{id=await openDevice(()=>rev===revision&&!!token);}catch{}if(rev!==revision)return;busy=false;if(!id){err=true;render();return;}await request('push_begin',{subscriptionId:id});};
+  let id;try{id=await openDevice(()=>rev===revision&&!!token);}catch{}if(rev!==revision)return;busy=false;if(!id){err='push_begin';render();return;}await request('push_begin',{subscriptionId:id});};
  stop.onclick=()=>request('push_stop');
  form.onsubmit=e=>{e.preventDefault();const v=code.value.trim().toLowerCase();if(/^[a-f0-9]{8}$/.test(v))request('push_confirm',{code:v});};
  return {update(next,eligible){

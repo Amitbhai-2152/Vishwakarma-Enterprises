@@ -1,4 +1,4 @@
-import {createOrderPilot} from './order-push-pilot.js?v=17c4';
+import {createOrderPilot} from './order-push-pilot.js?v=17c5';
 import {showOrderScene,clearOrderScene} from './order-scenes.js?v=16c1';
 import {createTrackingStore,createTransport,validToken,trackingLink,savedListLink} from './tracking-client.js';
 const $=id=>document.getElementById(id);
