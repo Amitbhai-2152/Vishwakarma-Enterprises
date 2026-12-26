@@ -8,7 +8,7 @@ const base = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fixture = mkdtempSync(join(tmpdir(),'ve-preview-'));
 try {
   for (const path of ['js','css','data','intro','push','images','vendor']) cpSync(join(base,path),join(fixture,path),{recursive:true});
-  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
+  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
   // Fixture-only stand-ins for assets not present in a text-only audit checkout.
   for (const name of ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
     const file=join(fixture,'images',name);
@@ -19,6 +19,9 @@ try {
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
   const checkMotion=()=>{
+    assert(existsSync(join(out,'user-guide.html')));
+    for(const name of ['home','search','brands','product','size','add','delivery','complaint','delivery-time-still','success-check-still','box-still','truck-delivery-service-still','truck-delivery-done-still']){const path='images/user-guide/'+name+'.webp';assert.deepEqual(readFileSync(join(out,path)),readFileSync(join(fixture,path)),path);}
+    assert(existsSync(join(out,'js/user-guide.js')));assert(existsSync(join(out,'css/user-guide.css')));
     for(const path of motion) assert.deepEqual(readFileSync(join(out,path)),readFileSync(join(fixture,path)),path);
     assert(!existsSync(join(out,'images/order-motion/unapproved.json')));
   };

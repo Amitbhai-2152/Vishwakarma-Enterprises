@@ -18,11 +18,12 @@ if (newAppId && (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}
   ['00000000-0000-0000-0000-000000000000','2bf9dc55-536d-4750-af42-7d2c1adca286'].includes(newAppId.toLowerCase()))) {
   throw Error('A separate valid OneSignal app ID is required for the new origin');
 }
-const pages = ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html'];
+const pages = ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html'];
 const images = ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg','app-icon-192.png','app-icon-512.png','app-icon-maskable.png','apple-touch-icon.png','product-placeholder.svg'];
 // Explicit, reviewed motion assets (not the original editable artwork).
 const orderMotion = ['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(name=>'images/order-motion/'+name+'.webp');
-const files = [...pages, ...orderMotion, 'vendor/lottie-light-5.13.0.min.js', ...images.map(name => 'images/'+name), 'manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','intro/vishwakarma_enterprises_4k_intro_showcase.html','push/onesignal/OneSignalSDKWorker.js','data/catalogue-controls.json','data/delivery-settings.json','data/offers.json'];
+const guideImages = ['home','search','brands','product','size','add','delivery','complaint','delivery-time-still','success-check-still','box-still','truck-delivery-service-still','truck-delivery-done-still'].map(name=>'images/user-guide/'+name+'.webp');
+const files = [...pages, ...orderMotion, ...guideImages, 'vendor/lottie-light-5.13.0.min.js', ...images.map(name => 'images/'+name), 'manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','intro/vishwakarma_enterprises_4k_intro_showcase.html','push/onesignal/OneSignalSDKWorker.js','data/catalogue-controls.json','data/delivery-settings.json','data/offers.json'];
 for (const [dir, extension] of [['js','.js'],['css','.css']]) {
   for (const name of readdirSync(join(root,dir))) {
     if (name.endsWith(extension)) files.push(dir+'/'+name);
