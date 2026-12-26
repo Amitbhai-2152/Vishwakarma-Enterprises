@@ -2,18 +2,16 @@
 (()=>{
   const still=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const connection=navigator.connection;
-  const supported=()=>!still?.matches&&!connection?.saveData&&!['slow-2g','2g','3g'].includes(connection?.effectiveType);
+  const supported=()=>!still?.matches;
+  const allowedArt=()=>supported()&&!connection?.saveData&&!['slow-2g','2g','3g'].includes(connection?.effectiveType);
   const root=document.querySelector('.ve-home');
   if(!root||!supported())return;
   const permitted=new Set(['truck-delivery-service','box']);
   let observer=null;
   const active=new Set();
-  const stop=()=>{
-    root.classList.remove('ve-motion-on');
-    observer?.disconnect();
-    for(const img of active){img.remove();}active.clear();
-  };
-  const check=()=>{if(!supported())stop();};
+  const stopArt=()=>{for(const img of active){img.remove();}active.clear();};
+  const stop=()=>{root.classList.remove('ve-motion-on');observer?.disconnect();stopArt();};
+  const check=()=>{if(!supported())stop();else if(!allowedArt())stopArt();};
   still?.addEventListener?.('change',check);
   connection?.addEventListener?.('change',check);
   window.addEventListener('pagehide',stop,{once:true});
@@ -27,10 +25,10 @@
       const target=entry.target;
       if(target.hasAttribute('data-ve-reveal'))target.classList.add('ve-revealed');
       const id=target.dataset.veMotion;
-      if(!permitted.has(id))continue;
+      if(!permitted.has(id)||!allowedArt())continue;
       const img=document.createElement('img');
       img.alt='';img.width=192;img.height=122;img.decoding='async';img.hidden=true;
-      img.addEventListener('load',()=>{if(supported()&&active.has(img))img.hidden=false;else img.remove();},{once:true});
+      img.addEventListener('load',()=>{if(allowedArt()&&active.has(img))img.hidden=false;else img.remove();},{once:true});
       img.addEventListener('error',()=>{active.delete(img);img.remove();},{once:true});
       active.add(img);target.append(img);img.src='images/order-motion/'+id+'.webp';
     }

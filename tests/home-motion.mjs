@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const script=read('js/home-motion.js'),html=read('index.html'),css=read('css/home-refresh.css');
 assert.match(html,/ve-hero-stage/);assert.match(html,/ve-category-panel/);assert.match(html,/ve-support-grid/);
-assert.match(html,/data-ve-motion="truck-delivery-service"/);assert.match(html,/data-ve-motion="box"/);
+assert.match(html,/data-ve-motion="truck-delivery-service"/);assert.match(html,/data-ve-motion="box"/);assert.match(html,/box-still\.webp/);assert.match(html,/truck-delivery-service-still\.webp/);
 assert.match(css,/@keyframes ve-hero-light/);assert.match(css,/@keyframes ve-section-in/);assert.match(css,/prefers-reduced-motion:reduce/);
 assert(!/animation:[^;{}]*infinite/.test(css),'no permanent animation loops');
 function run({reduced=false,saveData=false,effectiveType='4g',io=true}={}){
@@ -23,7 +23,8 @@ function run({reduced=false,saveData=false,effectiveType='4g',io=true}={}){
  vm.runInNewContext(script,{window,navigator:{connection},document,IntersectionObserver:IO});
  return{root,section,motion,bad,media,connection,watcher,mediaEvents,winEvents,connEvents,appear(e){callback([{target:e,isIntersecting:true}]);}};
 }
-for(const p of [{reduced:true},{saveData:true},{effectiveType:'3g'}]){const r=run(p);assert(!r.root.classes.has('ve-motion-on'));assert.equal(r.watcher,undefined);assert.equal(r.motion.images.length,0);}
+const reduced=run({reduced:true});assert(!reduced.root.classes.has('ve-motion-on'));assert.equal(reduced.watcher,undefined);
+for(const p of [{saveData:true},{effectiveType:'3g'}]){const r=run(p);assert(r.root.classes.has('ve-motion-on'));r.appear(r.motion);assert.equal(r.motion.images.length,0);r.appear(r.section);assert(r.section.classes.has('ve-revealed'));}
 const r=run();assert(r.root.classes.has('ve-motion-on'));assert.equal(r.motion.images.length,0);assert.equal(r.watcher.observed.size,3);
 r.appear(r.section);assert(r.section.classes.has('ve-revealed'));assert(!r.watcher.observed.has(r.section));
 r.appear(r.bad);assert.equal(r.bad.images.length,0);
