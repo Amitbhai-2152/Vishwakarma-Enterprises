@@ -30,7 +30,7 @@ export function createOrderPilot({page=location,doc=document,transport,openDevic
   }catch{if(rev===revision&&action!=='push_status')err=true;}
   finally{if(rev===revision){busy=false;render();}}
  }
- begin.onclick=async()=>{if(busy||!token)return;const rev=revision;busy=true;err=false;render();let id;try{id=await openDevice();}catch{}if(rev!==revision)return;busy=false;if(!id){err=true;render();return;}await request('push_begin',{subscriptionId:id});};
+ begin.onclick=async()=>{if(busy||!token)return;const rev=revision;busy=true;err=false;render();let id;try{id=await openDevice(()=>rev===revision&&!!token);}catch{}if(rev!==revision)return;busy=false;if(!id){err=true;render();return;}await request('push_begin',{subscriptionId:id});};
  stop.onclick=()=>request('push_stop');
  form.onsubmit=e=>{e.preventDefault();const v=code.value.trim().toLowerCase();if(/^[a-f0-9]{8}$/.test(v))request('push_confirm',{code:v});};
  return {update(next,eligible){
@@ -40,14 +40,41 @@ export function createOrderPilot({page=location,doc=document,transport,openDevic
  }};
 }
 
-function registerDevice(){
+// The PWA may suspend My Orders while a separate browser tab is foregrounded.
+// A short-lived same-origin rendezvous is a fallback for the live channel, not authentication.
+// The server still requires the private tracking token and notification challenge.
+export function registerDevice(isCurrent=()=>true){
  return new Promise((resolve,reject)=>{
-  if(!window.isSecureContext||!window.BroadcastChannel||!window.crypto?.getRandomValues){reject(Error('Unsupported'));return;}
+  if(!window.isSecureContext||!window.crypto?.getRandomValues){reject(Error('Unsupported'));return;}
   const nonce=Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
-  const channel=new BroadcastChannel('ve-order-push:'+nonce);
-  const done=(value)=>{clearTimeout(timer);channel.close();value?resolve(value):reject(Error('Registration unavailable'));};
-  const timer=setTimeout(()=>done(null),120000);
-  channel.onmessage=e=>{if(e.data?.type==='READY')channel.postMessage({type:'ALLOW'});else if(e.data?.type==='DEVICE'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(e.data.id))done(e.data.id);else if(e.data?.type==='ERROR')done(null);};
-  window.open(HOST+'/order-notifications.html#'+nonce,'_blank','noopener,noreferrer');
+  const prefix='ve-order-push-handoff:',key=prefix+nonce,deadline=Date.now()+120000;
+  const validId=id=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id);
+  let shared=false,channel=null,finished=false,timer,poll;
+  try{
+   const storage=window.localStorage;
+   for(let i=storage.length-1;i>=0;i--){const k=storage.key(i);if(k?.startsWith(prefix)){let v;try{v=JSON.parse(storage.getItem(k));}catch{}if(!v||!Number.isSafeInteger(v.expires)||v.expires<=Date.now())storage.removeItem(k);}}
+   storage.setItem(key,JSON.stringify({expires:deadline,type:'ALLOW'}));shared=true;
+  }catch{}
+  try{if(window.BroadcastChannel)channel=new BroadcastChannel('ve-order-push:'+nonce);}catch{}
+  if(!shared&&!channel){reject(Error('Unsupported'));return;}
+  function done(value){
+   if(finished)return;finished=true;clearTimeout(timer);clearInterval(poll);channel?.close();
+   window.removeEventListener('storage',check);window.removeEventListener('focus',check);window.removeEventListener('pageshow',check);
+   try{window.localStorage.removeItem(key);}catch{}
+   if(validId(value)&&Date.now()<deadline&&isCurrent())resolve(value);else reject(Error('Registration unavailable'));
+  }
+  function check(){
+   if(finished)return;if(!isCurrent()||Date.now()>=deadline){done(null);return;}
+   if(shared)try{const v=JSON.parse(window.localStorage.getItem(key));if(v?.expires===deadline){if(v.type==='DEVICE'&&validId(v.id))done(v.id);else if(v.type==='ERROR')done(null);}}catch{}
+  }
+  if(channel)channel.onmessage=e=>{
+   if(!isCurrent()||Date.now()>=deadline){done(null);return;}
+   if(e.data?.type==='READY')channel.postMessage({type:'ALLOW'});
+   else if(e.data?.type==='DEVICE'&&validId(e.data.id))done(e.data.id);
+   else if(e.data?.type==='ERROR')done(null);
+  };
+  window.addEventListener('storage',check);window.addEventListener('focus',check);window.addEventListener('pageshow',check);
+  timer=setTimeout(()=>done(null),120000);poll=setInterval(check,500);
+  try{window.open(HOST+'/order-notifications.html#'+nonce,'_blank','noopener,noreferrer');}catch{done(null);}
  });
 }

@@ -4,16 +4,35 @@ const ORDER_DEVICE_LIVE=false;
  'use strict';
  const appId='25d16bf7-106c-49c4-a728-ea011b943504',origin='https://vishwakarma-enterprises.navodaya2152.workers.dev';
  const btn=document.getElementById('enable'),status=document.getElementById('status'),nonce=location.hash.slice(1);
- if(!ORDER_DEVICE_LIVE||location.origin!==origin||location.pathname!=='/order-notifications.html'||location.search||!/^[a-f0-9]{32}$/.test(nonce)||!window.isSecureContext||!window.BroadcastChannel||!window.Notification||!navigator.serviceWorker)return;
- history.replaceState(null,'',location.pathname);
- const ch=new BroadcastChannel('ve-order-push:'+nonce);let allowed=false,expired=false;
- const stop=()=>{expired=true;btn.disabled=true;ch.close();};
- const timer=setTimeout(()=>{stop();status.textContent='समय समाप्त / Open again from My Orders.';},120000);
- ch.onmessage=e=>{if(e.data?.type==='ALLOW'&&!expired){allowed=true;btn.disabled=false;status.textContent='अनुमति देने के लिए दबाएँ / Tap Allow.';}};
- ch.postMessage({type:'READY'});
+ if(!ORDER_DEVICE_LIVE||location.origin!==origin||location.pathname!=='/order-notifications.html'||location.search||!/^[a-f0-9]{32}$/.test(nonce))return;
+ if(!window.isSecureContext||!window.Notification||!navigator.serviceWorker){status.textContent='इस ब्राउज़र में सूचना उपलब्ध नहीं / Notifications unavailable in this browser.';return;}
+ const key='ve-order-push-handoff:'+nonce;
+ let channel=null,allowed=false,expired=false,started=false,deadline=Date.now()+120000;
+ let timer,readyTimer;
+ try{if(window.BroadcastChannel)channel=new BroadcastChannel('ve-order-push:'+nonce);}catch{}
+ function marker(){try{const v=JSON.parse(window.localStorage.getItem(key));if(v?.type==='ALLOW'&&Number.isSafeInteger(v.expires)&&v.expires>Date.now()&&v.expires<=Date.now()+120000)return v;}catch{}return null;}
+ const stop=()=>{expired=true;btn.disabled=true;clearTimeout(timer);clearInterval(readyTimer);channel?.close();};
+ function allow(){if(expired||started||Date.now()>=deadline)return;allowed=true;btn.disabled=false;status.textContent='अनुमति देने के लिए दबाएँ / Tap Allow.';}
+ function deliver(type,id){
+  if(expired||Date.now()>=deadline)return;
+  const m=marker();
+  if(m)try{window.localStorage.setItem(key,JSON.stringify({expires:m.expires,type,...(id?{id}:{})}));}catch{}
+  channel?.postMessage({type,...(id?{id}:{})});
+ }
+ function connect(){
+  if(expired||started)return;
+  const m=marker();
+  if(m){deadline=Math.min(deadline,m.expires);allow();}
+  else if(channel)channel.postMessage({type:'READY'});
+ }
+ try{history.replaceState(null,'',location.pathname);}catch{}
+ status.textContent='मेरे ऑर्डर से जुड़ रहा है… / Connecting to My Orders…';
+ timer=setTimeout(()=>{stop();status.textContent='समय समाप्त / Open again from My Orders in the same browser.';},120000);
+ if(channel)channel.onmessage=e=>{if(e.data?.type==='ALLOW')allow();};
+ connect();readyTimer=setInterval(connect,500);
  btn.onclick=async()=>{
-  if(!allowed||expired)return;btn.disabled=true;allowed=false;
-  const fail=()=>{if(!expired)ch.postMessage({type:'ERROR'});clearTimeout(timer);stop();status.textContent='अनुमति नहीं मिली। मेरे ऑर्डर से दोबारा प्रयास करें / Return to My Orders and retry.';};
+  if(!allowed||expired||Date.now()>=deadline)return;btn.disabled=true;allowed=false;started=true;clearInterval(readyTimer);
+  const fail=()=>{deliver('ERROR');stop();status.textContent='अनुमति नहीं मिली। मेरे ऑर्डर से दोबारा प्रयास करें / Return to My Orders and retry.';};
   try{
    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){fail();return;}
    if(expired||window.OneSignalDeferred){fail();return;}
@@ -29,7 +48,7 @@ const ORDER_DEVICE_LIVE=false;
      if(!p.optedIn)await p.optIn();
      for(let i=0;i<25&&!expired;i++){
       if(Notification.permission==='granted'&&sdk.Notifications.permission&&p.optedIn&&p.token&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(p.id)){
-       ch.postMessage({type:'DEVICE',id:p.id});clearTimeout(timer);stop();status.textContent='मेरे ऑर्डर पर लौटें और सूचना में आया कोड डालें। / Return to My Orders and enter the notification code.';return;
+       deliver('DEVICE',p.id);stop();status.textContent='मेरे ऑर्डर पर लौटें और सूचना में आया कोड डालें। / Return to My Orders and enter the notification code.';return;
       }
       await new Promise(r=>setTimeout(r,500));
      }
