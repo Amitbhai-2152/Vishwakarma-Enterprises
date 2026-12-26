@@ -1,4 +1,4 @@
-// Original vector artwork, generated locally. Only status enums are accepted.
+// TEST status artwork: local rendered IconScout cards with original vector fallback. Only status enums are accepted.
 // Lottie Web lightweight SVG renderer is loaded from this repository when needed.
 const C={navy:'#173554',white:'#fffdf3',gold:'#f4bf70',goldDark:'#d99947',goldLight:'#ffe1a4',green:'#72d5b5',greenDark:'#1c856d',sky:'#a4dcff',blue:'#4c99d7',violet:'#c5b5f4',red:'#ffa9a7',ink:'#234663',line:'#d9ebf7'};
 const rgb=hex=>{const n=parseInt(hex.slice(1),16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255,1]};
@@ -46,11 +46,26 @@ function loadRuntime(){
  }).catch(e=>{runtime=null;throw e});
  return runtime;
 }
+// Completed pickup is not a delivery; never show a truck for that order.
+export function sceneAsset(status,method){
+ const name={UNCONFIRMED:'delivery-time',CONFIRMED:'success-check',READY:'box',OUT_FOR_DELIVERY:'truck-delivery-service',COMPLETED:method==='delivery'?'truck-delivery-done':'success-check'}[status];
+ return statuses.has(status)&&name?`../images/order-motion/${name}.webp`:null;
+}
 export function clearOrderScene(){seq++;current='';if(active){active.destroy();active=null;}if(container){container.hidden=true;container.replaceChildren();}}
-export async function showOrderScene(status,host){
+export async function showOrderScene(status,host,method){
  if(!host||!statuses.has(status)||!media||media.matches){clearOrderScene();return;}
- if(current===status&&container===host)return;
- clearOrderScene();container=host;current=status;const rev=seq;
+ const asset=sceneAsset(status,method),key=status+':'+(asset||'original');
+ if(current===key&&container===host)return;
+ clearOrderScene();container=host;current=key;const rev=seq;
+ if(asset){
+  const img=document.createElement('img');img.alt='';img.decoding='async';img.width=192;img.height=122;
+  img.addEventListener('load',()=>{if(rev===seq&&!media.matches&&host.isConnected){host.hidden=false;}},{once:true});
+  img.addEventListener('error',()=>{if(rev===seq){host.replaceChildren();showOriginal(status,host,rev);}},{once:true});
+  host.replaceChildren(img);img.src=new URL(asset,import.meta.url).href;return;
+ }
+ return showOriginal(status,host,rev);
+}
+async function showOriginal(status,host,rev){
  try{
   const lib=await loadRuntime();if(rev!==seq||media.matches||!host.isConnected)return;
   host.hidden=false;active=lib.loadAnimation({container:host,renderer:'svg',loop:false,autoplay:true,animationData:sceneData(status),rendererSettings:{preserveAspectRatio:'xMidYMid meet',progressiveLoad:false}});

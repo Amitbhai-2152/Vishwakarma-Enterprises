@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-26 — Phase 16B: TEST-only order motion
+- Add five approved free IconScout illustrations as compact, rendered WebP status cards (not editable Lottie source); load only the current confirmed tracking state. Pickup completion uses success check, delivery completion uses delivered truck, and cancellation retains the original illustration. Reduced motion and missing media retain accessible text; no status or checkout behavior changed. Credit: Fit 3, Afrita Rusmawati, Israr Khan, Nanoagency and Freddy Jolly via IconScout.
+- TEST browsing release 2026.12.26-test-16b.1. No catalogue, service worker, admin, Apps Script, tracking endpoint or customer data changes. Local render inspection, status mapping/fallback and TEST isolation regression; physical mobile/Netlify review pending. Rollback: revert this TEST PR only, preserving order data.
+ 
 ## Unreleased — 2026-12-22 — TEST Cloudflare preview build compatibility
 - Cloudflare check on TEST PR #36 failed; the TEST branch lacked the configured build script and Wrangler preview block. Add a separate TEST-only build producing an inert informational page with no storefront, scripts, checkout, tracking, notifications, customer assets or production activation. Existing Netlify TEST deployment remains authoritative.
 - Verification: local mock build passes for TEST/review branches even with a live flag, rejects main/missing CI branch, refuses unrelated output directories, and verifies the preview asset allowlist. External Cloudflare preview result remains pending. No Worker settings, production branch files, register, data or credentials changed. Rollback: revert this follow-up on TEST.
