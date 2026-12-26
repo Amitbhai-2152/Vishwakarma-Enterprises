@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const base = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fixture = mkdtempSync(join(tmpdir(),'ve-preview-'));
 try {
-  for (const path of ['js','css','data','intro','push','images']) cpSync(join(base,path),join(fixture,path),{recursive:true});
+  for (const path of ['js','css','data','intro','push','images','vendor']) cpSync(join(base,path),join(fixture,path),{recursive:true});
   for (const path of ['index.html','products.html','product.html','cart.html','track.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
   // Fixture-only stand-ins for assets not present in a text-only audit checkout.
   for (const name of ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
@@ -16,12 +16,19 @@ try {
   }
   mkdirSync(join(fixture,'scripts'));copyFileSync(join(base,'scripts/build-cloudflare-preview.mjs'),join(fixture,'scripts/build-cloudflare-preview.mjs'));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
+  writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
+  const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
+  const checkMotion=()=>{
+    for(const path of motion) assert.deepEqual(readFileSync(join(out,path)),readFileSync(join(fixture,path)),path);
+    assert(!existsSync(join(out,'images/order-motion/unapproved.json')));
+  };
   const original=readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8');
   const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
   const run=(extra={})=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8',env:{...env,...extra}});
   const out=join(fixture,'.cloudflare-preview');
   assert.equal(run().status,0);
   assert.equal(run().status,0,'repeat build should be safe');
+  checkMotion();
   assert.equal(readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8'),original);
   const controls=JSON.parse(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'));
   for(const key of ['orders','delivery','pickup','offers','install','tracking','announcement']) assert.equal(controls[key],false);
@@ -36,6 +43,7 @@ try {
   assert.equal(run({...live,WORKERS_CI:''}).status,0);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   const result=run(live);assert.equal(result.status,0,result.stderr);
+  checkMotion();
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   assert.doesNotMatch(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag/);
