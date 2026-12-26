@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-26 — Phase 16C: production order motion
+- Port the five locally rendered, finite IconScout status cards from approved TEST PR #37 (owner reported successful TEST verification). Only the actual status is animated; completed pickup uses a check, delivery completion uses the delivered truck, cancellation retains original artwork, reduced motion hides decorative motion, and failures fall back without changing order text. Credits in footer; original editable assets not published.
+- Production release 2026.12.26-16c.1; include the five WebPs and existing fallback renderer in the explicit Cloudflare asset allowlist. No build activation or origin gate change. No price, catalogue, register, notification, checkout, private-link storage, admin product editor, service worker or data changes.
+- Verification: local status-motion, My Orders, release, transport/PWA and simulated Cloudflare build regression; live Cloudflare deployment and actual mobile production verification pending. Revert this PR on main to restore the previous UI and build manifest; existing orders remain unchanged. TEST branch remains separate.
+
 ## Unreleased — 2026-12-22 — Phase 16A: customer order centre
 - Redesign the public My orders list, saved-link cards, empty state, order detail hierarchy, truthful next-action guidance, shop call, checked time and mobile layout. Preserve the real registered/confirmed/pickup/dispatched/completed/cancelled states, existing private-token storage and exact backend response contract.
 - Keep last successfully retrieved status during transient connection errors, clearly label stale/offline data, clear the order on explicit unavailable responses, resume on reconnect and retain existing visible-only polling. No new network requests for the saved list.
