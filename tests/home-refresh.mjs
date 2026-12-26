@@ -3,6 +3,15 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('index.html'),css=read('css/home-refresh.css'),scripts=read('js/products.js');
+const mapAnchor=html.match(/<a data-i18n="homeMap" href="([^"]+)" target="_blank" rel="noopener noreferrer"/);
+assert(mapAnchor,'homepage map opens safely in a separate tab');
+const mapUrl=new URL(mapAnchor[1].replaceAll('&amp;','&'));
+assert.equal(mapUrl.origin,'https://www.google.com');
+assert.equal(mapUrl.pathname,'/maps/search/');
+assert.equal(mapUrl.searchParams.get('api'),'1');
+assert.equal(mapUrl.searchParams.get('query'),'Vishwakarma Enterprises, Kajpa, Rafiganj, Aurangabad, Bihar 824122, India');
+assert(!html.includes('maps.app.goo.gl'),'avoid the short-link domain that timed out');
+assert(!html.includes('query=Shiv%20Temple'),'homepage map must search the business rather than a landmark');
 assert.match(html,/images\/shop1\.jpeg/);assert.match(html,/fetchpriority="high"/);
 assert.match(html,/action="products\.html" method="get"/);assert.match(html,/name="q"/);
 assert(!html.includes('1000+'));assert(!html.includes('98%'));assert(!html.includes('home-popular.js'));assert(!html.includes('ve-intro-overlay'));
@@ -31,4 +40,31 @@ const rule={id:'A',mode:'code',code:'PUBLIC',kind:'percent',value:500,active:tru
 const offers=[rule,{...rule,id:'B',code:'HIDDEN',visibility:'unlisted'},{...rule,id:'C',code:'EXPIRED',endAt:'2020-01-01T00:00:00Z'},{...rule,id:'D',code:'INACTIVE',active:false}];
 assert.deepEqual(publicCouponRules(validateOfferDisplay({schemaVersion:1,offers},validateOffers)).map(r=>r.code),['PUBLIC']);
 assert.match(read('js/home-offers.js'),/if\(!c\.offers\|\|!c\.orders\)return/);
-console.log('PASS: real shop photo, search/category entry, live-only discovery, bilingual labels, unsafe image rejection, literal brand text, failed catalogue, public coupon visibility, light homepage, mobile navigation and TEST guards.');
+// Representative images are picked by verified live IDs, not catalogue ordering.
+const candidates=[
+ {id:"P162",category:"plumbing",image:"images/union.jpg",status:"active"},
+ {id:"P020",category:"plumbing",image:"images/pipe-preferred.jpg",status:"active"},
+ {id:"P019",category:"plumbing",image:"images/pipe-alternate.jpg",status:"active"},
+ {id:"P029",category:"plumbing",image:"javascript:alert(1)",status:"active"},
+ {id:"P003",category:"plumbing",image:"images/hidden.jpg",status:"hidden"},
+ {id:"P001",category:"water",image:"images/wrong.jpg",status:"active",featured:true},
+ {id:"P004",category:"plumbing",image:"images/unavailable.jpg",status:"active",availability:"unavailable"},
+ {id:"P005",category:"plumbing",image:"images/pipe-preferred.jpg",status:"active"}
+];
+ctx.candidates=candidates;
+assert.deepEqual(Array.from(vm.runInContext('categoryPhotoCandidates("plumbing",candidates)',ctx)),["images/pipe-preferred.jpg","images/pipe-alternate.jpg","images/union.jpg"]);
+assert.deepEqual(Array.from(vm.runInContext('categoryPhotoCandidates("plumbing",candidates.filter(p=>p.id!=="P020"))',ctx)),["images/pipe-alternate.jpg","images/union.jpg","images/pipe-preferred.jpg"]);
+assert.equal(vm.runInContext('categoryPhotoCandidates("plumbing",candidates.filter(p=>p.status==="hidden")).length',ctx),0);
+const photoEvents={};
+const photoNode={addEventListener(k,fn){photoEvents[k]=fn;},remove(){this.removed=true;}};
+const photoCard={append(img){this.img=img;}};
+ctx.photoCard=photoCard;
+document.createElement=()=>photoNode;
+vm.runInContext('appendCategoryPhoto(photoCard,categoryPhotoCandidates("plumbing",candidates))',ctx);
+assert.equal(photoCard.img.src,"images/pipe-preferred.jpg");
+photoEvents.error();assert.equal(photoCard.img.src,"images/pipe-alternate.jpg");
+photoEvents.error();assert.equal(photoCard.img.src,"images/union.jpg");
+photoEvents.error();assert.equal(photoCard.img.removed,true);
+document.createElement=t=>new El(t);
+assert.match(css,/ve-orbit-light/);assert.match(css,/ve-photo-shine/);assert.match(css,/--ve-stagger/);
+console.log('PASS: curated category selection, bounded image fallback, real shop photo, search/category entry, live-only discovery, bilingual labels, unsafe image rejection, literal brand text, failed catalogue, public coupon visibility, light homepage, mobile navigation and TEST guards.');

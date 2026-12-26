@@ -205,6 +205,30 @@ document.addEventListener("DOMContentLoaded",()=>{document.querySelector(".hero-
 document.addEventListener("languageChanged",()=>{buildFilters();renderFeatured();renderCatalogue();if(productData.length)renderSprint3();renderHomeDiscovery()});
 
 
+// Visually reviewed category representatives, ordered by image clarity and relevance.
+// IDs are only preferences: every candidate must still exist, be visible and belong to the current category.
+const homeCategoryPhotoPreferences=Object.freeze({
+  plumbing:["P020","P019","P029","P003"],
+  water:["P087","P095","P076","P093"],
+  pumps:["P177","P179","P178","P180"],
+  bathroom:["P170","P171","P172","P164"],
+  valves:["P114","P121","P163","P129"]
+});
+function categoryPhotoCandidates(id,items){
+  const visible=items.filter(p=>p.category===id&&p.status!=="hidden"&&p.availability!=="unavailable");
+  const preferred=(homeCategoryPhotoPreferences[id]||[]).map(wanted=>visible.find(p=>p.id===wanted)).filter(Boolean);
+  const others=[...visible].sort((a,b)=>Number(Boolean(b.featured))-Number(Boolean(a.featured)));
+  const images=[...new Set([...preferred,...others].map(p=>safeProductImage(p.image)).filter(src=>src!=="images/product-placeholder.svg"))];
+  return images.slice(0,4); // bounded fallback: never load every product image in a category
+}
+function appendCategoryPhoto(card,images){
+  if(!images.length)return;
+  const img=document.createElement("img");img.alt="";img.loading="lazy";img.decoding="async";img.width=180;img.height=120;
+  let index=0;
+  img.addEventListener("error",()=>{index++;if(index<images.length)img.src=images[index];else img.remove();});
+  card.append(img);img.src=images[index];
+}
+
 // Homepage reads the same validated catalogue; no second fetch or sample products.
 function renderHomeDiscovery(){
   const target=document.getElementById("ve-home-categories");if(!target)return;
@@ -212,10 +236,10 @@ function renderHomeDiscovery(){
   const categories=categoryIds.filter(id=>productData.some(p=>p.category===id&&! (p.status==="hidden")));
   if(!categories.length){const p=document.createElement("p");p.textContent=catalogueLoadFailed?productCopy[lang].catalogueUnavailable:catalogueLoading?productCopy[lang].loading:productCopy[lang].empty;target.append(p);}
   for(const id of categories){
-    const items=productData.filter(p=>p.category===id),image=items.map(p=>safeProductImage(p.image)).find(src=>src!=="images/product-placeholder.svg");
-    const a=document.createElement("a");a.className="ve-category";a.href="products.html?category="+encodeURIComponent(id);
-    if(image){const img=document.createElement("img");img.src=image;img.alt="";img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>img.remove(),{once:true});a.append(img);}
-    const label=document.createElement("span");label.textContent=categoryCopy[lang][id];a.append(label);target.append(a);
+    const items=productData.filter(p=>p.category===id);
+    const a=document.createElement("a");a.className="ve-category";a.dataset.category=id;a.href="products.html?category="+encodeURIComponent(id);
+    appendCategoryPhoto(a,categoryPhotoCandidates(id,items));
+    const label=document.createElement("span");label.className="ve-category-label";label.textContent=categoryCopy[lang][id];a.append(label);target.append(a);
   }
   const host=document.getElementById("ve-home-brands"),list=document.getElementById("ve-home-brand-list");if(!host||!list)return;
   list.replaceChildren();const brands=[...new Set(productData.map(p=>String(p.brand||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
