@@ -5,9 +5,10 @@ import vm from "node:vm";
 const configSource = fs.readFileSync(new URL("../js/intro-config.js", import.meta.url), "utf8");
 const source = fs.readFileSync(new URL("../js/intro.js", import.meta.url), "utf8");
 const html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
-assert.match(html, /<script defer src="js\/intro-config\.js\?v=phase13c1"><\/script><script defer src="js\/intro\.js\?v=phase13c1"><\/script>/);
+assert(!html.includes("js/intro.js"),"homepage must not auto-launch the intro");
+assert.match(html,/href="intro\/vishwakarma_enterprises_4k_intro_showcase\.html"/);
 assert.doesNotMatch(html, /classList\.add\("ve-intro-pending"\)/, "failed scripts must never pre-hide the shop");
-assert.match(html, /<iframe id="ve-intro-frame"[^>]*><\/iframe>/);
+assert(!html.includes("ve-intro-overlay"));
 assert.doesNotMatch(html, /<iframe id="ve-intro-frame"[^>]*\ssrc=/, "no animation fetch before policy decision");
 
 function run({width=1366,coarse=false,reduced=false,connection={},storage=new Map(),storageDenied=false,enabled=true,noMatchMedia=false,missing=false}={}) {
