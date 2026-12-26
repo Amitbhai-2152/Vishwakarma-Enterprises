@@ -202,7 +202,11 @@ function trackingOrderStatus(tables,order,now){
     confirmed:status==='UNCONFIRMED'||status==='CANCELLED'?null:{itemsPaise:items,deliveryPaise:delivery,totalPaise:total}};
 }
 function trackingLookup(request,tables,now){
-  const hash=trackingHash(request.token),a=tables.access;
+  return trackingLookupHash(trackingHash(request.token),tables,now);
+}
+function trackingLookupHash(hash,tables,now){
+  if(!trackingHex(hash,64))trackingFail('DENIED');
+  const a=tables.access;
   const row=trackingSingle(a,2,hash,TRACKING_LIMIT.access);
   if(row===null)trackingFail('DENIED');
   const entry=trackingAccessRow(tables,row);

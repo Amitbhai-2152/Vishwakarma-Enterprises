@@ -1,4 +1,4 @@
-import {createOrderPilot} from './order-push-pilot.js?v=17b1';
+import {createOrderPilot} from './order-push-pilot.js?v=17c1';
 import {showOrderScene,clearOrderScene} from './order-scenes.js?v=16c1';
 import {createTrackingStore,createTransport,validToken,trackingLink,savedListLink} from './tracking-client.js';
 const $=id=>document.getElementById(id);
@@ -168,7 +168,7 @@ function render(){
  }
  const o=record.order;
  const offline=navigator.onLine===false;
- orderPilot.update(token,!stale&&!offline&&!['COMPLETED','CANCELLED'].includes(o.status));
+ orderPilot.update(token,!stale&&!offline);
  $('staleNotice').hidden=!stale&&!offline;
  text('staleNotice',t(offline?'offline':'stale'));
  text('checkedAt',busy?t('checking'):lastCheck?t('lastChecked')+' · '+formatDate(new Date(lastCheck).toISOString()):'');
