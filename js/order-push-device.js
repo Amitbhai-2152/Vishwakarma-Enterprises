@@ -48,7 +48,7 @@ const ORDER_DEVICE_LIVE=false;
      if(!p.optedIn)await p.optIn();
      for(let i=0;i<25&&!expired;i++){
       if(Notification.permission==='granted'&&sdk.Notifications.permission&&p.optedIn&&p.token&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(p.id)){
-       deliver('DEVICE',p.id);stop();status.textContent='मेरे ऑर्डर पर लौटें और सूचना में आया कोड डालें। / Return to My Orders and enter the notification code.';return;
+       deliver('DEVICE',p.id);stop();status.textContent='सत्यापन सूचना पर टैप करें। / Tap the verification notification.';const back=document.getElementById('returnOrder');if(back){back.hidden=false;back.onclick=()=>window.close();}setTimeout(()=>{try{window.close();}catch{}},800);return;
       }
       await new Promise(r=>setTimeout(r,500));
      }

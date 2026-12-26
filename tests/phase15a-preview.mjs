@@ -8,7 +8,7 @@ const base = join(dirname(fileURLToPath(import.meta.url)), '..');
 const fixture = mkdtempSync(join(tmpdir(),'ve-preview-'));
 try {
   for (const path of ['js','css','data','intro','push','images','vendor']) cpSync(join(base,path),join(fixture,path),{recursive:true});
-  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
+  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
   // Fixture-only stand-ins for assets not present in a text-only audit checkout.
   for (const name of ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
     const file=join(fixture,'images',name);
@@ -65,6 +65,18 @@ try {
   assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=false/);
   assert.equal(run({...live,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'25d16bf7-106c-49c4-a728-ea011b943504'}).status,0);
   assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=true/);
+  const {verifyTap}=await import(new URL('file://'+join(out,'js/order-push-verify.js')).href);
+  const id='b1111111-2222-4333-8444-555555555555',ticket='a'.repeat(64),proof='b'.repeat(64),key='ve-order-push-ticket:'+id;
+  const page={origin,pathname:'/order-notification-verify.html',search:'',hash:'#'+id+':'+proof};
+  const records=new Map([[key,JSON.stringify({ticket,expires:Date.now()+100000})]]);
+  const storage={getItem:k=>records.get(k)||null,removeItem:k=>records.delete(k)};
+  let calls=0,cleared=false;
+  const fetcher=async (url,opts)=>{calls++;assert.equal(cleared,true);const body=JSON.parse(opts.body);assert.deepEqual(body,{version:1,mode:'PRODUCTION',action:'push_confirm_tap',challengeId:id,browserTicket:ticket,tapProof:proof});assert.equal(opts.referrerPolicy,'no-referrer');return {ok:true,json:async()=>({ok:true,version:1,mode:'PRODUCTION',state:'ACTIVE'})};};
+  const opts={page,storage,fetcher,clearFragment:()=>{cleared=true;},wait:async()=>{}};
+  assert.equal(await verifyTap({...opts,page:{...page,origin:'https://example.com'}}),'UNAVAILABLE');assert.equal(calls,0);
+  assert.equal(await verifyTap(opts),'ACTIVE');assert.equal(calls,1);assert(!records.has(key));
+  assert.equal(await verifyTap(opts),'UNAVAILABLE');assert.equal(calls,1);
+  records.set(key,JSON.stringify({ticket,expires:Date.now()-1000}));assert.equal(await verifyTap(opts),'UNAVAILABLE');assert.equal(calls,1);
   assert.equal(run().status,0);
   assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=false/);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);

@@ -13,6 +13,7 @@ const excluded=new Set([
 ]);
 export const validTrackingEndpoint=v=>typeof v==='string'&&/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{30,200}\/exec$/.test(v)&&!excluded.has(v);
 export function productionPage(page=location,kind){
+  if(kind==='tap')return host==='https://vishwakarma-enterprises.navodaya2152.workers.dev'&&page?.origin===host&&page.pathname==='/order-notification-verify.html'&&page.search==='';
   if(page?.origin!==host)return false;
   if(kind==='site')return [root,root+'index.html',root+'products.html',root+'product.html'].includes(page.pathname);
   if(page.search!=='')return false;

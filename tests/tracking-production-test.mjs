@@ -297,3 +297,34 @@ function verifyDevice(f,o,d){
  throws(()=>f.ctx.orderPushReserveLimit(f.now()),'fourth within rolling window denied');
 }
 console.log('PASS: '+checks+' assertions total, including customer consent, exact-recipient delivery, no historical sends, stable retry UUID, stop and rate safeguards.');
+
+function tapRequest(f,o,d){
+ const pending=push(f,'push_begin',o.token,{subscriptionId:d});
+ const notification=f.pushes.at(-1).payload;
+ const url=new URL(notification.url),[challengeId,tapProof]=url.hash.slice(1).split(':');
+ equal(url.pathname,'/order-notification-verify.html');equal(pending.challengeId,challengeId);
+ yes(/^[a-f0-9]{64}$/.test(tapProof));yes(/^[a-f0-9]{64}$/.test(pending.browserTicket));yes(tapProof!==pending.browserTicket);
+ yes(!JSON.stringify(notification).includes(pending.browserTicket));privacy(notification);
+ yes(!JSON.stringify(pending).includes(tapProof));yes(!JSON.stringify(notification).includes(o.ref));
+ return {version:1,mode:'PRODUCTION',action:'push_confirm_tap',challengeId,browserTicket:pending.browserTicket,tapProof};
+}
+{
+ const f=customerFixture();enable(f);const a=tapRequest(f,A,device),b=tapRequest(f,B,other);
+ equal(f.call({...a,browserTicket:b.browserTicket}),denied,'wrong browser');equal(f.call({...a,tapProof:b.tapProof}),denied,'wrong notification');
+ equal(f.call({...a,token:A.token}),denied,'strict request schema');
+ equal(f.call({...a,mode:'TEST'}),denied);equal(f.call(a).state,'ACTIVE');equal(f.call(a).state,'ACTIVE','idempotent tap');
+ equal(push(f,'push_status',B.token).state,'PENDING');equal(f.call(b).state,'ACTIVE');
+ equal(f.pushes.length,2,'no additional sends');
+ equal(push(f,'push_stop',A.token).state,'STOPPED');equal(f.call(a),denied,'stopped proof cannot reactivate');
+}
+{
+ const f=customerFixture();enable(f);const a=tapRequest(f,A,device);f.advance(300001);f.clearRate();equal(f.call(a),denied,'expired proof');
+ const next=tapRequest(f,A,device);yes(next.challengeId!==a.challengeId);equal(f.call(a),denied,'old generation');equal(f.call(next).state,'ACTIVE');
+}
+{
+ const f=customerFixture();enable(f);const a=tapRequest(f,A,device);f.props.delete('ORDER_PUSH_ENROL_ENABLE');equal(f.call(a),denied,'enrollment switch required');
+}
+{
+ const f=customerFixture();enable(f);const a=tapRequest(f,A,device);f.event(A,'CANCELLED',1);equal(f.call(a),denied,'terminal order');
+}
+console.log('PASS: '+checks+' assertions total including two-proof tap, recipient isolation, expiry, stop, replay and kill-switch.');

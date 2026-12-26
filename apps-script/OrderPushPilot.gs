@@ -7,7 +7,9 @@ const ORDER_PUSH_APP='25d16bf7-106c-49c4-a728-ea011b943504'; // existing Cloudfl
 const ORDER_PUSH_SITE='https://vishwakarma-enterprises.navodaya2152.workers.dev/track.html';
 function orderPushUuid(v){return typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v)&&v!=='00000000-0000-0000-0000-000000000000';}
 function orderPushParse(r){
-  if(!r||r.version!==1||r.mode!=='PRODUCTION'||!trackingHex(r.token,64))return null;
+  if(!r||r.version!==1||r.mode!=='PRODUCTION')return null;
+  if(r.action==='push_confirm_tap'&&trackingKeys(r,['version','mode','action','challengeId','browserTicket','tapProof'])&&orderPushUuid(r.challengeId)&&trackingHex(r.browserTicket,64)&&trackingHex(r.tapProof,64))return r;
+  if(!trackingHex(r.token,64))return null;
   // An unverified subscription receives only a generic challenge.
   if(['push_stop','push_status'].includes(r.action)&&trackingKeys(r,['version','mode','action','token']))return r;
   if(r.action==='push_begin'&&trackingKeys(r,['version','mode','action','token','subscriptionId'])&&orderPushUuid(r.subscriptionId))return r;
@@ -60,6 +62,26 @@ function orderPushReserveLimit(now){
   p.setProperty('ORDER_PUSH_SEND_WINDOW',JSON.stringify([...times,now]));
 }
 function orderPushReply(state,expiry){return {ok:true,version:1,mode:'PRODUCTION',state,...(state==='PENDING'?{expiresAt:trackingISO(expiry)}:{})};}
+// Separate 256-bit proofs. The browser receives only its order-scoped ticket through
+// authenticated status/begin. The push recipient receives only the tap proof.
+function orderPushProof(key,kind,id,hash,subscription){return orderPushHmac(key,'ve-tap-v1:'+kind+':'+id+':'+hash+':'+subscription);}
+function orderPushPending(v,expires,cfg){
+  const reply=orderPushReply('PENDING',expires);
+  return cfg?{...reply,challengeId:v[4],browserTicket:orderPushProof(cfg.key,'browser',v[4],v[1],v[2])}:reply;
+}
+function orderPushConfirmTap(request,now){
+  const cfg=orderPushConfig();
+  trackingRate({action:'push_confirm',token:request.challengeId},now);
+  const tables=trackingOpen(),s=orderPushTable(tables),row=trackingSingle(s,5,request.challengeId,ORDER_PUSH_MAX);
+  if(row===null)trackingFail('DENIED');
+  const base=s.getRange(row,1,1,2).getValues()[0],old=orderPushRow(s,row,base[0],base[1]),v=old.v.slice();
+  if(!['PENDING','ACTIVE'].includes(v[3])||now>=old.expires||now<old.issued||v[8]>=4||trackingSingle(s,2,v[1],ORDER_PUSH_MAX)!==row||trackingSingle(s,1,v[0],ORDER_PUSH_MAX)!==row)trackingFail('DENIED');
+  if(!trackingSame(request.browserTicket,orderPushProof(cfg.key,'browser',v[4],v[1],v[2])))trackingFail('DENIED');
+  if(!trackingSame(request.tapProof,orderPushProof(cfg.key,'notification',v[4],v[1],v[2])))trackingFail('DENIED');
+  const lookup=trackingLookupHash(v[1],tables,now);if(lookup.order.reference!==v[0]||['COMPLETED','CANCELLED'].includes(lookup.order.status))trackingFail('DENIED');
+  if(v[3]==='ACTIVE')return orderPushReply('ACTIVE');
+  v[3]='ACTIVE';v[5]='';v[9]=trackingISO(now);v[10]=lookup.order.milestones.length-1;orderPushWrite(s,row,v);return orderPushReply('ACTIVE');
+}
 function orderPushPrepare(request,now){
   trackingRate(request,now);const tables=trackingOpen(),hash=trackingHash(request.token),lookup=trackingLookup(request,tables,now),ref=lookup.order.reference;
   const s=orderPushTable(tables),row=trackingSingle(s,2,hash,ORDER_PUSH_MAX),byRef=trackingSingle(s,1,ref,ORDER_PUSH_MAX);
@@ -72,7 +94,7 @@ function orderPushPrepare(request,now){
   }
   if(request.action==='push_status'){
     if(old&&old.v[3]==='ACTIVE')return {reply:orderPushReply('ACTIVE')};
-    if(old&&old.v[3]==='PENDING'&&now<old.expires&&old.v[8]<4)return {reply:orderPushReply('PENDING',old.expires)};
+    if(old&&old.v[3]==='PENDING'&&now<old.expires&&old.v[8]<4){let cfg;try{cfg=orderPushConfig();}catch{}return {reply:orderPushPending(old.v,old.expires,cfg)};}
     orderPushConfig();if(['COMPLETED','CANCELLED'].includes(lookup.order.status))trackingFail('DENIED');return {reply:orderPushReply('INACTIVE')};
   }
   const cfg=orderPushConfig();
@@ -90,7 +112,7 @@ function orderPushPrepare(request,now){
     if(old.v[2]!==request.subscriptionId)trackingFail('DENIED');return {reply:orderPushReply('ACTIVE')};
   }
   if(old&&now<old.expires){
-    if(old.v[3]==='PENDING'&&old.v[2]===request.subscriptionId&&old.v[8]<4)return {reply:orderPushReply('PENDING',old.expires)};
+    if(old.v[3]==='PENDING'&&old.v[2]===request.subscriptionId&&old.v[8]<4)return {reply:orderPushPending(old.v,old.expires,cfg)};
     trackingFail('RETRY');
   }
   orderPushReserveLimit(now);
@@ -98,7 +120,7 @@ function orderPushPrepare(request,now){
   const code=orderPushHmac(cfg.key,'ve-device-code-v1:'+id+':'+hash+':'+request.subscriptionId).slice(0,8),expiry=now+ORDER_PUSH_TTL;
   const v=[ref,hash,request.subscriptionId,'PENDING',id,orderPushDigest(cfg.key,id,code),trackingISO(now),trackingISO(expiry),0,trackingISO(now),lookup.order.milestones.length-1];
   orderPushWrite(s,row===null?s.getLastRow()+1:row,v);
-  return {reply:orderPushReply('PENDING',expiry),send:{cfg,id,code,subscriptionId:request.subscriptionId}};
+  return {reply:orderPushPending(v,expiry,cfg),send:{cfg,id,code,tapProof:orderPushProof(cfg.key,'notification',id,hash,request.subscriptionId),subscriptionId:request.subscriptionId}};
 }
 function orderPushSendChallenge(send){
   // No order reference, tracking token, customer details or subscription aliases leave for OneSignal.
@@ -107,7 +129,7 @@ function orderPushSendChallenge(send){
   const cfg=orderPushConfig();if(cfg.app!==send.cfg.app||!trackingSame(cfg.key,send.cfg.key))trackingFail('CONFIG');
   const current=trackingLocked(()=>{const tables=trackingOpen(),s=orderPushTable(tables),row=trackingSingle(s,5,send.id,ORDER_PUSH_MAX);if(row===null)return false;const base=s.getRange(row,1,1,2).getValues()[0],r=orderPushRow(s,row,base[0],base[1]);return r.v[3]==='PENDING'&&r.v[2]===send.subscriptionId&&Date.now()<r.expires&&trackingLookupHash(r.v[1],tables,Date.now()).order.reference===r.v[0];});
   if(!current)trackingFail('DENIED');
-  const payload={app_id:cfg.app,include_subscription_ids:[send.subscriptionId],target_channel:'push',headings:{en:'Vishwakarma Enterprises — verification'},contents:{en:'Device verification code: '+send.code},url:ORDER_PUSH_SITE,ttl:300,idempotency_key:send.id};
+  const payload={app_id:cfg.app,include_subscription_ids:[send.subscriptionId],target_channel:'push',headings:{en:'Vishwakarma Enterprises — सत्यापन'},contents:{en:'सूचना चालू करने के लिए टैप करें। कोड: '+send.code},url:'https://vishwakarma-enterprises.navodaya2152.workers.dev/order-notification-verify.html#'+send.id+':'+send.tapProof,ttl:300,idempotency_key:send.id};
   let response;try{response=UrlFetchApp.fetch('https://api.onesignal.com/notifications',{method:'post',contentType:'application/json',headers:{Authorization:'Key '+cfg.key},payload:JSON.stringify(payload),muteHttpExceptions:true,followRedirects:false});}catch{trackingFail('RETRY');}
   if(response.getResponseCode()<200||response.getResponseCode()>=300)trackingFail('RETRY');
   let data;try{data=JSON.parse(response.getContentText());}catch{trackingFail('RETRY');}
@@ -116,6 +138,7 @@ function orderPushSendChallenge(send){
 function orderPushHandle(request){
   // Do not hold the existing tracking lock during a provider network operation.
   if(!['push_stop','push_status'].includes(request.action))orderPushConfig(); // disabled requests do not read order data
+  if(request.action==='push_confirm_tap')return trackingLocked(()=>orderPushConfirmTap(request,Date.now()));
   const prepared=trackingLocked(()=>orderPushPrepare(request,Date.now()));
   if(prepared.send)orderPushSendChallenge(prepared.send);
   return prepared.reply;
