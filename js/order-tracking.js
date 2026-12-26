@@ -1,3 +1,4 @@
+import {createOrderPilot} from './order-push-pilot.js?v=17b1';
 import {showOrderScene,clearOrderScene} from './order-scenes.js?v=16c1';
 import {createTrackingStore,createTransport,validToken,trackingLink,savedListLink} from './tracking-client.js';
 const $=id=>document.getElementById(id);
@@ -8,6 +9,7 @@ let routeRevision=0;
 // Lookup remains available even if persistent browser storage is blocked.
 let storage;try{storage=localStorage;}catch{storage={getItem(){throw Error('STORAGE')},setItem(){throw Error('STORAGE')},removeItem(){throw Error('STORAGE')},get length(){return 0;}};}
 const store=enabled?createTrackingStore({storage,transport:createTransport()}):null;
+const orderPilot=enabled?createOrderPilot({transport:createTransport()}):{update(){}};
 const COPY={
  hi:{
  location:'कजपा, औरंगाबाद · बिहार',heading:'मेरे ऑर्डर',subheading:'अपने ऑर्डर की जानकारी आसानी से देखें।',myOrders:'मेरे ऑर्डर',
@@ -158,14 +160,15 @@ function render(){
  const listMode=!token;
  $('savedOpen').hidden=listMode;
  $('saved-page').hidden=!listMode;$('problem').hidden=listMode||!!record;$('workspace').hidden=listMode||!record;
- if(listMode){clearOrderScene();lastVisualState='';renderSaved();return;}
+ if(listMode){orderPilot.update('',false);clearOrderScene();lastVisualState='';renderSaved();return;}
  if(!record){
-  clearOrderScene();lastVisualState='';
+  orderPilot.update('',false);clearOrderScene();lastVisualState='';
   const p=problem.toLowerCase();text('problemIcon',problem==='LOADING'?'…':problem==='ERROR'?'↻':'!');text('problemTitle',t(p+'Title'));text('problemMessage',t(p+'Text'));
   $('problem').setAttribute('aria-busy',String(busy));$('retry').hidden=problem!=='ERROR';$('problemReset').hidden=false;text('announce',t(p+'Title'));return;
  }
  const o=record.order;
  const offline=navigator.onLine===false;
+ orderPilot.update(token,!stale&&!offline&&!['COMPLETED','CANCELLED'].includes(o.status));
  $('staleNotice').hidden=!stale&&!offline;
  text('staleNotice',t(offline?'offline':'stale'));
  text('checkedAt',busy?t('checking'):lastCheck?t('lastChecked')+' · '+formatDate(new Date(lastCheck).toISOString()):'');

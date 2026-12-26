@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {createOrderPilot} from '../js/order-push-pilot.js';
+const token='a'.repeat(64),second='b'.repeat(64),origin='https://vishwakarma-enterprises.navodaya2152.workers.dev';
+const ids=['orderPushPilot','orderPushTitle','orderPushIntro','orderPushBegin','orderPushForm','orderPushCode','orderPushCodeLabel','orderPushConfirm','orderPushStop','orderPushMessage'];
+const fixture=({host=origin,disabled=false}={})=>{
+ const n=Object.fromEntries(ids.map(id=>[id,{hidden:true,value:''}]));
+ const doc={documentElement:{lang:'hi'},getElementById:id=>n[id]},calls=[];let state='INACTIVE',pending;
+ const transport=async body=>{calls.push(body);if(disabled)return {ok:false,mode:'PRODUCTION',version:1,code:'UNAVAILABLE'};
+  if(body.action==='push_begin')state='PENDING';if(body.action==='push_confirm')state='ACTIVE';if(body.action==='push_stop')state='STOPPED';
+  if(pending){await pending;pending=null;}return {ok:true,mode:'PRODUCTION',version:1,state,...(state==='PENDING'?{expiresAt:new Date(Date.now()+300000).toISOString()}: {})};};
+ return {n,doc,calls,controller:createOrderPilot({page:{origin:host,pathname:'/track.html',search:''},doc,transport}),hold:p=>pending=p};
+};
+const settle=()=>new Promise(setImmediate);
+const f=fixture();f.controller.update('',false);assert.equal(f.calls.length,0);f.controller.update(token,true);await settle();assert(!f.n.orderPushPilot.hidden);assert.equal(f.calls.length,1);
+f.controller.update(token,true);assert.equal(f.calls.length,1);
+await f.n.orderPushBegin.onclick();assert(!f.n.orderPushForm.hidden);assert(!f.n.orderPushStop.hidden);assert(f.n.orderPushBegin.hidden);
+f.n.orderPushCode.value='aabbccdd';f.n.orderPushForm.onsubmit({preventDefault(){}});await settle();assert(f.n.orderPushForm.hidden);assert.match(f.n.orderPushMessage.textContent,/सत्यापित/);
+assert(f.calls.every(c=>c.mode==='PRODUCTION'&&c.token===token&&!('subscriptionId' in c)));
+await f.n.orderPushStop.onclick();assert(f.n.orderPushStop.hidden);assert(!f.n.orderPushBegin.hidden);
+f.doc.documentElement.lang='en';f.controller.update(token,true);assert.match(f.n.orderPushMessage.textContent,/off/);
+f.controller.update('',false);assert(f.n.orderPushPilot.hidden);
+const d=fixture({disabled:true});d.controller.update(token,true);await settle();assert(d.n.orderPushPilot.hidden);
+const wrong=fixture({host:'https://vishwakarma-enterprises-test.netlify.app'});wrong.controller.update(token,true);assert.equal(wrong.calls.length,0);
+const stale=fixture();let release;stale.hold(new Promise(r=>release=r));stale.controller.update(token,true);stale.controller.update('',false);release();await settle();assert(stale.n.orderPushPilot.hidden);
+console.log('PASS: only approved production origin, disabled hidden, no saved-list requests, consent controls, no recipient input, stale response protection.');
