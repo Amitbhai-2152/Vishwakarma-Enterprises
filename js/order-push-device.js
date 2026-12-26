@@ -7,6 +7,12 @@ const ORDER_DEVICE_LIVE=false;
  if(!ORDER_DEVICE_LIVE||location.origin!==origin||location.pathname!=='/order-notifications.html'||location.search||!/^[a-f0-9]{32}$/.test(nonce))return;
  if(!window.isSecureContext||!window.Notification||!navigator.serviceWorker){status.textContent='इस ब्राउज़र में सूचना उपलब्ध नहीं / Notifications unavailable in this browser.';return;}
  const key='ve-order-push-handoff:'+nonce;
+ // Return only through the history entry opened by this tab's My Orders.
+ // Never close a window: Android may treat it as the installed app itself.
+ function sameTab(){try{const m=JSON.parse(window.sessionStorage.getItem('ve-order-push-return'));return m?.nonce===nonce&&Number.isSafeInteger(m.expires)&&m.expires>Date.now()&&m.expires<=Date.now()+120000;}catch{return false;}}
+ const inOrderTab=sameTab();
+ function returnToOrder(){if(inOrderTab){try{history.back();return;}catch{}}location.assign(origin+'/track.html');}
+
  let channel=null,allowed=false,expired=false,started=false,deadline=Date.now()+120000;
  let timer,readyTimer;
  try{if(window.BroadcastChannel)channel=new BroadcastChannel('ve-order-push:'+nonce);}catch{}
@@ -32,7 +38,7 @@ const ORDER_DEVICE_LIVE=false;
  connect();readyTimer=setInterval(connect,500);
  btn.onclick=async()=>{
   if(!allowed||expired||Date.now()>=deadline)return;btn.disabled=true;allowed=false;started=true;clearInterval(readyTimer);
-  const fail=()=>{deliver('ERROR');stop();status.textContent='अनुमति नहीं मिली। मेरे ऑर्डर से दोबारा प्रयास करें / Return to My Orders and retry.';};
+  const fail=()=>{deliver('ERROR');stop();status.textContent='अनुमति नहीं मिली। मेरे ऑर्डर से दोबारा प्रयास करें / Return to My Orders and retry.';const back=document.getElementById('returnOrder');if(back){back.hidden=false;back.onclick=returnToOrder;}};
   try{
    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted'){fail();return;}
    if(expired||window.OneSignalDeferred){fail();return;}
@@ -48,7 +54,7 @@ const ORDER_DEVICE_LIVE=false;
      if(!p.optedIn)await p.optIn();
      for(let i=0;i<25&&!expired;i++){
       if(Notification.permission==='granted'&&sdk.Notifications.permission&&p.optedIn&&p.token&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(p.id)){
-       deliver('DEVICE',p.id);stop();status.textContent='सत्यापन सूचना पर टैप करें। / Tap the verification notification.';const back=document.getElementById('returnOrder');if(back){back.hidden=false;back.onclick=()=>window.close();}setTimeout(()=>{try{window.close();}catch{}},800);return;
+       deliver('DEVICE',p.id);stop();status.textContent=inOrderTab?'मेरे ऑर्डर पर लौट रहे हैं… / Returning to My Orders…':'सत्यापन सूचना पर टैप करें या मूल ऑर्डर टैब पर लौटें। / Tap the verification notification or return to the original order tab.';const back=document.getElementById('returnOrder');if(back){back.hidden=false;back.onclick=returnToOrder;}if(inOrderTab)setTimeout(returnToOrder,500);return;
       }
       await new Promise(r=>setTimeout(r,500));
      }
