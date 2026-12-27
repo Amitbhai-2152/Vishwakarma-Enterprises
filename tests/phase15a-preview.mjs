@@ -45,6 +45,17 @@ try {
   assert(!readFileSync(join(fixture,'index.html'),'utf8').includes('data-ve-install-review="true"'));
   assert.equal(readFileSync(join(out,'js/pwa.js'),'utf8'),readFileSync(join(fixture,'js/pwa.js'),'utf8'));
 
+  const orderReview=readFileSync(join(out,'track-review.html'),'utf8');
+  const orderSample=readFileSync(join(out,'js/order-review.js'),'utf8');
+  assert.match(orderReview,/REVIEW ONLY/);assert.match(orderReview,/connect-src 'none'/);
+  assert.match(orderReview,/js\/order-review.js/);assert(!orderReview.includes('js/pwa.js'));
+  assert(!orderReview.includes('href="tel:'));assert(!orderReview.includes('js/order-tracking.js'));
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:orderSample,encoding:'utf8'}).status,0);
+  assert.match(orderSample,/const store=sampleStore;/);assert.match(orderSample,/const orderPilot=samplePilot;/);
+  assert(!/createTransport|createTrackingStore|createOrderPilot|navigator\.clipboard|from '\.\/(?:tracking-client|tracking-config|order-push-pilot)/.test(orderSample));
+  assert.match(orderSample,/const localStorage=\{getItem:k=>memory.get/);
+  assert.match(readFileSync(join(out,'track.html'),'utf8'),/href="track-review.html"/);
+  assert.equal(readFileSync(join(out,'js/order-tracking.js'),'utf8'),readFileSync(join(fixture,'js/order-tracking.js'),'utf8'));
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);
   assert.match(readFileSync(join(out,'_redirects'),'utf8'),/^\/ \/index\.html 302/);
   for(const path of ['private-secret.txt','register-demo.html','apps-script','tests','scripts','sitemap.xml']) assert.equal(existsSync(join(out,path)),false,path);
@@ -58,6 +69,8 @@ try {
   checkMotion();
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  assert(!existsSync(join(out,'track-review.html')));assert(!existsSync(join(out,'js/order-review.js')));
+  assert(!readFileSync(join(out,'track.html'),'utf8').includes('track-review.html'));
   const liveHome=readFileSync(join(out,'index.html'),'utf8');
   assert(!liveHome.includes('data-ve-install-review="true"'),'visual-only sample never ships to live output');
   assert.match(liveHome,/<div id="ve-app" class="ve-app-entry ve-install-promo ve-wrap" hidden>/);

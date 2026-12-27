@@ -2,6 +2,12 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-27 — Phase 22A: refined My Orders
+- Scope the modern wine/ivory storefront styling to My Orders: compact header, status-specific artwork and colours, finite entrance/tap animations, real milestone segments, current-step highlight, shorter Hindi/English copy, saved-order cards and empty-state shopping/guide actions. Keep one-column mobile layout and shared five-tab navigation. Reserve a stable illustration footprint during image decode and honour reduced motion.
+- Keep tracking transport, validated order state, retry/refresh intervals, private link storage, notification consent, order totals and data unchanged. Move the existing notification card ahead of private link controls. Release marker 2026.12.27-22a.1.
+- Cloudflare generates a separate fictional review page and local in-memory renderer only in REVIEW builds. It uses the production view logic with no live transport, no browser storage, no permission/call/clipboard actions, strict connect-src none, and seven example states plus an empty list. The live build contains neither review file nor preview link. No real orders or customer data.
+- Verification: order-centre (delivery, pickup, cancellation segments, stale and invalid states), finite local animation tests, navigation, release checks and review/live build isolation. Hosted preview/mobile testing still pending. Rollback: revert PR and redeploy; no migration or external data changes.
+
 ## Unreleased — 2026-12-27 — Phase 21B: consistent mobile app navigation
 - Reuse the homepage's five icons and wine/cream palette on the public home, catalogue, product detail, shopping list, My Orders, complaint, guide and four policy pages. Static same-origin links, Hindi/English labels following the existing page language, active section, keyboard focus, reduced-motion tap feedback, safe-area padding; desktop and print retain their prior layout.
 - Reserve room for the floating list button, checkout jump, tracking toast and guide lesson controls. Keep the offline fallback and temporary notification setup/verification pages unchanged to avoid disrupting recovery or consent. No data, order, admin, backend, TEST branch or deployment configuration changes. Release marker 2026.12.27-21b.1.
