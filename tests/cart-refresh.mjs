@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const html=read('cart.html'),css=read('css/cart-refresh.css'),bill=read('js/bill.js');
 assert.match(html,/cart-refresh\.css\?v=23a3/);
-assert.match(html,/js\/bill\.js\?v=23a3/);
+assert.match(html,/js\/bill\.js\?v=24e1/);
 assert.match(html,/preload" href="fonts\/eczar-bold.woff"/);
 assert.match(css,/@media screen\{/);
 assert.match(css,/font:500 17px\/1\.65/);

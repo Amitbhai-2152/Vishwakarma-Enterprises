@@ -97,11 +97,17 @@ function doPost(event){
     if(typeof raw!=='string'||raw.length>REG_LIMITS.body)throw registerError('BAD_REQUEST');
     let body;try{body=JSON.parse(raw);}catch{throw registerError('BAD_REQUEST');}
     if(body?.bridge==='restrictions')return rstBridge(body);
-    const request=cleanRegistration(body);
-    const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(request));
+    const staff=['staff-price-prod','staff-price-prod-probe'].includes(body?.bridge)?staffPriceAuthorize(body,Date.now()):null;
+    if(staff?.probe){registerSheet();return result({ok:true,service:'staff-price-prod',version:1});}
+    const request=staff?staff.request:cleanRegistration(body);
+    const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(staff?{source:'STAFF_PRODUCTION',...staff}:request));
+    const verify=(published,deliverySettings,now)=>staff?
+      staffPriceVerify(staff,published.products,published.controls.offers?published.rules:[],now,deliverySettings,published.controls.minDelivery*100):
+      verifyRegistration(request,published.products,published.rules,now,deliverySettings,published.controls.minDelivery*100);
     // A lost response can be retried even after MRP changes; only the exact
     // previously committed request can receive its existing acknowledgement.
     const already=withRegisterLock(()=>{
+      if(staff)staffPriceAuthorize(body,Date.now());
       const sheet=registerSheet();
       const now=Date.now(),decision=registerDecision(readIndex(sheet),request,keyHash,payloadHash,now,getHighWater());
       if(!decision.existing)rstOrderCheck(request.contact.mobile,now);
@@ -110,14 +116,15 @@ function doPost(event){
     if(already)return result(publicAck(request));
     const published=loadPublishedData();
     const deliverySettings=loadDeliverySettings(request.estimate.delivery.method);
-    verifyRegistration(request,published.products,published.rules,Date.now(),deliverySettings,published.controls.minDelivery*100);
+    verify(published,deliverySettings,Date.now());
     return withRegisterLock(()=>{
       const sheet=registerSheet(),now=Date.now();
+      if(staff)staffPriceAuthorize(body,now);
       const decision=registerDecision(readIndex(sheet),request,keyHash,payloadHash,now,getHighWater());
       if(!decision.existing){
         rstOrderCheck(request.contact.mobile,now);
         // Revalidate time-limited promotions after waiting for the lock.
-        const record=verifyRegistration(request,published.products,published.rules,now,deliverySettings,published.controls.minDelivery*100);
+        const record=verify(published,deliverySettings,now);
         const issue=storeOrderIssue(published.controls,record.estimate.items,record.estimate.delivery.method,record.estimate.netItemsPaise);if(issue)throw registerError(issue);
         const row=makeRegisterRow(record,decision.sequence,keyHash,payloadHash,now);
         const next=sheet.getLastRow()+1;
@@ -135,7 +142,7 @@ function doPost(event){
       return result(publicAck(request));
     });
   }catch(err){
-    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','DELIVERY_CHANGED','PIN_MISMATCH','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE'];
+    const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','DELIVERY_CHANGED','PIN_MISMATCH','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE','STAFF_DENIED','STAFF_INCOMPLETE'];
     return result({ok:false,version:REGISTER_VERSION,code:allowed.includes(err?.code)?err.code:'REGISTER_UNAVAILABLE'});
   }
 }
