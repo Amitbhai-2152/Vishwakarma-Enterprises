@@ -1,8 +1,10 @@
+/* Locally packaged Eczar Bold, SIL OFL 1.1; full notice in fonts/eczar-OFL.txt. */
+@font-face{font-family:"VE Eczar";src:url("../fonts/eczar-bold.woff") format("woff");font-weight:700;font-style:normal;font-display:swap}
 /* Phase 22A — storefront-aligned order centre. Scoped to track.html. */
-.ve-orders{--ink:#35262c;--muted:#695961;--navy:#572337;--blue:#79283b;--line:#e6d9cc;--paper:#faf5ee;--shadow:0 8px 24px #462b2510;--radius:20px;--order-gold:#e6b56f;background:radial-gradient(ellipse at 10% 0,#f6e5d4,transparent 460px),var(--paper)}
+.ve-orders{--ink:#302028;--muted:#574650;--navy:#542038;--blue:#74253b;--line:#e0cbbb;--paper:#fbf4e9;--shadow:0 10px 25px #542b2514;--radius:22px;--order-gold:#e6b56f;--font:"Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif;font:500 17px/1.65 var(--font);background:radial-gradient(ellipse at 10% 0,#f1d8bb,transparent 520px),var(--paper)}
 .ve-orders .shell{width:min(1100px,calc(100% - 44px))}
 .ve-orders .topbar{border-color:#eadbcd;background:#fffdf9;box-shadow:0 2px 14px #4825320b}
-.ve-orders .brand strong{color:#522237}.ve-orders .brand span{color:#75636b}
+.ve-orders .brand strong{color:#4f2034;font-size:17px;font-weight:780}.ve-orders .brand span{color:#594650;font-size:14px;font-weight:550}
 .ve-orders .header-inner{min-height:72px}
 .ve-orders .language,.ve-orders .outline,.ve-orders .icon-btn{border-color:#e0c9bf;color:#79283b;background:#fffdf9}
 .ve-orders .language span{color:#79283b}
@@ -11,23 +13,23 @@
 .ve-orders .intro{padding:7px 0 24px;gap:12px}
 .ve-orders .intro h1{color:#461724;font-size:clamp(30px,4vw,42px);letter-spacing:-.035em}
 .ve-orders .intro p{margin-top:4px;line-height:1.5}
-.ve-orders .btn.primary{background:linear-gradient(125deg,#542038,#842e45);border-color:#6f293c;box-shadow:0 5px 13px #67293424}
+.ve-orders .btn.primary{background:linear-gradient(125deg,#532039,#8a3048);border-color:#6f293c;box-shadow:0 5px 13px #67293424}
 .ve-orders .workspace{grid-template-columns:minmax(0,1.52fr) minmax(300px,1fr);gap:20px}
 .ve-orders .main-col,.ve-orders .side-col{gap:16px}
-.ve-orders .panel,.ve-orders .next-action{background:#fffdfb;border-color:var(--line);box-shadow:var(--shadow);border-radius:20px}
+.ve-orders .panel,.ve-orders .next-action{background:#fffefa;border-color:var(--line);box-shadow:var(--shadow);border-radius:22px}
 .ve-orders .panel h2,.ve-orders .next-action h2{color:#542038}
-.ve-orders .status-card{--tone:#185b43;--tone2:#123b35;--tint:#d6f6dd;border-radius:24px;padding:25px 27px;box-shadow:0 12px 27px #37242c20}
-.ve-orders .status-card[data-tone=amber]{--tone:#81500d;--tone2:#513217;--tint:#fff0c4}
-.ve-orders .status-card[data-tone=blue]{--tone:#215d8a;--tone2:#17354f;--tint:#dcefff}
-.ve-orders .status-card[data-tone=violet]{--tone:#6c466f;--tone2:#402f55;--tint:#f4e4fa}
-.ve-orders .status-card[data-tone=red]{--tone:#933c42;--tone2:#532439;--tint:#ffe3df}
+.ve-orders .status-card{--tone:#205c43;--tone2:#103a2c;--tint:#ddf8e4;border-radius:24px;padding:25px 27px;box-shadow:0 12px 27px #37242c20}
+.ve-orders .status-card[data-tone=amber]{--tone:#895113;--tone2:#503018;--tint:#fff1ce}
+.ve-orders .status-card[data-tone=blue]{--tone:#235b83;--tone2:#182f51;--tint:#e4f2ff}
+.ve-orders .status-card[data-tone=violet]{--tone:#71416d;--tone2:#3e254b;--tint:#f9e8fd}
+.ve-orders .status-card[data-tone=red]{--tone:#8f3540;--tone2:#4f1e32;--tint:#ffe7e2}
 .ve-orders .status-card:before{width:340px;height:340px;top:-150px;right:-110px;background:radial-gradient(circle,#ffffff26,transparent 70%);}
 .ve-orders .status-top{margin-bottom:16px}
 .ve-orders .status-icon{width:54px;height:54px;border-radius:17px}
 .ve-orders .status-icon svg{width:31px;height:31px}
 .ve-orders .status-pill{align-self:center;padding:7px 12px;border-color:#ffffff59;background:#ffffff19;color:white}
 .ve-orders .hero-copy h2{font-size:clamp(27px,3.7vw,37px);line-height:1.3}
-.ve-orders .hero-label{font-size:13px;color:var(--tint);letter-spacing:.015em}
+.ve-orders .hero-label{font-size:15px;color:var(--tint);letter-spacing:.015em}
 .ve-orders .hero-copy p:last-child{margin-top:8px;line-height:1.55}
 .ve-orders .hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(125px,39%);gap:9px}
 .ve-orders .order-scene{width:100%;max-width:240px;justify-self:center;margin:0}
@@ -53,9 +55,9 @@
 .ve-orders .step.current h3{font-weight:800}
 .ve-orders .step.current>div{background:#faf4ec;border:1px solid #f0e1d1;border-radius:11px;padding:8px 10px;margin-top:-5px}
 .ve-orders .step.cancel .step-dot{background:#a3444a;color:white;border-color:#a3444a}
-.ve-orders .step.pending h3,.ve-orders .step.pending p,.ve-orders .step p,.ve-orders .step time{color:#695961}
+.ve-orders .step.pending h3,.ve-orders .step.pending p,.ve-orders .step p,.ve-orders .step time{color:#574650}
 .ve-orders .reference-box{background:#f9f1e8;border-color:#e9d8c6}
-.ve-orders .reference-row strong{color:#572337}.ve-orders dt,.ve-orders .hint{color:#695961}
+.ve-orders .reference-row strong{color:#572337}.ve-orders dt,.ve-orders .hint{color:#574650}
 .ve-orders .total{background:#edf6ed;border-color:#cee2d0}
 .ve-orders .mini-icon{background:#f6e6d4;color:#7c4c27}
 .ve-orders .order-push-pilot{border-color:#dfc3a7;background:linear-gradient(150deg,#fffdfb,#fff6e8)}
@@ -65,7 +67,7 @@
 .ve-orders .saved-grid{margin-top:0;gap:14px}
 .ve-orders .saved-card{padding:19px;border-color:var(--line);box-shadow:var(--shadow);position:relative;overflow:hidden;gap:10px}
 .ve-orders .saved-card:first-child{border-color:#dcbf9e}
-.ve-orders .saved-kicker{color:#78686b}
+.ve-orders .saved-kicker{color:#614e58}
 .ve-orders .recent-badge{background:#f6ead6;color:#785027}
 .ve-orders .saved-state{background:#f7f0e7;color:#685344}
 .ve-orders .saved-state[data-state=pending],.ve-orders .saved-state[data-state=expired]{background:#fff1d6;color:#79531e}
@@ -73,7 +75,7 @@
 .ve-orders .empty-icon{background:#f5e6d4;color:#80512c;border:1px solid #ead5bc;box-shadow:0 6px 15px #79502a10}
 .ve-orders .empty-panel{margin-inline:auto}
 .ve-orders .empty-actions{align-items:stretch}
-.ve-orders .footer{border-color:var(--line);color:#76656b}
+.ve-orders .footer{border-color:var(--line);color:#594650}
 .ve-orders .toast{background:#542038;z-index:1002}
 .ve-orders .preview-note{margin:0 0 14px;padding:12px 15px;border:1px solid #d9ba86;border-radius:14px;background:#fff3d7;color:#684619}
 .ve-orders .preview-note p{font-size:13px;margin-top:4px}
@@ -100,8 +102,8 @@
 }
 @media(max-width:440px){
  .ve-orders .header-inner{min-height:65px}
- .ve-orders .intro h1{font-size:30px}
- .ve-orders .intro p{font-size:14px}
+ .ve-orders .intro h1{font-size:35px}
+ .ve-orders .intro p{font-size:16px}
  .ve-orders .intro .btn{padding:9px;max-width:114px}
  .ve-orders .status-card{padding:18px 16px}
  .ve-orders .status-top{margin-bottom:13px}
@@ -109,8 +111,8 @@
  .ve-orders .status-icon svg{width:28px;height:28px}
  .ve-orders .hero-story:has(.order-scene:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(84px,35%);gap:8px}
  .ve-orders .hero-copy{order:0}
- .ve-orders .hero-copy h2{font-size:clamp(22px,6vw,27px)}
- .ve-orders .hero-copy p:last-child{font-size:14px}
+ .ve-orders .hero-copy h2{font-size:clamp(27px,7vw,32px)}
+ .ve-orders .hero-copy p:last-child{font-size:16px}
  .ve-orders .hero-footer{margin-top:14px;gap:10px}
  .ve-orders .panel{padding:17px}
  .ve-orders .saved-empty .empty-actions{width:100%;display:grid;grid-template-columns:1fr}
@@ -142,3 +144,80 @@
  .ve-orders .hero-story{grid-template-columns:minmax(0,1fr)}
  .ve-orders #orderScene{width:140px;justify-self:center}
 }
+
+/* Readable Hindi-first hierarchy; display font is used only for section titles. */
+.ve-orders h1,.ve-orders h2,.ve-orders .saved-empty h3{font-family:"VE Eczar","Noto Sans Devanagari","Nirmala UI",system-ui,sans-serif;font-weight:700;letter-spacing:normal;line-height:1.4}
+.ve-orders .intro h1{font-size:clamp(35px,4.4vw,46px);color:#4b1b30}
+.ve-orders .intro p,.ve-orders .saved-heading p,.ve-orders .next-action p,.ve-orders .save p,.ve-orders .help p,.ve-orders .order-push-pilot p{font-size:16px;font-weight:500;line-height:1.65;color:var(--muted)}
+.ve-orders .hero-copy h2{font-size:clamp(30px,4vw,40px);line-height:1.35;letter-spacing:normal}
+.ve-orders .hero-copy p:last-child{font-size:17px;font-weight:500;color:#fff9f2;line-height:1.65}
+.ve-orders .hero-label,.ve-orders .status-pill{font-size:15px;font-weight:700}
+.ve-orders .hero-footer div span,.ve-orders .hero-footer .checked-label{font-size:14px;font-weight:550;color:#fff7eb;line-height:1.5}
+.ve-orders .hero-footer div strong{font-size:15px;font-weight:700}
+.ve-orders .panel h2,.ve-orders .next-action h2,.ve-orders .saved-heading h2{font-size:clamp(23px,2.6vw,26px);color:#542038}
+.ve-orders .step h3{font-size:19px;font-weight:750;line-height:1.45}
+.ve-orders .step p{font-size:16px;font-weight:500;line-height:1.55}
+.ve-orders .step time,.ve-orders .saved-date{font-size:14px;font-weight:550;color:var(--muted);line-height:1.5}
+.ve-orders .step.current>div{background:#fff4e3;border-color:#e6c9a3}
+.ve-orders .step.pending h3{font-weight:650}
+.ve-orders .journey-meter{gap:6px;margin-bottom:24px}
+.ve-orders .journey-segment{height:9px;background:#e6d8ca}
+.ve-orders .journey-segment[data-state=done]{background:#377e60}
+.ve-orders .journey-segment[data-state=current]{background:#94632a}
+.ve-orders .workspace[data-status=CONFIRMED] .journey-segment[data-state=current],.ve-orders .workspace[data-status=COMPLETED] .journey-segment[data-state=current]{background:#377e60}
+.ve-orders .workspace[data-status=READY] .journey-segment[data-state=current]{background:#71416d}
+.ve-orders .workspace[data-status=OUT_FOR_DELIVERY] .journey-segment[data-state=current]{background:#235b83}
+.ve-orders .journey-segment[data-state=cancelled]{background:#8f3540}
+.ve-orders .progress-count{font-size:14px;font-weight:700;background:#f3e3cb;color:#70451c}
+.ve-orders .reference-box>span,.ve-orders .saved-kicker,.ve-orders dt,.ve-orders .amount-title,.ve-orders .fee-row,.ve-orders .hint,.ve-orders .panel p.hint{font-size:15px;font-weight:550;color:var(--muted)}
+.ve-orders .reference-row strong,.ve-orders .saved-card-header strong{font-size:23px;font-weight:780;letter-spacing:0}
+.ve-orders dd,.ve-orders .fee-row strong{font-size:16px;font-weight:700;color:var(--ink);min-width:0}
+.ve-orders .fee-row{gap:8px}.ve-orders .fee-row strong{white-space:normal;overflow-wrap:anywhere;text-align:right}
+.ve-orders .total{background:linear-gradient(125deg,#eef8ec,#e0f0e4);border-color:#b8d6be}
+.ve-orders .total span{font-size:16px;font-weight:750}.ve-orders .total strong{font-size:clamp(27px,3.5vw,34px);font-weight:800;color:#164b37}
+.ve-orders .btn,.ve-orders .icon-btn,.ve-orders .language{font-family:var(--font);font-size:16px;font-weight:700;min-height:46px;line-height:1.45}
+.ve-orders .btn.refresh{font-size:15px;min-height:46px}
+.ve-orders .btn.support{background:#eaf4ed;color:#1b5c43;border-color:#bfdbca}
+.ve-orders .saved-state{font-size:16px;color:#5e4532;background:#f7ecd9;font-weight:650}
+.ve-orders .recent-badge,.ve-orders .saved-forget{font-size:14px;font-weight:650}
+.ve-orders .saved-forget{color:#6c3b45}
+.ve-orders .empty-panel p,.ve-orders .saved-empty p{font-size:17px;color:var(--muted)}
+.ve-orders .empty-panel h2,.ve-orders .saved-empty h3{font-size:27px}
+.ve-orders .order-push-pilot{background:linear-gradient(135deg,#fffefa,#f9ead0);border-color:#dfbd90}
+.ve-orders .preview-links a{font-size:15px;font-weight:700;min-height:44px}
+.ve-orders .preview-note p{font-size:15px;font-weight:550}
+.ve-orders .footer{font-size:14px}
+.ve-orders .scene-credit{font-size:13px}
+.ve-orders .toast{font-size:16px;font-weight:700}
+@media(max-width:440px){
+ .ve-orders .brand strong{font-size:14px}.ve-orders .brand span{font-size:12px}
+ .ve-orders .language{font-size:14px;padding:9px 11px}
+ .ve-orders .intro h1{font-size:35px}.ve-orders .intro p{font-size:16px}
+ .ve-orders .intro .btn{font-size:14px;max-width:120px}
+ .ve-orders .hero-copy h2{font-size:clamp(27px,7.4vw,34px)}
+ .ve-orders .hero-copy p:last-child{font-size:16px}
+ .ve-orders .hero-footer{align-items:flex-end}
+ .ve-orders .status-pill,.ve-orders .hero-label{font-size:14px}
+ .ve-orders .hero-footer div strong,.ve-orders .hero-footer div span,.ve-orders .hero-footer .checked-label{font-size:14px}
+ .ve-orders .panel h2,.ve-orders .next-action h2,.ve-orders .saved-heading h2{font-size:23px}
+ .ve-orders .step h3{font-size:18px}.ve-orders .step p{font-size:16px}
+ .ve-orders .saved-heading>.btn{font-size:14px;max-width:120px}
+ .ve-orders .reference-row strong{font-size:21px}
+ .ve-orders .reference-row{flex-wrap:wrap}
+ .ve-orders .icon-btn{font-size:14px}
+ .ve-orders .hero-story:has(.order-scene:not([hidden])),.ve-orders .hero-story{gap:10px}
+}
+@media(max-width:360px){
+ .ve-orders .intro h1{font-size:32px}.ve-orders .intro{flex-wrap:wrap}
+ .ve-orders .hero-copy h2{font-size:29px}
+ .ve-orders .hero-footer .refresh{width:100%}
+ .ve-orders .saved-card-header{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:no-preference){
+ /* Only animate the changed status and focal elements; secondary panels stay still. */
+ .ve-orders .workspace.status-changed .side-col .panel{animation:none}
+ .ve-orders .workspace.status-changed .status-card::before{animation:orders-halo-in .72s cubic-bezier(.16,1,.3,1) both}
+ .ve-orders .workspace.status-changed .step.current>div{animation:orders-card-in .45s cubic-bezier(.16,1,.3,1) both}
+ .ve-orders .btn:not(:disabled),.ve-orders .icon-btn:not(:disabled){transition:transform .16s ease,background-color .18s ease,border-color .18s ease}
+}
+@keyframes orders-halo-in{from{opacity:.45;transform:translate(13px,-8px) scale(.92)}to{opacity:1;transform:none}}

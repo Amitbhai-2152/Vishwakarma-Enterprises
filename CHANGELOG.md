@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-27 — Phase 22A.2: My Orders typography and motion refinement
+- Use locally bundled Eczar Bold (SIL OFL 1.1, 119 KiB WOFF) for My Orders headings only; keep fast system Devanagari/body fallbacks. Larger 16–17px body text, stronger weights, 23–46px titles, larger tap targets, deeper wine/gold/ivory palette and status-specific green, amber, blue, violet and red gradients.
+- Refine the timeline, total, summary and consent panels; animate only changed status/focal elements with finite transform/opacity transitions and retain reduced-motion behavior. No new external requests, services or animation library. The font and its license are included in both Cloudflare build modes. Release marker 2026.12.27-22a.2.
+- Verification: all 27 local test scripts pass, including 23 base colour contrast pairs, font budget/licensing, notification and tracking regression, and review/live build isolation. Hosted preview and physical mobile rendering still require owner review. No data, backend, admin, delivery pricing or tracking transport changes. Rollback: revert this refinement commit (PR #54) and redeploy; no migration.
+
 ## Unreleased — 2026-12-27 — Phase 22A: refined My Orders
 - Scope the modern wine/ivory storefront styling to My Orders: compact header, status-specific artwork and colours, finite entrance/tap animations, real milestone segments, current-step highlight, shorter Hindi/English copy, saved-order cards and empty-state shopping/guide actions. Keep one-column mobile layout and shared five-tab navigation. Reserve a stable illustration footprint during image decode and honour reduced motion.
 - Keep tracking transport, validated order state, retry/refresh intervals, private link storage, notification consent, order totals and data unchanged. Move the existing notification card ahead of private link controls. Release marker 2026.12.27-22a.1.
