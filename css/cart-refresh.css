@@ -176,3 +176,58 @@
 @keyframes cart-total{from{transform:translateY(3px);opacity:.8}to{transform:none;opacity:1}}
 }
 @media(prefers-reduced-motion:reduce){.ve-bill *,.ve-bill *::before,.ve-bill *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Compact A4 estimate — separate from the on-screen checkout, ink-friendly. */
+@page{size:A4;margin:10mm 11mm}
+@media print{
+ .ve-bill{font:10pt/1.35 "Noto Sans Devanagari","Nirmala UI",Arial,sans-serif;margin:0;padding:0!important;color:#30232b!important}
+ .ve-bill .shell,.ve-bill #desk,.ve-bill #paper{display:block;width:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0}
+ .ve-bill #desk[hidden]{display:none!important}
+ .ve-bill #store-announcement,.ve-bill .cart-review-note,.ve-bill .cart-intro,.ve-bill .cart-draft-terms,.ve-bill #steps,.ve-bill #actions,.ve-bill #jump,.ve-bill .bar,.ve-bill .ve-bottom-nav,.ve-bill .copy-number,.ve-bill .adjust{display:none!important}
+ .ve-bill .mast{position:relative;display:block;isolation:isolate;overflow:visible;margin:0;padding:4mm 0 3mm;border-top:1.4pt solid #542038;border-bottom:.7pt solid #542038;border-radius:0;min-height:30mm;break-inside:avoid;break-after:avoid}
+ .ve-bill .mast .brand{position:relative;z-index:1;max-width:75%;align-items:center}
+ .ve-bill .mast .brand img{width:19mm;height:19mm;margin-right:3mm;padding:0}
+ .ve-bill .mast h1{font-size:18pt;line-height:1.28;letter-spacing:0}
+ .ve-bill .mast p,.ve-bill .mast a,.ve-bill .mast .proprietor,.ve-bill .mast .shop-address{font-size:9pt;line-height:1.27;margin-top:1mm}
+ .ve-bill .mast a svg{display:none}
+ .ve-bill .mast .storefront{display:block!important;width:32mm;height:auto;max-height:23mm;right:0;bottom:3mm;z-index:0;opacity:1;color:#542038!important}
+ .ve-bill .storefront [fill]:not([fill="none"]):not([fill^="url"]){fill:#fff}
+ .ve-bill .storefront [stroke]:not([stroke="none"]){stroke:#654c44}
+ .ve-bill .storefront [stroke-dasharray]{stroke:#b09b8f}
+ .ve-bill .meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,46%);gap:3mm;align-items:start;padding:3mm 0;break-after:avoid}
+ .ve-bill #paper .meta h2{font-size:14pt;line-height:1.25;letter-spacing:0}
+ .ve-bill .meta span,.ve-bill .number .number-label{font-size:9pt;line-height:1.3;margin:0}
+ .ve-bill .meta .estimate-status{font-size:9pt;padding:0;margin:1mm 0;border:0}
+ .ve-bill .number{max-width:none;text-align:right;padding:0;border:0}
+ .ve-bill .number b{font-size:11pt;line-height:1.2;white-space:normal;letter-spacing:0}
+ .ve-bill .id-row{justify-content:flex-end}
+ .ve-bill .buyer{padding:2mm 3mm;margin:0 0 2mm;border:.5pt solid #b7b7b7;border-left:1.3pt solid #542038;border-radius:0;break-inside:avoid;break-after:avoid}
+ .ve-bill .buyer svg{display:none}
+ .ve-bill .buyer p{font-size:9.5pt;line-height:1.28;margin:0}
+ .ve-bill .line,.ve-bill #paper .line:not(.heads){display:grid!important;grid-template-columns:5% minmax(0,48%) 16% 13% 18%;grid-template-areas:none;gap:0;align-items:start;padding:1.4mm 0;margin:0;border:0;border-bottom:.4pt solid #bfb9b5;break-inside:avoid}
+ .ve-bill .line.heads{padding:1.4mm 0;border-top:.9pt solid #542038;border-bottom:.9pt solid #542038;font-size:9pt;font-weight:700;border-radius:0;break-after:avoid}
+ .ve-bill .line>*{grid-area:auto;min-width:0}
+ .ve-bill .line>:nth-child(n+3){text-align:right}
+ .ve-bill .serial{display:block!important;font-size:8.5pt}
+ .ve-bill .item{padding-right:1.7mm}
+ .ve-bill .item strong{display:block;font-size:10pt;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+ .ve-bill .item small{display:block;font-size:8.5pt;line-height:1.28;margin-top:.3mm;overflow-wrap:anywhere}
+ .ve-bill .item .price-change{font-size:8.5pt;padding:0;margin:0}
+ .ve-bill .line .rate,.ve-bill .line .count,.ve-bill .line .amount,.ve-bill .line .warning.amount{font-size:10pt;line-height:1.35;max-width:none;text-align:right;overflow-wrap:anywhere}
+ .ve-bill #paper .summary{padding:2.5mm 0 0;break-inside:auto}
+ .ve-bill #price-breakdown{break-inside:avoid}
+ .ve-bill #paper .sum,.ve-bill #paper .mrp-before,.ve-bill .discount-row,.ve-bill .net-row,.ve-bill .charge-row{display:flex;align-items:center;justify-content:space-between;gap:3mm;padding:1.3mm 2mm;margin:0 0 .7mm;border:.5pt solid #bcb4ac;border-radius:0;font-size:9.5pt;break-inside:avoid}
+ .ve-bill #paper .sum b,.ve-bill .net-row span,.ve-bill .charge-row span{font-size:9.5pt}
+ .ve-bill #paper .sum strong,.ve-bill .net-row strong,.ve-bill .final-row b{font-size:12pt;line-height:1.25;letter-spacing:0}
+ .ve-bill #paper .mrp-before strong{font-size:10.5pt}
+ .ve-bill .net-row small,.ve-bill .summary .pending{font-size:8.5pt;line-height:1.3;margin:0}
+ .ve-bill #price-breakdown svg{display:none}
+ .ve-bill .estimate-terms{margin:2.5mm 0 0;padding:1.6mm 2mm;border:.5pt solid #c4bcb6;border-radius:0;break-inside:auto}
+ .ve-bill .estimate-terms h3{font-size:9.5pt;margin:0 0 .8mm;break-after:avoid}
+ .ve-bill .estimate-terms ol{font-size:8.5pt;line-height:1.3;padding-inline-start:4mm}
+ .ve-bill .estimate-terms li+li{margin-top:.5mm}
+ .ve-bill .estimate-terms .ve-policy-links{font-size:8.5pt;margin:1mm 0 0}
+ .ve-bill .stamp{display:flex;justify-content:space-between;gap:2mm;padding-top:1.2mm;margin-top:1.5mm;font-size:8.5pt;line-height:1.3;break-inside:avoid}
+ .ve-bill .stamp b{font-size:9pt;margin:0}
+ .ve-bill .demo-banner,.ve-bill .print-draft{font-size:9pt;padding:1mm 2mm;margin:1mm 0;border:1pt solid #555;break-inside:avoid}
+}

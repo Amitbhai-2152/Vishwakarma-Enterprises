@@ -960,7 +960,7 @@ document.addEventListener('click',async e=>{
       const logo=$('.brand img');
       data.rows=data.rows.map(r=>({...r,qtyText:r.qty+' '+unit(r.unit),
         priceText:r.rate?money(r.rate):'—',amountText:r.rate?money(r.amount):data.ask}));
-      const {makePDF}=await import('./bill-pdf.js?v=20261217-10');
+      const {makePDF}=await import('./bill-pdf.js?v=23a2');
       const blob=await makePDF(data,logo);
       if (!button.isConnected || !canExport() || offerFingerprint(totals())!==displayedOffer || JSON.stringify(list)!==snapshot ||
           readReference(refStorage)?.number!==data.reference || JSON.stringify(read())!==snapshot) return;

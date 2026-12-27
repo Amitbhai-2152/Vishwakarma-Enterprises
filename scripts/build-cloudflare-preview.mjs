@@ -145,7 +145,27 @@ files.push('track-review.html','js/order-review.js');
 edit('track.html',s=>once(s,'<a id="openDemo"','<a class="btn primary" href="track-review.html">नया ऑर्डर पेज देखें / Review sample</a><a id="openDemo"'));
 // A separate generated-only interactive checkout preview. It uses the same renderer,
  // existing isolated demo pricing/register, and fixed fictional controls, never live transport.
+// Ten fictional hardware lines make the compact A4 estimate easy to review.
+let demoSource=readFileSync(join(root,'js/offer-demo.js'),'utf8');
+const originalSample=demoSource.match(/const sample=\[[\s\S]*?\];/);
+if(!originalSample)throw Error('Sample catalogue fixture not found');
+const sampleItems=[
+ ['यूपीवीसी पाइप','UPVC pipe','25 mm',450,2],
+ ['यूपीवीसी एल्बो','UPVC elbow','25 mm',45,4],
+ ['सीपीवीसी टी','CPVC tee','20 mm',68,2],
+ ['ब्रास एमटीए','Brass MTA','20 mm',110,2],
+ ['टैंक निप्पल','Tank nipple','32 mm',95,1],
+ ['सॉकेट','Socket','25 mm',39,3],
+ ['बॉल वाल्व','Ball valve','25 mm',220,1],
+ ['पाइप क्लैंप','Pipe clamp','32 mm',24,5],
+ ['एंड कैप','End cap','20 mm',27,2],
+ ['यूनियन','Union','25 mm',105,1]
+].map(([hi,en,size,price,qty],i)=>({id:'DEMO-'+String(i+1).padStart(2,'0'),brand:'Sample',name:{hi,en},size,price,qty}));
+demoSource=once(demoSource,originalSample[0],'const sample='+JSON.stringify(sampleItems)+';');
+writeFileSync(join(out,'js/offer-demo-review.js'),demoSource);
 let cartSample=readFileSync(join(root,'js/bill.js'),'utf8');
+cartSample=once(cartSample,"from './offer-demo.js?v=20261217-4-vis';","from './offer-demo-review.js';");
+
 cartSample=once(cartSample,"const demo=query.get('offer-demo')==='1';","const demo=true;");
 cartSample=once(cartSample,"const registerDemo=demo&&query.get('register-demo')==='1';","const registerDemo=true;");
 cartSample=once(cartSample,"if(query.get('delivery-demo')==='1')","if(true)");
@@ -158,15 +178,15 @@ cartSample=once(cartSample,"<a class=\"plain\" href=\"register-demo.html\">${t('
 cartSample=once(cartSample,"$('#back').href=demo?'cart.html':'products.html';","$('#back').href='cart-review.html';");
 writeFileSync(join(out,'js/cart-review.js'),cartSample);
 let cartReview=readFileSync(join(out,'cart.html'),'utf8');
-cartReview=once(cartReview,'js/bill.js?v=23a1','js/cart-review.js?v=23a1');
+cartReview=once(cartReview,'js/bill.js?v=23a2','js/cart-review.js?v=23a2');
 cartReview=once(cartReview,'<link rel="manifest" href="manifest.json">','');
 cartReview=once(cartReview,'<script defer src="js/pwa.js?v=phase11a4"></script>','');
 cartReview=once(cartReview,'<script src="js/slip.js?v=phase11a4"></script>','');
 cartReview=once(cartReview,'<meta name="referrer" content="no-referrer">',`<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">`);
-cartReview=once(cartReview,'<main class="shell">',`<main class="shell"><section id="cart-preview-note" class="cart-review-note"><strong>केवल नमूना / REVIEW ONLY</strong><p>काल्पनिक सामान, दाम और छूट। घर पर डिलीवरी जाँचने के लिए गाँव: काल्पनिक गाँव, PIN: 123456. केवल काल्पनिक नाम, मोबाइल व पता भरें। कोई असली ऑर्डर या WhatsApp नहीं जाएगा।</p></section>`);
+cartReview=once(cartReview,'<main class="shell">',`<main class="shell"><section id="cart-preview-note" class="cart-review-note"><strong>केवल नमूना / REVIEW ONLY</strong><p>10 काल्पनिक सामान, दाम और छूट। A4 प्रिंट और PDF जाँचें। घर पर डिलीवरी जाँचने के लिए गाँव: काल्पनिक गाँव, PIN: 123456. केवल काल्पनिक नाम, मोबाइल व पता भरें। कोई असली ऑर्डर या WhatsApp नहीं जाएगा।</p></section>`);
 cartReview=once(cartReview,'href="cart.html" aria-current="page"','href="cart-review.html" aria-current="page"');
 writeFileSync(join(out,'cart-review.html'),cartReview);
-files.push('cart-review.html','js/cart-review.js');
+files.push('cart-review.html','js/cart-review.js','js/offer-demo-review.js');
 edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a></p>'));
 const banner = '<div role="status" style="padding:10px;text-align:center;background:#fff4d3;color:#512b00;font:600 14px system-ui">केवल परीक्षण — असली ऑर्डर न करें। / REVIEW ONLY — no real orders.</div>';
 for (const path of pages) {

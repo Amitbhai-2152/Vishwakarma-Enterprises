@@ -61,6 +61,8 @@ try {
   const cartSample=readFileSync(join(out,'js/cart-review.js'),'utf8');
   assert.match(cartReview,/REVIEW ONLY/);assert.match(cartReview,/connect-src 'none'/);
   assert.match(cartReview,/js\/cart-review.js/);assert(!cartReview.includes('js/pwa.js'));assert(!cartReview.includes('js/slip.js'));assert(!cartReview.includes('js/bill.js'));
+  const demoReview=readFileSync(join(out,'js/offer-demo-review.js'),'utf8');
+  assert.match(cartSample,/offer-demo-review\.js/);assert.equal((demoReview.match(/"id":"DEMO-\d{2}"/g)||[]).length,10);
   assert.match(cartSample,/const demo=true;/);assert.match(cartSample,/const registerDemo=true;/);
   assert.match(cartSample,/products:demoProducts\(\),controls:/);
   assert.match(cartSample,/response=await demoRegistration/);assert(!cartSample.includes('await sendRegistration('));assert(!cartSample.includes('https://wa.me/'));assert(!cartSample.includes('href="tel:'));
@@ -81,7 +83,7 @@ try {
   checkMotion();
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
-  assert(!existsSync(join(out,'cart-review.html')));assert(!existsSync(join(out,'js/cart-review.js')));assert(!readFileSync(join(out,'cart.html'),'utf8').includes('cart-review.html'));
+  assert(!existsSync(join(out,'cart-review.html')));assert(!existsSync(join(out,'js/cart-review.js')));assert(!existsSync(join(out,'js/offer-demo-review.js')));assert(!readFileSync(join(out,'cart.html'),'utf8').includes('cart-review.html'));
   assert(!existsSync(join(out,'track-review.html')));assert(!existsSync(join(out,'js/order-review.js')));
   assert(!readFileSync(join(out,'track.html'),'utf8').includes('track-review.html'));
   const liveHome=readFileSync(join(out,'index.html'),'utf8');
