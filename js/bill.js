@@ -203,10 +203,10 @@ function billData(info) {
     note:t('दाम और उपलब्धता दुकान से पक्की करें।','Confirm prices and stock with the shop.'),
     termsTitle:t('नियम व शर्तें','Terms & conditions'),
     terms:[
-      t('यह खरीदारी से पहले का अनुमान है। ऑर्डर दुकान की पुष्टि के बाद पक्का होगा।','This is a pre-order estimate. The shop will confirm the order.'),
-      t('MRP, छूट और उपलब्धता खरीदारी से पहले दुकान से पक्की करें।','Confirm MRP, discounts and availability with the shop before purchase.'),
-      t('घर पर डिलीवरी का खर्च और समय दुकान से पहले तय करें।','Agree on delivery charges and timing with the shop before ordering.'),
-      t('सामान लेते समय साइज़, संख्या और हालत जाँचें। समस्या होने पर दुकान से संपर्क करें।','Check size, quantity and condition on receipt. Contact the shop if there is an issue.')
+      t('दुकान की पुष्टि और आपकी सहमति से ही ऑर्डर पक्का होगा।','Orders are confirmed only by the shop and with your agreement.'),
+      t('दाम, छूट और स्टॉक दुकान से पक्के करें।','Confirm prices, discounts and stock with the shop.'),
+      t('डिलीवरी शुल्क और समय पहले तय करें।','Confirm delivery charges and timing before ordering.'),
+      t('सामान का साइज़, मात्रा और हालत जाँचें। समस्या, वापसी या बदलाव पर दुकान से संपर्क करें।','Check size, quantity and condition. Contact the shop for problems, returns or exchanges.')
     ],
     legal:demo?t('केवल नमूना — खरीदारी के लिए मान्य नहीं।','DEMO ONLY — not valid for purchase.'):t('यह टैक्स इनवॉइस या भुगतान की रसीद नहीं है।','Estimate only. Not a tax invoice or proof of payment.'),
     thanks:t('धन्यवाद','Thank you'),
@@ -237,7 +237,8 @@ function receipt(info) {
     ${b.rows.map(line).join('')}
     <div class="summary">
       <div id="price-breakdown">${priceBreakdown(b)}</div>
-      <section class="estimate-terms"><h3>${b.termsTitle}</h3><ol>${b.terms.map(term=>'<li>'+esc(term)+'</li>').join('')}</ol><p class="ve-policy-links"><a href="terms.html" target="_blank" rel="noopener noreferrer">${t('पूरी नियमावली','Full business terms')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी नीति','Returns policy')}</a></p></section>
+      ${stage!==2?`<p class="cart-draft-terms"><a href="terms.html" target="_blank" rel="noopener noreferrer" aria-label="${t('पूरी नियम व शर्तें और ग्राहक नीतियाँ','Full terms and customer policies')}">T&amp;C apply</a></p>`:''}
+      <section class="estimate-terms"><h3>${b.termsTitle}</h3><ol>${b.terms.map(term=>'<li>'+esc(term)+'</li>').join('')}</ol></section>
       <div class="stamp"><span>${b.legal}</span><b>${b.thanks}</b></div>
     </div>`;
 }
@@ -267,7 +268,7 @@ function orderButton(){
   if(demo&&!registerDemo)return '';
   const issue=orderIssue();
   if(issue&&!pendingExactAttempt()&&(!registryEnabled||!registered()))return `<p class="ve-store-notice" role="status">${esc(registerMessage(issue))}</p><button class="primary send" disabled>${t('अभी ऑनलाइन ऑर्डर नहीं कर सकते','Online ordering unavailable')}</button>`;
-  return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button><p class="ve-policy-links">${t('ऑर्डर से पहले पढ़ें:','Before ordering:')} <a href="terms.html" target="_blank" rel="noopener noreferrer">${t('नियम','Terms')}</a> · <a href="privacy.html" target="_blank" rel="noopener noreferrer">${t('गोपनीयता','Privacy')}</a> · <a href="delivery.html" target="_blank" rel="noopener noreferrer">${t('डिलीवरी','Delivery')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी','Returns')}</a></p>`;
+  return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button>`;
 }
 function trackingPanel(){
   if(!trackingStore||!registered()||revisionNeeded()||stage!==2)return '';
@@ -375,8 +376,8 @@ function options(info) {
   const generalIssue=storeOrderIssue(storeControls,info.rows.map(r=>({quantity:r.qty})),null,info.offer.netPaise);
   const head = (i,title) => `<div class="intro"><div><span class="kicker">${t('चरण','Step')} ${i} / 3</span><h2 id="heading" tabindex="-1">${title}</h2></div>${illustration(stage)}</div>`;
   const edit = `<button class="plain" data-stage="0">${icon('edit')}${t('पर्ची बदलें','Edit list')}</button>`;
-  if (stage===0) return `${head(1,t('मेरी पर्ची','My list'))}
-    <p>${!catalogueVerified?t('पर्ची सुरक्षित है। इंटरनेट आने पर दाम फिर जाँचें।','Your saved list is safe. Recheck prices when connected.'):blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):overflow?t('मात्रा जाँचें या दुकान से पूछें।','Check quantities or contact the shop.'):changed?t('बदले हुए दाम देखें, फिर उन्हें स्वीकार करें।','Review and accept the updated prices.'):t('साइज़ और गिनती देख लें। फिर चुनें कि सामान कैसे लेंगे।','Check sizes and quantities, then choose how to get your items.')}</p>
+  if (stage===0) return `${head(1,t('आगे बढ़ें','Continue'))}
+    <p>${!catalogueVerified?t('पर्ची सुरक्षित है। इंटरनेट आने पर दाम फिर जाँचें।','Your saved list is safe. Recheck prices when connected.'):blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):overflow?t('मात्रा जाँचें या दुकान से पूछें।','Check quantities or contact the shop.'):changed?t('बदले हुए दाम देखें, फिर उन्हें स्वीकार करें।','Review and accept the updated prices.'):t('ऑफर कोड हो तो लगाएँ, फिर डिलीवरी चुनें।','Apply an offer code if you have one, then choose delivery.')}</p>
     ${!catalogueVerified?`<button class="primary" data-retry>${t('दाम फिर जाँचें','Retry price check')}${icon('next')}</button>`:''}
     ${catalogueVerified&&changed?`<button class="primary accept-price" data-accept-prices>${icon('check')}${t('नए दाम स्वीकार करें','Accept updated prices')}</button>`:''}
     ${generalIssue&&catalogueVerified?`<p class="ve-store-notice" role="status">${esc(registerMessage(generalIssue))}</p>`: ''}
@@ -434,6 +435,7 @@ function options(info) {
   return `${head(3,t('बिल जाँच लें','Review your estimate'))}
     <p>${demo||staging?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
     ${orderButton()}
+    <p class="checkout-policy"><a href="terms.html" target="_blank" rel="noopener noreferrer" aria-label="${t('पूरी नियम व शर्तें और ग्राहक नीतियाँ','Full terms and customer policies')}">T&amp;C apply</a></p>
     ${trackingPanel()}
     ${sampleRegistrationPanel()}
     ${printButton()}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
@@ -463,18 +465,25 @@ function show() {
   $('#locale').textContent = t('English','हिन्दी');
   $('#my-orders').hidden=!trackingStore||storeControls?.tracking===false;if(trackingStore){$('#my-orders').textContent=t('मेरे ऑर्डर','My orders');$('#my-orders').href=savedListLink();}
   document.title = t('मेरी पर्ची','My list')+' · Vishwakarma Enterprises';
+  $('#cart-intro').hidden=false;
+  $('#cart-title').textContent=t('मेरी पर्ची','My list');
+  $('#cart-description').textContent=!list.length?t('अपनी खरीदारी की सूची बनाएँ।','Build your shopping list.'):[
+    t('सामान और मात्रा जाँचें।','Check your items and quantities.'),
+    t('डिलीवरी या दुकान से सामान लेने का विकल्प चुनें।','Choose delivery or store pickup.'),
+    t('बिल जाँचें, फिर दुकान को भेजें।','Review your estimate, then send it to the shop.')
+  ][stage];
   $('#steps').innerHTML = list.length ? [t('पर्ची','My list'),t('डिलीवरी','Delivery'),t('बिल','Review')].map((s,i)=>
     `<div ${i===stage?'aria-current="step"':''} class="${i<=stage?'on':''}"><span>${i<stage?icon('check'):i+1}</span>${s}</div>`).join('') : '';
   $('#steps').setAttribute('aria-label',t('आपका चरण','Progress'));
   const announcement=$('#store-announcement');announcement.hidden=!storeControls?.announcement;announcement.textContent=storeControls?.announcement?storeControls.announcementText:'';
   $('#desk').hidden = !list.length;
   $('#jump').hidden = !list.length || stage===1;
-  $('#jump').innerHTML = (stage===0?t('छूट और डिलीवरी','Offers & delivery'):(demo?t('नमूना बिल सेव करें','Save sample estimate'):t('बिल सेव करें या भेजें','Save or send')))+icon('down');
+  $('#jump').innerHTML = (stage===0?t('आगे बढ़ें · छूट और डिलीवरी','Continue · offers & delivery'):(demo?t('नमूना बिल देखें','Review sample estimate'):t('बिल सेव करें या भेजें','Save or send')))+icon('down');
   document.body.dataset.stage=String(stage);
   $('#steps').classList.remove('progress');
   if(!list.length) {
     document.body.classList.remove('below');
-    $('#steps').innerHTML = `<div class="empty">${t('पर्ची अभी खाली है','Your list is empty')} ${demo?`<button class="primary" data-reset-demo>${t('नमूना फिर शुरू करें','Reset sample')}</button>`:`<a class="primary" href="products.html">${t('सामान जोड़ें','Add items')}</a>`}</div>`;
+    $('#steps').innerHTML = `<div class="empty"><div class="cart-empty-art" aria-hidden="true">${illustration(0)}</div><h2>${t('पर्ची अभी खाली है','Your list is empty')}</h2><p>${t('उत्पादों में से अपना सामान चुनकर पर्ची में जोड़ें।','Choose items from the catalogue to add to your list.')}</p> ${demo?`<button class="primary" data-reset-demo>${t('नमूना फिर शुरू करें','Reset sample')}</button>`:`<a class="primary" href="products.html">${t('सामान जोड़ें','Add items')}</a>`}</div>`;
     $('#paper').textContent='';
     $('#actions').textContent='';
     return;
@@ -952,7 +961,7 @@ document.addEventListener('click',async e=>{
       const logo=$('.brand img');
       data.rows=data.rows.map(r=>({...r,qtyText:r.qty+' '+unit(r.unit),
         priceText:r.rate?money(r.rate):'—',amountText:r.rate?money(r.amount):data.ask}));
-      const {makePDF}=await import('./bill-pdf.js?v=20261217-10');
+      const {makePDF}=await import('./bill-pdf.js?v=23a2');
       const blob=await makePDF(data,logo);
       if (!button.isConnected || !canExport() || offerFingerprint(totals())!==displayedOffer || JSON.stringify(list)!==snapshot ||
           readReference(refStorage)?.number!==data.reference || JSON.stringify(read())!==snapshot) return;

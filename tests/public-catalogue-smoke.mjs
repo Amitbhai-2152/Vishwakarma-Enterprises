@@ -109,7 +109,7 @@ console.log("Shopping list entry points passed.");
 const bill = read("js/bill.js");
 const billStyle = read("css/bill.css");
 assert.match(cartHtml, /css\/bill\.css\?v=phase12pickup/);
-assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=20261217-10['"]\)/);
+assert.match(bill, /import\(['"]\.\/bill-pdf\.js\?v=23a2['"]\)/);
 assert.match(bill, /\.\/bill-art\.js\?v=20261217-3/);
 assert.match(read("js/bill-art.js"), /export function illustration/);
 assert.match(read("js/bill-pdf.js"), /application\/pdf/);
