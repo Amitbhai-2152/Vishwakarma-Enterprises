@@ -63,6 +63,7 @@ try {
   assert.match(cartReview,/js\/cart-review.js/);assert(!cartReview.includes('js/pwa.js'));assert(!cartReview.includes('js/slip.js'));assert(!cartReview.includes('js/bill.js'));
   const demoReview=readFileSync(join(out,'js/offer-demo-review.js'),'utf8');
   assert.match(cartSample,/offer-demo-review\.js/);assert.equal((demoReview.match(/"id":"DEMO-\d{2}"/g)||[]).length,10);
+  assert.match(cartSample,/const staffAllowed=false;/);assert(!cartSample.includes('await handoff.submit('));
   assert.match(cartSample,/const demo=true;/);assert.match(cartSample,/const registerDemo=true;/);
   assert.match(cartSample,/products:demoProducts\(\),controls:/);
   assert.match(cartSample,/response=await demoRegistration/);assert(!cartSample.includes('await sendRegistration('));assert(!cartSample.includes('https://wa.me/'));assert(!cartSample.includes('href="tel:'));
