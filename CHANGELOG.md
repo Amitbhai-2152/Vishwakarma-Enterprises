@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-27 — Phase 21B: consistent mobile app navigation
+- Reuse the homepage's five icons and wine/cream palette on the public home, catalogue, product detail, shopping list, My Orders, complaint, guide and four policy pages. Static same-origin links, Hindi/English labels following the existing page language, active section, keyboard focus, reduced-motion tap feedback, safe-area padding; desktop and print retain their prior layout.
+- Reserve room for the floating list button, checkout jump, tracking toast and guide lesson controls. Keep the offline fallback and temporary notification setup/verification pages unchanged to avoid disrupting recovery or consent. No data, order, admin, backend, TEST branch or deployment configuration changes. Release marker 2026.12.27-21b.1.
+- Verification: local navigation contracts, home, guide, app-update, public catalogue/checkout smoke and Cloudflare review/live build tests passed. Local Chromium executable missing; hosted visual/mobile collision checks pending. Rollback: revert this PR and redeploy; no migrations.
+
 ## Unreleased — 2026-12-27 — Phase 21A: simpler interactive customer guide
 - Reorganize the Hindi-first guide into 14 short lessons in four topic groups, with chapter navigation, progress, previous/next, replay, mobile topic menu and optional reduced motion. Match the approved wine/gold storefront palette. Add clear guidance on coupons, returns, updates, troubleshooting, privacy and notifications.
 - Reuse the real shop photograph, app logo, product photograph, delivery/complaint screenshots, and licensed order animations already in the project. Replace outdated search, size and brand screenshots with marked practice controls using the current app wording; no new artwork, external requests, libraries, or personal data. Illustrative prices and practice cart are in-memory only. Animate only the visible lesson, respect reduced motion and keep static fallback frames.

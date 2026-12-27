@@ -1,0 +1,33 @@
+/* Shared customer navigation. Static, same-origin links; never part of order forms. */
+.ve-bottom-nav{display:none}
+.ve-bottom-nav .ve-nav-en{display:none}
+html[lang="en"] .ve-bottom-nav .ve-nav-hi{display:none}
+html[lang="en"] .ve-bottom-nav .ve-nav-en{display:inline}
+@media screen and (max-width:768px){
+ .ve-app-nav-page{--ve-nav-height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:calc(var(--ve-nav-height) + 12px)}
+ .ve-app-nav-page.ve-has-slip,.ve-app-nav-page.below{padding-bottom:calc(var(--ve-nav-height) + 80px)}
+ .ve-app-nav-page .ve-bottom-nav{position:fixed;z-index:1000;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));box-sizing:border-box;min-height:var(--ve-nav-height);background:#fffdf8;border-top:1px solid #ecdccc;padding:6px max(4px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));box-shadow:0 -5px 22px #472e3220}
+ .ve-bottom-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#64545a;font:700 12px/1.2 system-ui,"Noto Sans Devanagari",sans-serif;min-height:50px;border-radius:9px;text-align:center;gap:3px;min-width:0;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+ .ve-bottom-nav a[aria-current]{background:#f7e4d4;color:#781e31}
+ .ve-bottom-nav a:focus-visible{outline:2px solid #a76b17;outline-offset:-2px}
+ .ve-bottom-nav .ve-nav-icon{position:relative;display:block;width:23px;height:23px;font-size:0;color:inherit}
+ .ve-bottom-nav .ve-nav-icon::before,.ve-bottom-nav .ve-nav-icon::after{content:"";position:absolute;display:block}
+ .ve-bottom-nav a:nth-child(1) .ve-nav-icon::before{width:12px;height:11px;left:5px;top:9px;border:1.8px solid currentColor;border-top:0;border-radius:0 0 2px 2px}
+ .ve-bottom-nav a:nth-child(1) .ve-nav-icon::after{width:13px;height:13px;left:5px;top:4px;transform:rotate(45deg);border-left:1.8px solid currentColor;border-top:1.8px solid currentColor;border-radius:2px}
+ .ve-bottom-nav a:nth-child(2) .ve-nav-icon::before{width:7px;height:7px;left:3px;top:3px;background:currentColor;border-radius:2px;box-shadow:10px 0 currentColor,0 10px currentColor,10px 10px currentColor}
+ .ve-bottom-nav a:nth-child(3) .ve-nav-icon::before{inset:2px 4px;border:1.8px solid currentColor;border-radius:3px}
+ .ve-bottom-nav a:nth-child(3) .ve-nav-icon::after{left:8px;top:7px;width:7px;height:1.5px;background:currentColor;box-shadow:0 4px currentColor,0 8px currentColor}
+ .ve-bottom-nav a:nth-child(4) .ve-nav-icon::before{inset:4px 2px;border:1.8px solid currentColor;border-radius:3px}
+ .ve-bottom-nav a:nth-child(4) .ve-nav-icon::after{width:5px;height:7px;left:9px;top:5px;border:1.6px solid currentColor;border-top:0;border-radius:0 0 2px 2px}
+ .ve-bottom-nav a:nth-child(5) .ve-nav-icon::before{inset:2px;border:1.8px solid currentColor;border-radius:50%}
+ .ve-bottom-nav a:nth-child(5) .ve-nav-icon::after{content:"?";inset:0;font:700 15px/23px system-ui,sans-serif;text-align:center}
+ .ve-app-nav-page #ve-view,.ve-app-nav-page.below #jump:not([hidden]){bottom:calc(var(--ve-nav-height) + 10px)}
+ .ve-app-nav-page .toast{bottom:calc(var(--ve-nav-height) + 16px)}
+ .ve-app-nav-page .lesson-footer{bottom:var(--ve-nav-height);padding-bottom:9px}
+}
+@media screen and (max-width:350px){.ve-bottom-nav a{font-size:11px}}
+@media screen and (max-width:768px) and (prefers-reduced-motion:no-preference){
+ .ve-bottom-nav a{transition:background-color .18s,color .18s,transform .18s}
+ .ve-bottom-nav a:active{transform:scale(.96)}
+}
+@media print{.ve-bottom-nav{display:none!important}}
