@@ -2,6 +2,12 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-27 — Phase 20A: TEST product page redesign
+- Add a scoped wine/gold catalogue and detail presentation with real shop photograph, search at top, bilingual category/brand/size/ID matching, grouped brands, validated MRP ranges, 24-group initial batches, filters, sorting and reset. Use the existing public data repository and do not modify catalogue data or the homepage.
+- Detail page: keep product information and technical specifications fully expanded; bring existing shopping-list action above descriptive sections, remove redundant single-image thumbnail, add accessible zoom, preserve variant indices and quantity cap. TEST-only enquiry no longer collects personal data or makes a spreadsheet/WhatsApp request. The existing cart and registration paths remain untouched.
+- Verification: targeted model/markup tests and existing catalogue controls, store controls, delivery pricing, TEST checkout/tracking isolation and inert Cloudflare preview tests passed locally. Local headless browser binary unavailable; hosted desktop/mobile visual review remains pending. Legacy combined smoke test has hard-coded old script-version assertions and existing TEST/production assumptions; use the targeted TEST checks for this scoped review.
+- Rollback: decline this PR or revert its changes on ve-test-customer only. No migrations, secrets, configuration, application release changes or production deployment. Do not merge TEST into main.
+
 ## Unreleased — 2026-12-26 — Phase 19A: TEST homepage review
 - Replace the long landing page with compact bilingual, mobile-first product discovery; retain the original real shop hero photo, category links from the existing validated catalogue, capped featured families, actual brand labels, verified public coupons, delivery/pickup, short buying instructions, FAQ and help.
 - Add a homepage-only mobile shortcut bar and search/category query handoff to the catalogue. Do not load the automatic intro, duplicate popular renderer, unverified testimonials/counters or embedded map on this page. The existing introduction remains available on demand. No changes to the catalogue data, admin editor, order/notification/checkout scripts, registers, or hosts.

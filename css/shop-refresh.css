@@ -1,0 +1,137 @@
+/* Phase 20A: catalogue and product detail only. Warm wine/gold storefront palette. */
+.ve-shop{--shop-wine:#791e31;--shop-dark:#461724;--shop-gold:#e8b86a;--shop-ink:#25222a;--shop-muted:#625961;--shop-line:#e7d8cb;--shop-paper:#fffdf9;background:radial-gradient(ellipse at 0 0,#fce8d6 0,transparent 38%),#fff8f0;color:var(--shop-ink);--primary:var(--shop-wine);--dark:var(--shop-ink)}
+.ve-shop [hidden]{display:none!important}
+.ve-shop #loader{display:none!important}
+.ve-shop #site-header .top-bar{background:#371720;color:#fff0d9}
+.ve-shop #site-header nav{background:#fffdf9;border-bottom:1px solid var(--shop-line)}
+.ve-shop #site-header .logo h2,.ve-shop #site-header .nav-links a.active{color:var(--shop-wine)}
+.ve-shop #site-header .call-btn{background:var(--shop-wine)}
+.ve-shop .container{width:min(1180px,calc(100% - 48px));max-width:1180px}
+.ve-shop .shop-main{padding:20px 0 56px}
+.ve-shop .shop-hero{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:26px;align-items:center;padding:24px 30px;background:linear-gradient(117deg,#461724 0%,#791e31 76%,#a54748 100%);border:1px solid #8b3b44;border-radius:25px;box-shadow:0 14px 30px #5f263021;color:#fff8ed;overflow:hidden;animation:shop-in .45s cubic-bezier(.2,.8,.2,1) both}
+.ve-shop .shop-hero h1{font-size:clamp(27px,3.1vw,43px);font-weight:800;color:#fff8ed;line-height:1.28;margin:0 0 7px;letter-spacing:-.02em}
+.ve-shop .shop-hero p{color:#f2d8c6;margin:0 0 15px}
+.ve-shop .shop-search{display:flex;align-items:center;gap:10px;min-height:53px;padding:0 14px;background:white;border:2px solid #f7d698;border-radius:13px;box-shadow:0 5px 20px #32121937;color:var(--shop-wine)}
+.ve-shop .shop-search span{font-size:30px;line-height:1;font-weight:700}
+.ve-shop .shop-search input{width:100%;min-width:0;border:0;background:transparent;font:inherit;font-size:16px;color:var(--shop-ink);height:49px;outline:none}
+.ve-shop .shop-search:focus-within{box-shadow:0 0 0 4px #f4bd7499}
+.ve-shop .shop-hero-photo{position:relative;border-radius:16px;margin:0;overflow:hidden;background:#f2e2d5;border:1px solid #ffffff42}
+.ve-shop .shop-hero-photo img{display:block;width:100%;height:157px;object-fit:cover;object-position:center 45%}
+.ve-shop .shop-hero-photo figcaption{position:absolute;bottom:0;inset-inline:0;background:linear-gradient(transparent,#2c111ddd);color:#fff;padding:22px 12px 7px;font-size:12px;font-weight:600}
+.ve-shop .shop-browse{margin-top:17px}
+.ve-shop .shop-toolbar{padding:14px;background:rgba(255,253,249,.98);border:1px solid var(--shop-line);border-radius:17px;box-shadow:0 7px 22px #62331d0d}
+.ve-shop .shop-category-tabs{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 9px;scrollbar-width:thin;scrollbar-color:#cbb29a transparent}
+.ve-shop .shop-category-tabs button{flex:0 0 auto;white-space:nowrap;font-family:inherit;font-size:13px;font-weight:650;border:1px solid #e5d7cb;background:#fff8ef;color:#643747;border-radius:999px;padding:10px 15px;min-height:42px;cursor:pointer;transition:background .18s,color .18s,transform .18s}
+.ve-shop .shop-category-tabs button[aria-pressed=true]{background:var(--shop-wine);color:#fff;border-color:var(--shop-wine)}
+.ve-shop .shop-category-tabs button:active,.ve-shop button:active{transform:scale(.97)}
+.ve-shop .catalogue-tools{display:block;margin:1px 0 0;padding:0;background:transparent;box-shadow:none;border:0;max-width:none}
+.ve-shop .catalogue-select-row{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:11px;width:100%}
+.ve-shop .catalogue-select-field{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:12px;color:#624b4e;font-weight:700}
+.ve-shop .catalogue-select{width:100%;min-height:43px;border:1px solid #decdbe;border-radius:10px;background:#fff;color:#33252b;font:inherit;font-size:14px;padding:8px 12px}
+.ve-shop .shop-result{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.ve-shop .shop-result p{margin:0;color:var(--shop-muted);font-size:13px;font-weight:600}
+.ve-shop #shop-reset{border:0;background:transparent;color:var(--shop-wine);font:inherit;font-size:13px;font-weight:700;min-height:41px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:5px}
+.ve-shop .catalogue-reference-note{margin:12px 0 15px;font-size:12px;line-height:1.6;padding:10px 12px;color:#62544e;background:#f9f0e5;border:1px solid #eadbc9;border-radius:11px}
+.ve-shop .product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0;align-items:stretch}
+.ve-shop .product-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--shop-line);border-radius:17px;background:var(--shop-paper);box-shadow:0 5px 17px #5733160b;overflow:hidden;opacity:1;transform:none;transition:box-shadow .2s ease,border-color .2s ease}
+.ve-shop .shop-card{animation:shop-in .32s ease both;animation-delay:var(--card-delay,0ms)}
+.ve-shop .shop-image{display:block;aspect-ratio:1.25;background:#fff;border-bottom:1px solid #efe5da;overflow:hidden}
+.ve-shop .shop-image img,.ve-shop #related-products .product-card>img{width:100%;height:100%;object-fit:contain;display:block;padding:10px;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.ve-shop #related-products .product-card>img{height:190px;background:white}
+.ve-shop .product-card-content{display:flex;flex-direction:column;flex:1;gap:6px;padding:13px;min-width:0}
+.ve-shop .product-card h3{font-size:17px;line-height:1.32;margin:0;color:var(--shop-ink);overflow-wrap:anywhere}
+.ve-shop .product-card h3 a{color:inherit}
+.ve-shop .product-category{color:#866036;font-size:11px;line-height:1.4;font-weight:650}
+.ve-shop .shop-brand{font-size:12px;color:#66535b;overflow-wrap:anywhere}
+.ve-shop .product-availability{margin:0;font-size:11px;white-space:normal;line-height:1.4;padding:4px 7px}
+.ve-shop .shop-price{display:flex;flex-direction:column;gap:2px;padding:3px 0;overflow-wrap:anywhere}
+.ve-shop .shop-price strong,.ve-shop .product-mrp strong,.ve-shop .product-detail-mrp strong{color:var(--shop-wine);font-size:18px;font-weight:800}
+.ve-shop .shop-price small{color:var(--shop-muted);font-size:11px}
+.ve-shop .shop-description,.ve-shop #related-products .product-card p{font-size:12px;line-height:1.55;color:var(--shop-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:0 0 4px}
+.ve-shop .shop-action,.ve-shop #related-products .primary-btn{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:7px;text-align:center;min-height:43px;padding:8px;border:0;border-radius:9px;background:var(--shop-wine);color:#fff;font-weight:700;font-size:13px;transition:background .18s;box-shadow:none}
+.ve-shop .shop-brand-options{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto}
+.ve-shop .family-brand-option,.ve-shop .family-brand-current{background:#fff3e3;color:#703343;border:1px solid #dfc3a4;border-radius:8px;padding:8px;min-height:36px;display:inline-flex;align-items:center;font-size:12px;font-weight:650;overflow-wrap:anywhere;max-width:100%}
+.ve-shop .family-brand-current{background:var(--shop-wine);color:white;border-color:var(--shop-wine)}
+.ve-shop .shop-more{text-align:center;margin:24px 0 0}
+.ve-shop .shop-more button{font:inherit;font-weight:700;background:var(--shop-wine);color:white;border:0;border-radius:12px;padding:12px 22px;min-height:46px;cursor:pointer}
+.ve-shop .shop-empty{grid-column:1/-1;padding:40px 18px;text-align:center;background:#fff;border:1px dashed #d7bfa9;border-radius:16px;color:var(--shop-muted)}
+.ve-shop .shop-skeleton{min-height:220px;border-radius:16px;background:linear-gradient(105deg,#efe5dc 20%,#fff9f1 45%,#efe5dc 72%);background-size:200% 100%;animation:shop-shimmer 1.25s ease-in-out 3}
+.ve-shop .breadcrumb{padding:17px 0;font-size:13px;white-space:normal;flex-wrap:wrap}
+.ve-shop .product-page{padding:5px 0 30px}
+.ve-shop .product-detail-layout{gap:22px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.ve-shop .product-gallery,.ve-shop .product-info-card{background:#fffdf9;border:1px solid var(--shop-line);border-radius:20px;box-shadow:0 8px 25px #63341b12;padding:17px;opacity:1;transform:none;animation:shop-in .35s ease both}
+.ve-shop .product-info-card{padding:24px}
+.ve-shop .product-main-image{display:block;width:100%;height:clamp(250px,36vw,440px);aspect-ratio:auto;object-fit:contain;background:white;box-shadow:none;border-radius:12px}
+.ve-shop .shop-image-tip{text-align:center;font-size:12px;color:var(--shop-wine);font-weight:700;margin:7px 0 3px}
+.ve-shop .shop-image-reference{font-size:11px;color:var(--shop-muted);text-align:center;line-height:1.5;margin:0}
+.ve-shop .product-info-card h1{font-size:clamp(24px,3vw,37px);line-height:1.28;margin:0 0 10px;color:var(--shop-ink)}
+.ve-shop .product-meta{color:#915e35;font-size:13px;margin-bottom:6px}
+.ve-shop .product-info-card .product-availability{font-size:13px;margin:8px 0}
+.ve-shop .product-detail-mrp{display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin:10px 0;padding:10px 13px;border-radius:12px;background:#fff1df;border:1px solid #ecd7b8}
+.ve-shop .product-detail-mrp span{font-size:12px;color:#6c4c35;font-weight:650}
+.ve-shop .product-detail-mrp strong{font-size:27px}
+.ve-shop .detail-heading{font-size:15px;margin:16px 0 8px}
+.ve-shop .size-options{gap:8px}
+.ve-shop .size-option{min-height:44px;max-width:100%;font-family:inherit;font-size:13px;white-space:normal;overflow-wrap:anywhere;border:1px solid #dfcdbb;border-radius:10px;background:#fffdf8;color:#3b2932;transition:background .18s,border-color .18s,transform .18s}
+.ve-shop .size-option.active{background:#f5dce1;border-color:var(--shop-wine);color:var(--shop-wine);box-shadow:0 0 0 1px var(--shop-wine)}
+.ve-shop .quantity-control{background:#fff7e9;border-color:#e6d6c3;margin:15px 0;grid-template-columns:1fr auto;gap:8px}
+.ve-shop .quantity-unit{grid-column:1/-1;text-align:left;justify-self:start;color:#663641;font-weight:650;font-size:14px}
+.ve-shop .quantity-btn:disabled{opacity:.35;cursor:default}
+.ve-shop .quantity-input{width:61px}
+.ve-shop #ve-add,.ve-shop #ve-view{background:var(--shop-wine);border-radius:12px;box-shadow:0 5px 16px #67293427;font-size:16px}
+.ve-shop #ve-add:disabled{background:#80757a;color:white}
+.ve-shop #ve-add.added{background:#236540;animation:shop-confirm .35s ease both}
+.ve-shop .ve-group summary{color:#5e4347;font-size:13px}
+.ve-shop .detail-enquiry{font-size:13px;margin:5px 0 0}
+.ve-shop .shop-detail-sections{display:grid;grid-template-columns:1fr 1fr;gap:17px;margin:20px 0 0}
+.ve-shop .shop-open-panel{border:1px solid var(--shop-line);border-radius:17px;background:#fffdf9;padding:21px;box-shadow:0 5px 20px #5733160b;min-width:0}
+.ve-shop .shop-open-panel h2{color:var(--shop-wine);font-size:22px;margin:0 0 12px}
+.ve-shop .shop-open-panel h3{font-size:16px;margin:18px 0 9px}
+.ve-shop .shop-open-panel p,.ve-shop .feature-list{font-size:14px;line-height:1.75;color:#473c3c;margin:0}
+.ve-shop .product-specifications{margin:0;border-color:var(--shop-line)}
+.ve-shop .product-specifications>div{background:#fffdf9;padding:10px;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:8px}
+.ve-shop .product-specifications dt,.ve-shop .product-specifications dd{overflow-wrap:anywhere;font-size:13px}
+.ve-shop #related-products{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ve-shop a:focus-visible,.ve-shop button:focus-visible,.ve-shop select:focus-visible,.ve-shop input:focus-visible,.ve-shop img[role=button]:focus-visible{outline:3px solid #a96812;outline-offset:3px}
+@media(hover:hover){.ve-shop .product-card:hover{border-color:#cba27d;box-shadow:0 9px 26px #63341b1c}.ve-shop .shop-image:hover img{transform:scale(1.045)}.ve-shop .shop-action:hover,.ve-shop .shop-more button:hover{background:var(--shop-dark)}}
+@media(max-width:900px){.ve-shop .product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ve-shop .shop-hero{grid-template-columns:minmax(0,1fr) 205px;gap:16px;padding:20px}.ve-shop .product-detail-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}}
+@media(max-width:660px){
+ .ve-shop .container{width:calc(100% - 22px)}
+ .ve-shop .top-bar,.ve-shop .floating-whatsapp,.ve-shop .floating-call,.ve-shop #scrollTop{display:none!important}
+ .ve-shop .shop-main{padding:9px 0 32px}
+ .ve-shop .shop-hero{grid-template-columns:1fr;gap:10px;padding:15px;border-radius:17px}
+ .ve-shop .shop-hero h1{font-size:26px;line-height:1.35}
+ .ve-shop .shop-hero p{font-size:13px;margin-bottom:9px}
+ .ve-shop .shop-search{min-height:48px}
+ .ve-shop .shop-search input{height:44px}
+ .ve-shop .shop-hero-photo img{height:75px;object-position:center 48%}
+ .ve-shop .shop-hero-photo figcaption{padding:18px 8px 4px;font-size:10px}
+ .ve-shop .shop-browse{margin-top:10px}
+ .ve-shop .shop-toolbar{padding:9px;border-radius:13px}
+ .ve-shop .catalogue-select-row{grid-template-columns:1fr 1fr;gap:7px}
+ .ve-shop .catalogue-select-row label:last-child{grid-column:1/-1}
+ .ve-shop .catalogue-select{font-size:12px;padding:6px;min-height:40px}
+ .ve-shop .shop-result{margin-top:6px}
+ .ve-shop .shop-result p,.ve-shop #shop-reset{font-size:12px}
+ .ve-shop .product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .ve-shop .product-card{border-radius:12px}
+ .ve-shop .product-card-content{gap:5px;padding:9px}
+ .ve-shop .product-card h3{font-size:14px}
+ .ve-shop .shop-description{display:none}
+ .ve-shop .shop-price strong{font-size:15px}
+ .ve-shop .shop-brand-options{gap:4px}
+ .ve-shop .family-brand-option{padding:6px;font-size:11px}
+ .ve-shop .shop-action{font-size:12px;min-height:44px}
+ .ve-shop .product-detail-layout,.ve-shop .shop-detail-sections{grid-template-columns:1fr;gap:12px}
+ .ve-shop .product-gallery{padding:10px}
+ .ve-shop .product-main-image{height:clamp(185px,57vw,300px)}
+ .ve-shop .product-info-card,.ve-shop .shop-open-panel{padding:15px}
+ .ve-shop .shop-open-panel h2{font-size:20px}
+ .ve-shop .product-detail-mrp strong{font-size:24px}
+ .ve-shop #related-products{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ve-shop #related-products .product-card>img{height:130px}
+}
+@keyframes shop-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes shop-shimmer{from{background-position:200% 0}to{background-position:0 0}}
+@keyframes shop-confirm{0%{transform:scale(.98)}55%{transform:scale(1.025)}100%{transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.ve-shop *, .ve-shop *::before,.ve-shop *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
