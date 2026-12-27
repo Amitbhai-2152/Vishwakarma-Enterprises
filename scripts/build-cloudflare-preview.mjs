@@ -2,6 +2,7 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {parseReviewPrice,createReviewMode,reviewCatalogue,enhanceReviewScript,reviewStyle} from './price-mode-review.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.cloudflare-preview');
@@ -176,6 +177,9 @@ cartSample=once(cartSample,"} else location.assign(url);","} else return;");
 cartSample=cartSample.replaceAll('href="tel:9006073802"','href="#cart-preview-note"').replaceAll('https://wa.me/918709820193','cart-review.html');
 cartSample=once(cartSample,"<a class=\"plain\" href=\"register-demo.html\">${t('दुकान का नमूना रजिस्टर देखें','View sample owner register')}</a>","");
 cartSample=once(cartSample,"$('#back').href=demo?'cart.html':'products.html';","$('#back').href='cart-review.html';");
+cartSample=enhanceReviewScript(cartSample,once);
+writeFileSync(join(out,'js/price-mode-review.js'),[parseReviewPrice,createReviewMode,reviewCatalogue].map(fn=>'export '+fn.toString()).join('\n'));
+writeFileSync(join(out,'css/price-mode-review.css'),reviewStyle);
 writeFileSync(join(out,'js/cart-review.js'),cartSample);
 let cartReview=readFileSync(join(out,'cart.html'),'utf8');
 cartReview=once(cartReview,'js/bill.js?v=23a3','js/cart-review.js?v=23a3');
@@ -185,8 +189,10 @@ cartReview=once(cartReview,'<script src="js/slip.js?v=phase11a4"></script>','');
 cartReview=once(cartReview,'<meta name="referrer" content="no-referrer">',`<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">`);
 cartReview=once(cartReview,'<main class="shell">',`<main class="shell"><section id="cart-preview-note" class="cart-review-note"><strong>केवल नमूना / REVIEW ONLY</strong><p>10 काल्पनिक सामान, दाम और छूट। A4 प्रिंट और PDF जाँचें। घर पर डिलीवरी जाँचने के लिए गाँव: काल्पनिक गाँव, PIN: 123456. केवल काल्पनिक नाम, मोबाइल व पता भरें। कोई असली ऑर्डर या WhatsApp नहीं जाएगा।</p></section>`);
 cartReview=once(cartReview,'href="cart.html" aria-current="page"','href="cart-review.html" aria-current="page"');
+cartReview=once(cartReview,'</head>','<link rel="stylesheet" href="css/price-mode-review.css"></head>');
+cartReview=once(cartReview,'10 काल्पनिक सामान, दाम और छूट। A4 प्रिंट और PDF जाँचें।','10 काल्पनिक सामान। ऑफर कोड में STAFF-DEMO डालकर दुकान मोड आज़माएँ। यह सार्वजनिक नमूना कोड है, असली पासवर्ड नहीं। A4 प्रिंट और PDF जाँचें।');
 writeFileSync(join(out,'cart-review.html'),cartReview);
-files.push('cart-review.html','js/cart-review.js','js/offer-demo-review.js');
+files.push('cart-review.html','js/cart-review.js','js/offer-demo-review.js','js/price-mode-review.js','css/price-mode-review.css');
 edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a></p>'));
 const banner = '<div role="status" style="padding:10px;text-align:center;background:#fff4d3;color:#512b00;font:600 14px system-ui">केवल परीक्षण — असली ऑर्डर न करें। / REVIEW ONLY — no real orders.</div>';
 for (const path of pages) {
