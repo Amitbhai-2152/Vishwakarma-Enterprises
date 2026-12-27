@@ -237,6 +237,7 @@ function receipt(info) {
     ${b.rows.map(line).join('')}
     <div class="summary">
       <div id="price-breakdown">${priceBreakdown(b)}</div>
+      ${stage!==2?`<p class="cart-draft-terms"><a href="terms.html" target="_blank" rel="noopener noreferrer">${t('नियम व शर्तें देखें','View terms & conditions')}</a></p>`:''}
       <section class="estimate-terms"><h3>${b.termsTitle}</h3><ol>${b.terms.map(term=>'<li>'+esc(term)+'</li>').join('')}</ol><p class="ve-policy-links"><a href="terms.html" target="_blank" rel="noopener noreferrer">${t('पूरी नियमावली','Full business terms')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी नीति','Returns policy')}</a></p></section>
       <div class="stamp"><span>${b.legal}</span><b>${b.thanks}</b></div>
     </div>`;
@@ -375,8 +376,8 @@ function options(info) {
   const generalIssue=storeOrderIssue(storeControls,info.rows.map(r=>({quantity:r.qty})),null,info.offer.netPaise);
   const head = (i,title) => `<div class="intro"><div><span class="kicker">${t('चरण','Step')} ${i} / 3</span><h2 id="heading" tabindex="-1">${title}</h2></div>${illustration(stage)}</div>`;
   const edit = `<button class="plain" data-stage="0">${icon('edit')}${t('पर्ची बदलें','Edit list')}</button>`;
-  if (stage===0) return `${head(1,t('मेरी पर्ची','My list'))}
-    <p>${!catalogueVerified?t('पर्ची सुरक्षित है। इंटरनेट आने पर दाम फिर जाँचें।','Your saved list is safe. Recheck prices when connected.'):blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):overflow?t('मात्रा जाँचें या दुकान से पूछें।','Check quantities or contact the shop.'):changed?t('बदले हुए दाम देखें, फिर उन्हें स्वीकार करें।','Review and accept the updated prices.'):t('साइज़ और गिनती देख लें। फिर चुनें कि सामान कैसे लेंगे।','Check sizes and quantities, then choose how to get your items.')}</p>
+  if (stage===0) return `${head(1,t('आगे बढ़ें','Continue'))}
+    <p>${!catalogueVerified?t('पर्ची सुरक्षित है। इंटरनेट आने पर दाम फिर जाँचें।','Your saved list is safe. Recheck prices when connected.'):blocked?t('जो सामान उपलब्ध नहीं है उसे हटाएँ, फिर आगे बढ़ें।','Remove unavailable items to continue.'):overflow?t('मात्रा जाँचें या दुकान से पूछें।','Check quantities or contact the shop.'):changed?t('बदले हुए दाम देखें, फिर उन्हें स्वीकार करें।','Review and accept the updated prices.'):t('ऑफर कोड हो तो लगाएँ, फिर डिलीवरी चुनें।','Apply an offer code if you have one, then choose delivery.')}</p>
     ${!catalogueVerified?`<button class="primary" data-retry>${t('दाम फिर जाँचें','Retry price check')}${icon('next')}</button>`:''}
     ${catalogueVerified&&changed?`<button class="primary accept-price" data-accept-prices>${icon('check')}${t('नए दाम स्वीकार करें','Accept updated prices')}</button>`:''}
     ${generalIssue&&catalogueVerified?`<p class="ve-store-notice" role="status">${esc(registerMessage(generalIssue))}</p>`: ''}
@@ -463,18 +464,25 @@ function show() {
   $('#locale').textContent = t('English','हिन्दी');
   $('#my-orders').hidden=!trackingStore||storeControls?.tracking===false;if(trackingStore){$('#my-orders').textContent=t('मेरे ऑर्डर','My orders');$('#my-orders').href=savedListLink();}
   document.title = t('मेरी पर्ची','My list')+' · Vishwakarma Enterprises';
+  $('#cart-intro').hidden=false;
+  $('#cart-title').textContent=t('मेरी पर्ची','My list');
+  $('#cart-description').textContent=!list.length?t('अपनी खरीदारी की सूची बनाएँ।','Build your shopping list.'):[
+    t('सामान और मात्रा जाँचें।','Check your items and quantities.'),
+    t('डिलीवरी या दुकान से सामान लेने का विकल्प चुनें।','Choose delivery or store pickup.'),
+    t('बिल जाँचें, फिर दुकान को भेजें।','Review your estimate, then send it to the shop.')
+  ][stage];
   $('#steps').innerHTML = list.length ? [t('पर्ची','My list'),t('डिलीवरी','Delivery'),t('बिल','Review')].map((s,i)=>
     `<div ${i===stage?'aria-current="step"':''} class="${i<=stage?'on':''}"><span>${i<stage?icon('check'):i+1}</span>${s}</div>`).join('') : '';
   $('#steps').setAttribute('aria-label',t('आपका चरण','Progress'));
   const announcement=$('#store-announcement');announcement.hidden=!storeControls?.announcement;announcement.textContent=storeControls?.announcement?storeControls.announcementText:'';
   $('#desk').hidden = !list.length;
   $('#jump').hidden = !list.length || stage===1;
-  $('#jump').innerHTML = (stage===0?t('छूट और डिलीवरी','Offers & delivery'):(demo?t('नमूना बिल सेव करें','Save sample estimate'):t('बिल सेव करें या भेजें','Save or send')))+icon('down');
+  $('#jump').innerHTML = (stage===0?t('आगे बढ़ें · छूट और डिलीवरी','Continue · offers & delivery'):(demo?t('नमूना बिल देखें','Review sample estimate'):t('बिल सेव करें या भेजें','Save or send')))+icon('down');
   document.body.dataset.stage=String(stage);
   $('#steps').classList.remove('progress');
   if(!list.length) {
     document.body.classList.remove('below');
-    $('#steps').innerHTML = `<div class="empty">${t('पर्ची अभी खाली है','Your list is empty')} ${demo?`<button class="primary" data-reset-demo>${t('नमूना फिर शुरू करें','Reset sample')}</button>`:`<a class="primary" href="products.html">${t('सामान जोड़ें','Add items')}</a>`}</div>`;
+    $('#steps').innerHTML = `<div class="empty"><div class="cart-empty-art" aria-hidden="true">${illustration(0)}</div><h2>${t('पर्ची अभी खाली है','Your list is empty')}</h2><p>${t('उत्पादों में से अपना सामान चुनकर पर्ची में जोड़ें।','Choose items from the catalogue to add to your list.')}</p> ${demo?`<button class="primary" data-reset-demo>${t('नमूना फिर शुरू करें','Reset sample')}</button>`:`<a class="primary" href="products.html">${t('सामान जोड़ें','Add items')}</a>`}</div>`;
     $('#paper').textContent='';
     $('#actions').textContent='';
     return;

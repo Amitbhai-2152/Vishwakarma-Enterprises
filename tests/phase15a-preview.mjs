@@ -57,6 +57,17 @@ try {
   assert.match(orderSample,/const localStorage=\{getItem:k=>memory.get/);
   assert.match(readFileSync(join(out,'track.html'),'utf8'),/href="track-review.html"/);
   assert.equal(readFileSync(join(out,'js/order-tracking.js'),'utf8'),readFileSync(join(fixture,'js/order-tracking.js'),'utf8'));
+  const cartReview=readFileSync(join(out,'cart-review.html'),'utf8');
+  const cartSample=readFileSync(join(out,'js/cart-review.js'),'utf8');
+  assert.match(cartReview,/REVIEW ONLY/);assert.match(cartReview,/connect-src 'none'/);
+  assert.match(cartReview,/js\/cart-review.js/);assert(!cartReview.includes('js/pwa.js'));assert(!cartReview.includes('js/slip.js'));assert(!cartReview.includes('js/bill.js'));
+  assert.match(cartSample,/const demo=true;/);assert.match(cartSample,/const registerDemo=true;/);
+  assert.match(cartSample,/products:demoProducts\(\),controls:/);
+  assert.match(cartSample,/response=await demoRegistration/);assert(!cartSample.includes('await sendRegistration('));assert(!cartSample.includes('https://wa.me/'));assert(!cartSample.includes('href="tel:'));
+  assert(!cartSample.includes('trackingStore=createTrackingStore('));assert(!cartSample.includes('await getStoreControls(true)'));
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:cartSample,encoding:'utf8'}).status,0);
+  assert.equal(readFileSync(join(out,'js/bill.js'),'utf8'),readFileSync(join(fixture,'js/bill.js'),'utf8'));
+  assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-review.html"/);
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);
   assert.match(readFileSync(join(out,'_redirects'),'utf8'),/^\/ \/index\.html 302/);
   for(const path of ['private-secret.txt','register-demo.html','apps-script','tests','scripts','sitemap.xml']) assert.equal(existsSync(join(out,path)),false,path);
@@ -70,6 +81,7 @@ try {
   checkMotion();
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  assert(!existsSync(join(out,'cart-review.html')));assert(!existsSync(join(out,'js/cart-review.js')));assert(!readFileSync(join(out,'cart.html'),'utf8').includes('cart-review.html'));
   assert(!existsSync(join(out,'track-review.html')));assert(!existsSync(join(out,'js/order-review.js')));
   assert(!readFileSync(join(out,'track.html'),'utf8').includes('track-review.html'));
   const liveHome=readFileSync(join(out,'index.html'),'utf8');
