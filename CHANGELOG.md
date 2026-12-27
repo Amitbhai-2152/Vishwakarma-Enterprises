@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-27 — Phase 26A: customer complaint experience
+- Refresh complaint page with storefront-matched burgundy, cream and gold palette, locally packaged heading font, responsive form, accessible CSS support-chat icon replacing the heart, clearer privacy note, contact actions and receipt presentation. Refine finite local GSAP entrance motion and reduced-motion fallback; no new libraries or remote assets. Existing complaint submission, validation, endpoint gates, receipt, translation text and navigation remain unchanged.
+- Release 2026.12.27-26a.1: synchronize existing homepage and catalogue update markers only, without changing those pages' layout or behaviour. Local mocked bilingual demo submission/copy/reset (no requests), navigation, app update and Cloudflare review-build suites pass. Actual visual mobile/desktop review and real deployment remain pending; no live complaint submitted. Revert PR to restore previous design; no data/config migration.
+
 ## Unreleased — 2026-12-27 — Phase 24E: production shop pricing, guarded activation
 - Owner reported the separate authenticated TEST flow passed five checks. From current main add live-host-only offer-field staff authorization, per-variant in-memory selling rates, original-MRP stale check, inline Save feedback, regular offers/delivery and compact registered estimate print/PDF. Staff registers without automatically opening WhatsApp or creating tracking access on shop device. Ordinary customer ordering retains existing path; staff retry cannot automatically renew a conflicting reference. No catalogue/stock, Product Editor, spreadsheet schema, production settings or notification changes.
 - Existing register adapter adds a separately signed and bound exact-production path, disabled by default; rejects known TEST fixtures and forged prices/fees, reuses ordinary lock, sequence and idempotency, audits source and original MRP in Items JSON. Separate admin review branch phase24e-production-staff-billing. [Setup and rollback](docs/STAFF-PRICE-PRODUCTION.md). Release 2026.12.27-24e.1; TEST draft PR #56 remains separate.
@@ -236,4 +240,5 @@ The following entries are taken from recent GitHub commit titles and UTC commit 
 - Related PR/commit links
 - Tests performed/results, pending checks and limitations
 - External setup/migration (non-sensitive), compatibility and rollback
+
 

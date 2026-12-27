@@ -45,10 +45,11 @@
   const scenes = {
     customerStart: tl => {
       rise(tl,find('.hero'),0,{y:16,duration:.55});
-      pop(tl,find('.hero-icon'),.14,.7);
+      pop(tl,find('.hero-icon'),.10,.84);
+      rise(tl,find('.hero-copy h1,.hero-copy p'),.09,{y:8,duration:.34,stagger:.045});
       rise(tl,find('#formCard'),.12,{y:18});
       rise(tl,find('#form > label'),.24,{stagger:.06,y:9});
-      rise(tl,find('#submit'),.47,{y:7});
+      rise(tl,find('.privacy-note,#submit'),.36,{y:6,duration:.32,stagger:.04});
     },
     customerSuccess: tl => {
       rise(tl,find('#success'),0,{y:18,duration:.48});
@@ -82,3 +83,4 @@
     run(name) { if(Object.hasOwn(scenes,name)) play(name,scenes[name]); }
   });
 })();
+
