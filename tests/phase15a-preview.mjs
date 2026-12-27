@@ -14,7 +14,8 @@ try {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
-  mkdirSync(join(fixture,'scripts'));copyFileSync(join(base,'scripts/build-cloudflare-preview.mjs'),join(fixture,'scripts/build-cloudflare-preview.mjs'));
+  mkdirSync(join(fixture,'scripts'));copyFileSync(join(base,'scripts/build-cloudflare-preview.mjs'),join(fixture,'scripts/build-cloudflare-preview.mjs'));copyFileSync(join(base,'scripts/price-mode-review.mjs'),join(fixture,'scripts/price-mode-review.mjs'));
+  for(const path of ['staff-test-fixture.mjs','staff-test-build.mjs','staff-handoff-client.js'])copyFileSync(join(base,'scripts',path),join(fixture,'scripts',path));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -59,7 +60,26 @@ try {
   assert.equal(readFileSync(join(out,'js/order-tracking.js'),'utf8'),readFileSync(join(fixture,'js/order-tracking.js'),'utf8'));
   const cartReview=readFileSync(join(out,'cart-review.html'),'utf8');
   const cartSample=readFileSync(join(out,'js/cart-review.js'),'utf8');
+  const staffTest=readFileSync(join(out,'js/cart-staff-test.js'),'utf8');
+  assert.match(staffTest,/handoff.submit\(payload,overrides\)/);assert.match(staffTest,/handoff.unlock/);assert(!staffTest.includes('response=await demoRegistration'));
+  assert.match(readFileSync(join(out,'cart-staff-test.html'),'utf8'),/TEST STAFF/);assert.match(readFileSync(join(out,'cart-staff-test.html'),'utf8'),/connect-src 'none'/);
   assert.match(cartReview,/REVIEW ONLY/);assert.match(cartReview,/connect-src 'none'/);
+  assert.match(cartReview,/STAFF-DEMO/);assert.match(cartReview,/price-mode-review.css/);assert(existsSync(join(out,'js/price-mode-review.js')));assert.match(cartSample,/staff=createReviewMode/);
+  assert.match(cartSample,/staffFeedback\(index,message\)/);
+  assert.match(cartSample,/field\.getBoundingClientRect\(\)\.top-before,behavior:'instant'/);
+  assert.match(cartSample,/\$\{shopPanel\}<div class="offer-panel">/);
+  assert.match(cartSample,/evaluateOffers\(rules,requestedCode,info/);
+  assert.match(cartSample,/reviewCatalogue\(catalogue,list,staff\):catalogue,rules,deliverySettings/);
+  // Execute the generated anchor function against a tiny DOM stub to verify
+  // positive and negative layout movements without scrolling to the top.
+  const anchor=cartSample.match(/function staffRenderAt\(index,message\)\{[\s\S]*?\n\}/)[0];
+  for(const delta of [-40,0,75]){
+    let top=320,focus=null,movement=null,feedback=null;
+    const field={getBoundingClientRect:()=>({top}),closest:()=>({querySelector:()=>({focus:opts=>focus=opts})})};
+    const render=new Function('$','show','window','staffFeedback',anchor+'; return staffRenderAt')(
+      ()=>field,()=>{top+=delta;},{scrollBy:opts=>movement=opts},(i,msg)=>feedback=[i,msg]);
+    render(4,'Saved');assert.deepEqual(focus,{preventScroll:true});assert.deepEqual(movement,{top:delta,behavior:'instant'});assert.deepEqual(feedback,[4,'Saved']);
+  }
   assert.match(cartReview,/js\/cart-review.js/);assert(!cartReview.includes('js/pwa.js'));assert(!cartReview.includes('js/slip.js'));assert(!cartReview.includes('js/bill.js'));
   const demoReview=readFileSync(join(out,'js/offer-demo-review.js'),'utf8');
   assert.match(cartSample,/offer-demo-review\.js/);assert.equal((demoReview.match(/"id":"DEMO-\d{2}"/g)||[]).length,10);
@@ -83,7 +103,7 @@ try {
   checkMotion();
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
-  assert(!existsSync(join(out,'cart-review.html')));assert(!existsSync(join(out,'js/cart-review.js')));assert(!existsSync(join(out,'js/offer-demo-review.js')));assert(!readFileSync(join(out,'cart.html'),'utf8').includes('cart-review.html'));
+  assert(!existsSync(join(out,'js/price-mode-review.js')));assert(!existsSync(join(out,'css/price-mode-review.css')));assert(!existsSync(join(out,'cart-review.html')));assert(!existsSync(join(out,'cart-staff-test.html')));assert(!existsSync(join(out,'js/staff-handoff-client.js')));assert(!existsSync(join(out,'js/cart-review.js')));assert(!existsSync(join(out,'js/offer-demo-review.js')));assert(!readFileSync(join(out,'cart.html'),'utf8').includes('cart-review.html'));
   assert(!existsSync(join(out,'track-review.html')));assert(!existsSync(join(out,'js/order-review.js')));
   assert(!readFileSync(join(out,'track.html'),'utf8').includes('track-review.html'));
   const liveHome=readFileSync(join(out,'index.html'),'utf8');

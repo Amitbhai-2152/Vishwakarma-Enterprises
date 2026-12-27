@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {parseReviewPrice,createReviewMode,reviewCatalogue} from '../scripts/price-mode-review.mjs';
+import {verifyRegistration,cleanRegistration} from '../js/register-core.js';
+import {estimateRecord,priceRow,estimateTotals} from '../js/estimate-model.js';
+import {evaluateOffers} from '../js/offer-model.js';
+const row={id:'DEMO-01',brand:'Sample',size:'25 mm',occurrence:0,unit:'piece',qty:2,price:450};
+const other={...row,occurrence:1};
+for(const value of ['', '0','-1','12.999','1e2','NaN','1000000','Infinity','1,000','<script>'])assert.equal(parseReviewPrice(value),null,value);
+assert.equal(parseReviewPrice('400.50'),40050);assert.equal(parseReviewPrice('0.01'),1);assert.equal(parseReviewPrice('999999.99'),99999999);
+const mode=createReviewMode();
+assert.equal(mode.set(row,'400.50'),false);assert.equal(mode.unlock('STAFF-WRONG'),false);
+assert(mode.unlock('STAFF-DEMO'));assert(mode.set(row,'400.50'));assert.equal(mode.price(row),40050);assert.equal(mode.price(other),null);
+const catalogue=[{id:row.id,brand:row.brand,unit:row.unit,name:{en:'Sample pipe'},availability:'available',sizes:[{name:row.size,mrp:450},{name:row.size,mrp:500}]}];
+const modified=reviewCatalogue(catalogue,[row,other],mode);assert.equal(modified[0].sizes[0].mrp,400.50);assert.equal(modified[0].sizes[1].mrp,500);assert.equal(catalogue[0].sizes[0].mrp,450);
+const priced=priceRow({...row,price:400.50},modified,true);
+const estimate=estimateRecord({number:'VE-ABCDEFGH',createdAt:'2026-12-27T00:00:00.000Z'},[priced],'pickup',evaluateOffers([],'',estimateTotals([priced]),true));
+const request=cleanRegistration({version:1,requestId:'a'.repeat(32),estimate,contact:{name:'Sample Buyer',mobile:'9000000000',address:'',note:''},requestedCode:''});
+assert.equal(verifyRegistration(request,modified,[]).estimate.netItemsPaise,80100);
+assert.throws(()=>verifyRegistration(request,catalogue,[]),/PRICE_CHANGED/,'normal register rejects altered rate');
+assert.equal(mode.rotate('STAFF-DEMO'),false);assert(mode.rotate('STAFF-ABCD'));assert.equal(mode.active,false);assert.equal(mode.price(row),null);assert.equal(mode.unlock('STAFF-DEMO'),false);assert(mode.unlock('STAFF-ABCD'));
+assert(mode.set(row,'1'));mode.reset(row);assert.equal(mode.price(row),null);assert(mode.set(row,'2'));mode.lock();assert.equal(mode.price(row),null);assert.equal(mode.active,false);assert.equal(createReviewMode().unlock('STAFF-ABCD'),false);
+console.log('PASS fictional price parsing, lock, rotation, per-variant isolation, untouched catalogue and normal-register rejection');
+
+// Offers remain available with a custom rate; they are recomputed from it.
+const rule={id:'TEN',mode:'code',code:'DEMO10',kind:'percent',value:1000,active:true,startAt:null,endAt:null,minSubtotalPaise:100,maxDiscountPaise:null};
+const offer=evaluateOffers([rule],'DEMO10',estimateTotals([priced]),true);
+assert.equal(offer.discountPaise,8010);assert.equal(offer.netPaise,72090);
+const withOffer=cleanRegistration({...request,contact:request.contact,requestedCode:'DEMO10',estimate:estimateRecord({number:request.estimate.reference,createdAt:request.estimate.createdAt},[priced],'pickup',offer)});
+assert.equal(verifyRegistration(withOffer,modified,[rule]).estimate.netItemsPaise,72090);
+assert.throws(()=>verifyRegistration(withOffer,catalogue,[rule]),/PRICE_CHANGED/);
+console.log('PASS coupon on custom selling subtotal and ordinary verification guard');

@@ -223,3 +223,66 @@ feeAvailable=false;assert.deepEqual(post(priced),ackV3);feeAvailable=true;assert
 const free=clone(priced);free.requestId='ef'.repeat(16);free.estimate.reference='VE-22222222';free.contact.mobile='9876543215';free.estimate.delivery.feePaise=0;deliverySettings={...deliverySettings,freeDeliveryMinPaise:180000};assert(post(free).ok);assert.equal(rows.at(-1)[14],0);assert.equal(rows.at(-1)[15],1800);
 const pendingV3=clone(priced);pendingV3.requestId='9a'.repeat(16);pendingV3.estimate.reference='VE-33333333';pendingV3.contact.mobile='9876543216';pendingV3.deliveryLocation={village:'Unlisted fictional village',pin:'123456',address:'Fictional address'};pendingV3.contact.address='Village: Unlisted fictional village | PIN: 123456 | Address: Fictional address';pendingV3.estimate.delivery.feePaise=null;assert(post(pendingV3).ok);assert.equal(rows.at(-1)[14],'Pending confirmation');assert.equal(rows.at(-1)[15],'Pending confirmation');
 console.log('PASS: authoritative v3 fixed/free/manual rates, forged fee and legacy bypass denied, exact address/PIN, fixed environment URL, outage and exact retry, original Sheet schema.');
+
+// Phase 24B: signed TEST-only shop prices, existing lock and numbering.
+const staffKey='d'.repeat(64),staffEpoch='e'.repeat(32);
+const staffRequest=clone(request);staffRequest.requestId='bb'.repeat(16);staffRequest.estimate.reference='VE-44444444';
+staffRequest.contact.mobile='9000000000';staffRequest.estimate.items[0].unitMrpPaise=40000;staffRequest.estimate.items[0].amountPaise=160000;staffRequest.estimate.knownSubtotalPaise=160000;staffRequest.estimate.discountPaise=16000;staffRequest.estimate.netItemsPaise=144000;
+const staffOffer={id:'TEST-TEN',mode:'code',code:'TEST10',kind:'percent',value:1000};
+staffRequest.estimate.offer=staffOffer;staffRequest.requestedCode='TEST10';
+offerConfig.offers=[{...staffOffer,active:true,minSubtotalPaise:100000,maxDiscountPaise:null,startAt:null,endAt:null}];
+const staffBody={actor:'Amitbhai-2152',request:staffRequest,overrides:[{productId:'P001',brand:'Prince',size:'1 inch',occurrence:0,unit:'piece',expectedMrpPaise:45000,sellingPaise:40000}]};
+let staffNonce=0;
+function staffEnvelope(payload=staffBody,time=now,epoch=staffEpoch){
+  const nonce=(++staffNonce).toString(16).padStart(32,'0'),text=JSON.stringify(payload);
+  return {bridge:'staff-price-test',epoch,issuedAt:time,nonce,payload:text,signature:crypto.createHmac('sha256',staffKey).update('STAFF_PRICE_TEST_V1\n'+epoch+'\n'+time+'\n'+nonce+'\n'+text).digest('hex')};
+}
+const beforeStaff=rows.length;
+assert.equal(post(staffEnvelope()).code,'STAFF_DENIED','disabled defaults');
+props.set('STAFF_PRICE_TEST_BRIDGE_KEY',staffKey);props.set('STAFF_PRICE_TEST_EPOCH',staffEpoch);props.set('STAFF_PRICE_TEST_ENABLED','true');props.set('STAFF_PRICE_TEST_BOUND_ID','TEST_SHEET');
+assert.equal(post(staffEnvelope()).code,'STAFF_DENIED','production register cannot accept staff mode even with valid signature');
+props.delete('STAFF_PRICE_TEST_ENABLED');props.delete('STAFF_PRICE_TEST_BOUND_ID');
+assert.throws(()=>vm.runInContext('bindStaffPriceTest()',ctx),e=>e.code==='STAFF_DENIED');
+bookName='Vishwakarma Enterprises – Estimate Register (TEST)';
+props.set('RESTRICTIONS_MODE','TEST');for(const k of ['RESTRICTIONS_BOUND_ID','RESTRICTIONS_BOUND_MODE','RESTRICTIONS_BOUND_TAB'])props.delete(k);
+restrictionRows.length=0;restrictionCreated=false;vm.runInContext('setupRestrictions()',ctx);
+vm.runInContext('bindStaffPriceTest()',ctx);props.set('STAFF_PRICE_TEST_ENABLED','true');assert.equal(props.get('STAFF_PRICE_TEST_BOUND_ID'),'TEST_SHEET');
+assert.equal(post(staffRequest).code,'PRICE_CHANGED','unsigned public order cannot set a custom price');
+assert.equal(post({...staffEnvelope(),signature:'0'.repeat(64)}).code,'STAFF_DENIED');
+const tampered=staffEnvelope();tampered.payload=tampered.payload.replace('40000','39000');assert.equal(post(tampered).code,'STAFF_DENIED');
+assert.equal(post(staffEnvelope(staffBody,now-120001)).code,'STAFF_DENIED');
+assert.equal(post(staffEnvelope(staffBody,now,'0'.repeat(32))).code,'STAFF_DENIED');
+assert.equal(post(staffEnvelope({...staffBody,actor:'another-owner'})).code,'BAD_REQUEST');
+assert.equal(post(staffEnvelope({...staffBody,overrides:[...staffBody.overrides,...staffBody.overrides]})).code,'BAD_REQUEST');
+const changedMrp=clone(staffBody);changedMrp.overrides[0].expectedMrpPaise=45100;assert.equal(post(staffEnvelope(changedMrp)).code,'PRICE_CHANGED');
+const forgedDiscount=clone(staffBody);forgedDiscount.request.estimate.discountPaise=99999;forgedDiscount.request.estimate.netItemsPaise=60001;assert.equal(post(staffEnvelope(forgedDiscount)).code,'PRICE_CHANGED');
+operational={...defaults,offers:false};assert.equal(post(staffEnvelope()).code,'PRICE_CHANGED');operational=defaults;
+assert.equal(rows.length,beforeStaff);
+const staffAck=post(staffEnvelope());assert(staffAck.ok,JSON.stringify(staffAck));assert.equal(rows.length,beforeStaff+1);
+const staffRow=rows.at(-1),audit=JSON.parse(staffRow[18])[0];assert.equal(staffRow[13],1440);assert.equal(staffRow[12],160);
+assert.equal(audit.catalogueMrpPaise,45000);assert.equal(audit.sellingPricePaise,40000);assert.equal(audit.priceSource,'STAFF_OVERRIDE');assert.equal(audit.staffActor,'Amitbhai-2152');assert.equal(staffRow.length,21);
+assert.deepEqual(post(staffEnvelope()),staffAck);assert.equal(rows.length,beforeStaff+1);
+const alteredStaff=clone(staffBody);alteredStaff.request.contact.note='Changed';assert.equal(post(staffEnvelope(alteredStaff)).code,'REQUEST_CONFLICT');
+props.set('STAFF_PRICE_TEST_EPOCH','f'.repeat(32));assert.equal(post(staffEnvelope()).code,'STAFF_DENIED');assert.equal(rows.length,beforeStaff+1);
+props.delete('STAFF_PRICE_TEST_ENABLED');assert.equal(post(staffEnvelope(staffBody,now,'f'.repeat(32))).code,'STAFF_DENIED');
+console.log('PASS: TEST-only signed staff price, tamper/expiry/revocation/production rejection, verified coupon on adjusted subtotal, original MRP audit, existing sequence and idempotency.');
+// Phase 24D: actual generated preview fixture, independent of published data.
+props.set('STAFF_PRICE_TEST_EPOCH',staffEpoch);props.set('STAFF_PRICE_TEST_ENABLED','true');now+=86400000;
+const sample=clone(staffBody);
+sample.request.requestId='ab'.repeat(16);sample.request.estimate.reference='VE-55555555';
+sample.request.contact={name:'TEST STAFF',mobile:'9000000000',address:'',note:''};
+sample.request.estimate.items[0]={...sample.request.estimate.items[0],productId:'DEMO-01',brand:'Sample',size:'25 mm'};
+sample.overrides[0]={...sample.overrides[0],productId:'DEMO-01',brand:'Sample',size:'25 mm'};
+sample.request.requestedCode='DEMO10';sample.request.estimate.offer={...staffOffer,id:'DEMO-TEN',code:'DEMO10'};
+const n=rows.length,fetchCount=external;
+assert.equal(post(sample.request).code,'PRICE_CHANGED');
+const unsignedFetches=external;
+const wrongIdentity=clone(sample);wrongIdentity.request.contact.name='Real person';assert.equal(post(staffEnvelope(wrongIdentity)).code,'STAFF_DENIED');
+const sampleAck=post(staffEnvelope(sample));assert(sampleAck.ok,JSON.stringify(sampleAck));assert.equal(external,unsignedFetches);assert.equal(rows.length,n+1);assert.equal(rows.at(-1)[15],1440);
+assert.deepEqual(post(staffEnvelope(sample)),sampleAck);assert.equal(rows.length,n+1);
+const home=clone(sample);home.request.requestId='ac'.repeat(16);home.request.estimate.reference='VE-66666666';home.request.version=3;
+home.request.deliveryLocation={village:'काल्पनिक गाँव',pin:'123456',address:'TEST ADDRESS'};home.request.contact.address='Village: काल्पनिक गाँव | PIN: 123456 | Address: TEST ADDRESS';home.request.estimate.delivery={method:'delivery',feePaise:5000};
+const homeAck=post(staffEnvelope(home));assert(homeAck.ok,JSON.stringify(homeAck));assert.equal(homeAck.deliveryPricingSaved,true);assert.equal(rows.at(-1)[15],1490);assert.equal(rows.length,n+2);
+const forgedHome=clone(home);forgedHome.request.requestId='ad'.repeat(16);forgedHome.request.estimate.reference='VE-77777777';forgedHome.request.estimate.delivery.feePaise=0;assert.equal(post(staffEnvelope(forgedHome)).code,'DELIVERY_CHANGED');
+assert.equal(rows.length,n+2);
+console.log('PASS: isolated fictional TEST checkout: coupon, delivery, contact isolation, no catalogue fetch and duplicate-safe registration.');
