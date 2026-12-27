@@ -178,7 +178,7 @@ cartSample=once(cartSample,"<a class=\"plain\" href=\"register-demo.html\">${t('
 cartSample=once(cartSample,"$('#back').href=demo?'cart.html':'products.html';","$('#back').href='cart-review.html';");
 writeFileSync(join(out,'js/cart-review.js'),cartSample);
 let cartReview=readFileSync(join(out,'cart.html'),'utf8');
-cartReview=once(cartReview,'js/bill.js?v=23a2','js/cart-review.js?v=23a2');
+cartReview=once(cartReview,'js/bill.js?v=23a3','js/cart-review.js?v=23a3');
 cartReview=once(cartReview,'<link rel="manifest" href="manifest.json">','');
 cartReview=once(cartReview,'<script defer src="js/pwa.js?v=phase11a4"></script>','');
 cartReview=once(cartReview,'<script src="js/slip.js?v=phase11a4"></script>','');

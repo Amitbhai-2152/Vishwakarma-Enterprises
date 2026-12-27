@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-27 — Phase 23A.3: concise checkout terms
+- Replace the four-link line below WhatsApp with a single accessible "T&C apply" link to the existing terms page, which retains navigation to all other customer policies. Keep the link available even if ordering is paused; draft estimates retain their own compact link.
+- Shorten the four bilingual estimate terms (shop confirmation and customer agreement, price/stock/discount, delivery charges/timing, inspection and help with problems/returns/exchanges). Preserve the estimate/non-invoice disclaimer and underlying published policies. Tighten spacing in checkout and print; the PDF uses the same terms automatically. No checkout, delivery, customer data, admin or policy-page logic changes. Release marker 2026.12.27-23a.3.
+- Verification: all 29 local test scripts and generated register consistency passed; includes cart/link contracts, compact ten-item PDF model and long-list pagination, catalogue and Cloudflare preview/live isolation. Owner hosted review remains pending. Rollback: revert refinement commit (PR #55) and redeploy; no migration.
+
 ## Unreleased — 2026-12-27 — Phase 23A.2: compact A4 parchi
 - Compact the downloadable A4 PDF and native print stylesheet independently of the checkout screen. Retain logo, business address, original-style ink-friendly shop illustration, public reference, customer details, full item names/brand/size/ID, MRP, quantities, amounts, discounts, delivery, total, all four terms and estimate disclaimer. Wider product column, measured wrapping, compact rows, repeated PDF table headings and shorter continuation headers. Explicit Hindi and Latin canvas font runs preserve mixed-script reference numbers and sizes.
 - Extend only the generated Cloudflare safe checkout sample to ten fictional hardware items. The new demonstration catalogue module is excluded from live output. No order, delivery pricing, product, storage, admin or Apps Script changes. Release marker 2026.12.27-23a.2.

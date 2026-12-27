@@ -203,10 +203,10 @@ function billData(info) {
     note:t('दाम और उपलब्धता दुकान से पक्की करें।','Confirm prices and stock with the shop.'),
     termsTitle:t('नियम व शर्तें','Terms & conditions'),
     terms:[
-      t('यह खरीदारी से पहले का अनुमान है। ऑर्डर दुकान की पुष्टि के बाद पक्का होगा।','This is a pre-order estimate. The shop will confirm the order.'),
-      t('MRP, छूट और उपलब्धता खरीदारी से पहले दुकान से पक्की करें।','Confirm MRP, discounts and availability with the shop before purchase.'),
-      t('घर पर डिलीवरी का खर्च और समय दुकान से पहले तय करें।','Agree on delivery charges and timing with the shop before ordering.'),
-      t('सामान लेते समय साइज़, संख्या और हालत जाँचें। समस्या होने पर दुकान से संपर्क करें।','Check size, quantity and condition on receipt. Contact the shop if there is an issue.')
+      t('दुकान की पुष्टि और आपकी सहमति से ही ऑर्डर पक्का होगा।','Orders are confirmed only by the shop and with your agreement.'),
+      t('दाम, छूट और स्टॉक दुकान से पक्के करें।','Confirm prices, discounts and stock with the shop.'),
+      t('डिलीवरी शुल्क और समय पहले तय करें।','Confirm delivery charges and timing before ordering.'),
+      t('सामान का साइज़, मात्रा और हालत जाँचें। समस्या, वापसी या बदलाव पर दुकान से संपर्क करें।','Check size, quantity and condition. Contact the shop for problems, returns or exchanges.')
     ],
     legal:demo?t('केवल नमूना — खरीदारी के लिए मान्य नहीं।','DEMO ONLY — not valid for purchase.'):t('यह टैक्स इनवॉइस या भुगतान की रसीद नहीं है।','Estimate only. Not a tax invoice or proof of payment.'),
     thanks:t('धन्यवाद','Thank you'),
@@ -237,8 +237,8 @@ function receipt(info) {
     ${b.rows.map(line).join('')}
     <div class="summary">
       <div id="price-breakdown">${priceBreakdown(b)}</div>
-      ${stage!==2?`<p class="cart-draft-terms"><a href="terms.html" target="_blank" rel="noopener noreferrer">${t('नियम व शर्तें देखें','View terms & conditions')}</a></p>`:''}
-      <section class="estimate-terms"><h3>${b.termsTitle}</h3><ol>${b.terms.map(term=>'<li>'+esc(term)+'</li>').join('')}</ol><p class="ve-policy-links"><a href="terms.html" target="_blank" rel="noopener noreferrer">${t('पूरी नियमावली','Full business terms')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी नीति','Returns policy')}</a></p></section>
+      ${stage!==2?`<p class="cart-draft-terms"><a href="terms.html" target="_blank" rel="noopener noreferrer" aria-label="${t('पूरी नियम व शर्तें और ग्राहक नीतियाँ','Full terms and customer policies')}">T&amp;C apply</a></p>`:''}
+      <section class="estimate-terms"><h3>${b.termsTitle}</h3><ol>${b.terms.map(term=>'<li>'+esc(term)+'</li>').join('')}</ol></section>
       <div class="stamp"><span>${b.legal}</span><b>${b.thanks}</b></div>
     </div>`;
 }
@@ -268,7 +268,7 @@ function orderButton(){
   if(demo&&!registerDemo)return '';
   const issue=orderIssue();
   if(issue&&!pendingExactAttempt()&&(!registryEnabled||!registered()))return `<p class="ve-store-notice" role="status">${esc(registerMessage(issue))}</p><button class="primary send" disabled>${t('अभी ऑनलाइन ऑर्डर नहीं कर सकते','Online ordering unavailable')}</button>`;
-  return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button><p class="ve-policy-links">${t('ऑर्डर से पहले पढ़ें:','Before ordering:')} <a href="terms.html" target="_blank" rel="noopener noreferrer">${t('नियम','Terms')}</a> · <a href="privacy.html" target="_blank" rel="noopener noreferrer">${t('गोपनीयता','Privacy')}</a> · <a href="delivery.html" target="_blank" rel="noopener noreferrer">${t('डिलीवरी','Delivery')}</a> · <a href="returns.html" target="_blank" rel="noopener noreferrer">${t('वापसी','Returns')}</a></p>`;
+  return `<button class="primary send" data-send>${icon('chat')}${t('WhatsApp पर ऑर्डर भेजें','Order on WhatsApp')}</button>`;
 }
 function trackingPanel(){
   if(!trackingStore||!registered()||revisionNeeded()||stage!==2)return '';
@@ -435,6 +435,7 @@ function options(info) {
   return `${head(3,t('बिल जाँच लें','Review your estimate'))}
     <p>${demo||staging?t('केवल परीक्षण — असली WhatsApp मैसेज नहीं भेजा जाएगा।','Test only — no real WhatsApp message will be sent.'):registryEnabled?t('पर्ची दर्ज होगी और WhatsApp खुलेगा। वहाँ भेजें दबाएँ।','Your estimate will be registered and WhatsApp will open. Tap Send.'):t('WhatsApp में भेजें दबाएँ। दुकान की पुष्टि के बाद ही ऑर्डर पक्का होगा।','Tap Send in WhatsApp. Your order is confirmed by the shop.')}</p>
     ${orderButton()}
+    <p class="checkout-policy"><a href="terms.html" target="_blank" rel="noopener noreferrer" aria-label="${t('पूरी नियम व शर्तें और ग्राहक नीतियाँ','Full terms and customer policies')}">T&amp;C apply</a></p>
     ${trackingPanel()}
     ${sampleRegistrationPanel()}
     ${printButton()}<button class="plain" data-stage="1">${icon('truck')}${t('डिलीवरी बदलें','Edit delivery')}</button>${edit}
