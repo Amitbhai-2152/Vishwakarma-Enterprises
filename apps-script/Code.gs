@@ -456,6 +456,9 @@ function rstBridge(e){
 }
 
 
+const STAFF_SAMPLE_ITEMS=[{"id":"DEMO-01","brand":"Sample","name":{"hi":"यूपीवीसी पाइप","en":"UPVC pipe"},"size":"25 mm","price":450,"qty":2},{"id":"DEMO-02","brand":"Sample","name":{"hi":"यूपीवीसी एल्बो","en":"UPVC elbow"},"size":"25 mm","price":45,"qty":4},{"id":"DEMO-03","brand":"Sample","name":{"hi":"सीपीवीसी टी","en":"CPVC tee"},"size":"20 mm","price":68,"qty":2},{"id":"DEMO-04","brand":"Sample","name":{"hi":"ब्रास एमटीए","en":"Brass MTA"},"size":"20 mm","price":110,"qty":2},{"id":"DEMO-05","brand":"Sample","name":{"hi":"टैंक निप्पल","en":"Tank nipple"},"size":"32 mm","price":95,"qty":1},{"id":"DEMO-06","brand":"Sample","name":{"hi":"सॉकेट","en":"Socket"},"size":"25 mm","price":39,"qty":3},{"id":"DEMO-07","brand":"Sample","name":{"hi":"बॉल वाल्व","en":"Ball valve"},"size":"25 mm","price":220,"qty":1},{"id":"DEMO-08","brand":"Sample","name":{"hi":"पाइप क्लैंप","en":"Pipe clamp"},"size":"32 mm","price":24,"qty":5},{"id":"DEMO-09","brand":"Sample","name":{"hi":"एंड कैप","en":"End cap"},"size":"20 mm","price":27,"qty":2},{"id":"DEMO-10","brand":"Sample","name":{"hi":"यूनियन","en":"Union"},"size":"25 mm","price":105,"qty":1}];
+const STAFF_SAMPLE_OFFERS={"schemaVersion":1,"offers":[{"active":true,"startAt":null,"endAt":null,"id":"DEMO-AUTO","mode":"automatic","code":null,"kind":"percent","value":500,"minSubtotalPaise":100000,"maxDiscountPaise":15000},{"active":true,"startAt":null,"endAt":null,"id":"DEMO-TEN","mode":"code","code":"DEMO10","visibility":"public","kind":"percent","value":1000,"minSubtotalPaise":150000,"maxDiscountPaise":30000},{"active":true,"startAt":null,"endAt":null,"id":"DEMO-FLAT","mode":"code","code":"DEMO150","visibility":"unlisted","kind":"fixed","value":15000,"minSubtotalPaise":100000,"maxDiscountPaise":null}]};
+
 // TEST ONLY. An authenticated admin bridge must sign the entire order snapshot.
 // A public browser cannot supply its own signing key or choose the target sheet.
 // Never use a public demonstration code, an offer code or a client-side flag as authorization.
@@ -538,6 +541,16 @@ function staffPriceVerify(auth,products,rules,now,delivery,globalMin){
   verified.displayItems=verified.displayItems.map(r=>({...r,catalogueMrpPaise:original.get(identity(r)),sellingPricePaise:r.unitMrpPaise,
     priceSource:overrides.has(identity(r))?'STAFF_OVERRIDE':'CATALOGUE',staffActor:auth.actor}));
   return verified;
+}
+// Fixed fictional fixtures for the authenticated preview, separate from the real catalogue.
+function staffSamplePublished(){return {products:STAFF_SAMPLE_ITEMS.map(r=>({...r,unit:'piece',availability:'available',sizes:[{name:r.size,mrp:r.price}]})),rules:validateOffers(STAFF_SAMPLE_OFFERS),controls:validateStoreControls({schemaVersion:2,mrpMode:'inquire',orders:true,delivery:true,pickup:true,offers:true,install:false,tracking:false,announcement:false,announcementText:'',maxQuantity:9999,minDelivery:0})};}
+function staffSampleDelivery(){return {...deliveryDefaults(),enabled:true,freeDeliveryEnabled:true,freeDeliveryMinPaise:500000,villages:[{id:'v-'+'a'.repeat(32),nameEn:'Fictional TEST village',nameHi:'काल्पनिक गाँव',pin:'123456',available:true,pricing:'fixed',feePaise:5000,minPaise:0}]};}
+function staffSampleCheck(s){
+  if(!s||!s.request.estimate.items.some(i=>i.productId.startsWith('DEMO-')))return false;
+  const r=s.request,c=r.contact,d=r.deliveryLocation;
+  if(!r.estimate.items.every(i=>STAFF_SAMPLE_ITEMS.some(p=>p.id===i.productId&&p.brand===i.brand))||c.name!=='TEST STAFF'||c.mobile!=='9000000000'||c.note!==''||
+    !(r.version===1&&r.estimate.delivery.method==='pickup'&&c.address===''||r.version===3&&r.estimate.delivery.method==='delivery'&&d?.village==='काल्पनिक गाँव'&&d.pin==='123456'&&d.address==='TEST ADDRESS'&&c.address===formattedDeliveryLocation(d)))throw registerError('STAFF_DENIED');
+  return true;
 }
 
 
@@ -642,6 +655,7 @@ function doPost(event){
     if(body?.bridge==='restrictions')return rstBridge(body);
     const staff=body?.bridge==='staff-price-test'?staffPriceAuthorize(body,Date.now()):null;
     const request=staff?staff.request:cleanRegistration(body);
+    const sample=staffSampleCheck(staff);
     const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(staff?{source:'STAFF_TEST',...staff}:request));
     const verify=(published,deliverySettings,now)=>staff?
       staffPriceVerify(staff,published.products,published.controls.offers?published.rules:[],now,deliverySettings,published.controls.minDelivery*100):
@@ -656,8 +670,8 @@ function doPost(event){
       return decision.existing;
     });
     if(already)return result(publicAck(request));
-    const published=loadPublishedData();
-    const deliverySettings=loadDeliverySettings(request.estimate.delivery.method);
+    const published=sample?staffSamplePublished():loadPublishedData();
+    const deliverySettings=sample?staffSampleDelivery():loadDeliverySettings(request.estimate.delivery.method);
     verify(published,deliverySettings,Date.now());
     return withRegisterLock(()=>{
       const sheet=registerSheet(),now=Date.now();

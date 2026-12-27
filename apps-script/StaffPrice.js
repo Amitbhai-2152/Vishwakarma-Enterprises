@@ -81,3 +81,13 @@ function staffPriceVerify(auth,products,rules,now,delivery,globalMin){
     priceSource:overrides.has(identity(r))?'STAFF_OVERRIDE':'CATALOGUE',staffActor:auth.actor}));
   return verified;
 }
+// Fixed fictional fixtures for the authenticated preview, separate from the real catalogue.
+function staffSamplePublished(){return {products:STAFF_SAMPLE_ITEMS.map(r=>({...r,unit:'piece',availability:'available',sizes:[{name:r.size,mrp:r.price}]})),rules:validateOffers(STAFF_SAMPLE_OFFERS),controls:validateStoreControls({schemaVersion:2,mrpMode:'inquire',orders:true,delivery:true,pickup:true,offers:true,install:false,tracking:false,announcement:false,announcementText:'',maxQuantity:9999,minDelivery:0})};}
+function staffSampleDelivery(){return {...deliveryDefaults(),enabled:true,freeDeliveryEnabled:true,freeDeliveryMinPaise:500000,villages:[{id:'v-'+'a'.repeat(32),nameEn:'Fictional TEST village',nameHi:'काल्पनिक गाँव',pin:'123456',available:true,pricing:'fixed',feePaise:5000,minPaise:0}]};}
+function staffSampleCheck(s){
+  if(!s||!s.request.estimate.items.some(i=>i.productId.startsWith('DEMO-')))return false;
+  const r=s.request,c=r.contact,d=r.deliveryLocation;
+  if(!r.estimate.items.every(i=>STAFF_SAMPLE_ITEMS.some(p=>p.id===i.productId&&p.brand===i.brand))||c.name!=='TEST STAFF'||c.mobile!=='9000000000'||c.note!==''||
+    !(r.version===1&&r.estimate.delivery.method==='pickup'&&c.address===''||r.version===3&&r.estimate.delivery.method==='delivery'&&d?.village==='काल्पनिक गाँव'&&d.pin==='123456'&&d.address==='TEST ADDRESS'&&c.address===formattedDeliveryLocation(d)))throw registerError('STAFF_DENIED');
+  return true;
+}

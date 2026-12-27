@@ -99,6 +99,7 @@ function doPost(event){
     if(body?.bridge==='restrictions')return rstBridge(body);
     const staff=body?.bridge==='staff-price-test'?staffPriceAuthorize(body,Date.now()):null;
     const request=staff?staff.request:cleanRegistration(body);
+    const sample=staffSampleCheck(staff);
     const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(staff?{source:'STAFF_TEST',...staff}:request));
     const verify=(published,deliverySettings,now)=>staff?
       staffPriceVerify(staff,published.products,published.controls.offers?published.rules:[],now,deliverySettings,published.controls.minDelivery*100):
@@ -113,8 +114,8 @@ function doPost(event){
       return decision.existing;
     });
     if(already)return result(publicAck(request));
-    const published=loadPublishedData();
-    const deliverySettings=loadDeliverySettings(request.estimate.delivery.method);
+    const published=sample?staffSamplePublished():loadPublishedData();
+    const deliverySettings=sample?staffSampleDelivery():loadDeliverySettings(request.estimate.delivery.method);
     verify(published,deliverySettings,Date.now());
     return withRegisterLock(()=>{
       const sheet=registerSheet(),now=Date.now();
