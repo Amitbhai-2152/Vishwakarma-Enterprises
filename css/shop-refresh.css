@@ -135,3 +135,55 @@
 @keyframes shop-shimmer{from{background-position:200% 0}to{background-position:0 0}}
 @keyframes shop-confirm{0%{transform:scale(.98)}55%{transform:scale(1.025)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.ve-shop *, .ve-shop *::before,.ve-shop *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Phase 20A.2: editorial product hierarchy and refined, restrained premium palette. */
+.ve-shop{--shop-wine:#762337;--shop-dark:#391625;--shop-gold:#dca964;--shop-ink:#29252b;--shop-muted:#625961;--shop-line:#eadfd9;--shop-paper:#ffffff;background:radial-gradient(ellipse at 12% 0,#f3e4e8 0,transparent 44%),linear-gradient(125deg,#faf7f4,#f8f2eb 100%);color:var(--shop-ink)}
+.ve-shop #site-header .top-bar{background:#391625}
+.ve-shop #site-header nav{background:#fff}
+.ve-shop .shop-hero{background:linear-gradient(120deg,#391625 0%,#6c263c 55%,#943f52 100%);border-color:#8c4659;box-shadow:0 12px 32px #57213a25}
+.ve-shop .shop-hero h1{color:#fffaf6}
+.ve-shop .shop-hero p{color:#f6ddd7}
+.ve-shop .shop-search{border-color:#e1b77e}
+.ve-shop .shop-toolbar,.ve-shop .product-card{background:#fff;border-color:#e9dfdc;box-shadow:0 5px 20px #3f1b2810}
+.ve-shop .shop-category-tabs button{background:#f9f4f3;color:#603144;border-color:#e7d8dc}
+.ve-shop .shop-category-tabs button[aria-pressed=true]{background:linear-gradient(120deg,#542038,#832f46);color:#fff;border-color:#762337;box-shadow:0 3px 9px #76233723}
+.ve-shop .catalogue-select{border-color:#e6d9dc;background:#fff}
+.ve-shop .catalogue-reference-note{background:#f7f0ec;border-color:#e8dcd5;color:#584a50}
+.ve-shop .product-card{transition:box-shadow .24s ease,border-color .24s ease,transform .24s ease}
+.ve-shop .shop-image{background:linear-gradient(#fff,#fcfaf9)}
+.ve-shop .shop-price strong,.ve-shop .product-detail-mrp strong{color:#762337}
+.ve-shop .shop-action,.ve-shop #related-products .primary-btn,.ve-shop .shop-more button{background:linear-gradient(115deg,#552038,#832e45);box-shadow:0 4px 10px #76233718;transition:transform .18s ease,box-shadow .22s ease}
+.ve-shop .family-brand-option{background:#f8f1f1;border-color:#e7d4d8;color:#6a2c40}
+.ve-shop .family-brand-current{background:#762337;color:#fff;border-color:#762337}
+.ve-shop .product-gallery,.ve-shop .product-info-card{background:#fff;border-color:#e8dcd9;border-radius:22px;box-shadow:0 10px 28px #46202b12}
+.ve-shop .product-gallery{animation:shop-image-enter .45s cubic-bezier(.2,.75,.2,1) both}
+.ve-shop .product-info-card{animation:shop-in .45s cubic-bezier(.2,.75,.2,1) both}
+.ve-shop .product-info-card h1{color:#351b28;letter-spacing:-.025em}
+.ve-shop .product-meta{color:#8a5429}
+.ve-shop .shop-information-panel{background:linear-gradient(155deg,#fffaf8,#fbf3f4);border:1px solid #eddee1;box-shadow:none;padding:16px 18px;margin:14px 0 17px;border-radius:15px}
+.ve-shop .shop-information-panel h2,.ve-shop .shop-spec-panel h2{display:flex;align-items:center;gap:9px;color:#6b283d;font-size:20px;line-height:1.4;margin:0 0 10px;font-weight:750}
+.ve-shop .shop-information-panel h2::before,.ve-shop .shop-spec-panel h2::before{content:"";display:block;width:4px;height:21px;flex:none;border-radius:5px;background:#d5a367}
+.ve-shop .shop-information-panel p{color:#483e43;line-height:1.75;font-size:14px}
+.ve-shop .shop-information-panel h3{font-size:15px;color:#603144}
+.ve-shop .shop-information-panel .feature-list{color:#494146;font-size:13px}
+.ve-shop .product-detail-mrp{background:linear-gradient(120deg,#faf0e1,#fff8f0);border-color:#ead9c3;border-radius:13px;padding:12px 16px}
+.ve-shop .product-detail-mrp span{color:#67452b}
+.ve-shop .size-option{background:#fff;border-color:#e4d9dc;color:#4d3541;transition:background .2s,color .2s,border-color .2s,transform .18s}
+.ve-shop .size-option.active{background:#762337;border-color:#762337;color:#fff;box-shadow:0 4px 12px #76233722}
+.ve-shop .size-option.active .size-option-mrp{color:#fff}
+.ve-shop .quantity-control{background:#f8f5f3;border-color:#eadfda}
+.ve-shop .quantity-unit{color:#603144}
+.ve-shop #ve-add,.ve-shop #ve-view{background:linear-gradient(115deg,#542038,#842e45);box-shadow:0 5px 14px #76233726;transition:box-shadow .2s,transform .18s}
+.ve-shop #ve-add:disabled{background:#81777b;color:white;box-shadow:none}
+.ve-shop #ve-add.added{background:#236540;animation:shop-confirm .35s ease both}
+.ve-shop .shop-detail-sections{grid-template-columns:minmax(0,1fr);margin-top:22px}
+.ve-shop .shop-spec-panel{background:#fff;border-color:#e9dfdc;box-shadow:0 5px 22px #3c1a2710;animation:shop-in .38s ease both}
+.ve-shop .product-specifications{border-color:#ecdee0}
+.ve-shop .product-specifications>div:nth-child(odd){background:#faf5f5}
+.ve-shop .product-specifications>div:nth-child(even){background:#fff}
+.ve-shop .product-specifications dt{color:#6b283d;font-weight:700}
+.ve-shop .product-specifications dd{color:#382e35}
+@media(hover:hover){.ve-shop .product-card:hover{transform:translateY(-3px);border-color:#dcc1ca;box-shadow:0 10px 26px #54203818}.ve-shop .shop-action:hover,.ve-shop #ve-add:not(:disabled):hover{box-shadow:0 8px 18px #7623372f}.ve-shop .product-main-image:hover{cursor:zoom-in}}
+@media(max-width:660px){.ve-shop .shop-information-panel{padding:13px;margin:12px 0 15px}.ve-shop .shop-information-panel h2,.ve-shop .shop-spec-panel h2{font-size:18px}.ve-shop .shop-information-panel p{font-size:13px;line-height:1.8}.ve-shop .shop-information-panel .feature-list{font-size:13px}.ve-shop .product-gallery,.ve-shop .product-info-card{border-radius:16px}.ve-shop .shop-detail-sections{margin-top:13px}}
+@keyframes shop-image-enter{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.ve-shop *, .ve-shop *::before,.ve-shop *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}.ve-shop .product-card:hover,.ve-shop button:active,.ve-shop .shop-image:hover img{transform:none}}

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const model=await import('data:text/javascript;base64,'+Buffer.from(read('js/shop-catalogue-model.js')).toString('base64'));
 const {matches,summarize,groupProducts,sortGroups}=model;
@@ -22,3 +23,27 @@ assert(!/fetch\(|XMLHttpRequest|wa\.me|script\.google\.com|customerMobile|custom
 assert(quantity.includes('window.veSlip?.mount'));assert(quantity.includes('maxOrderQuantity'));assert(quantity.includes('#test-contact-disabled'));
 assert(css.includes('prefers-reduced-motion:reduce'));assert(css.includes('repeat(2,minmax(0,1fr))'));
 console.log('PASS: bilingual search, size/ID matching, grouping, MRP ranges and missing prices, sorting, open details, TEST contact isolation and responsive motion contracts.');
+
+// Phase 20A.2: verify actual specification renderer, including absence of the entire panel.
+const ctx=vm.createContext({document:{addEventListener(){}}});
+vm.runInContext(script,ctx);
+const panel=ctx.renderSpecificationPanel;
+for(const empty of [undefined,null,{},[],{rows:[]},{hi:{},en:{}},{rows:[{hi:{label:' ',value:' '}}]},{hi:{Material:null,Other:' '}}]){
+  assert.equal(panel(empty,'hi','तकनीकी विवरण'),'');
+}
+const complete=panel({rows:[{hi:{label:'सामग्री',value:'UPVC'},en:{label:'Material',value:'UPVC'}}]},'hi','तकनीकी विवरण');
+assert(complete.includes('तकनीकी विवरण'));assert(complete.includes('<dt>सामग्री</dt><dd>UPVC</dd>'));
+assert(panel({rows:[{en:{label:'Material',value:'UPVC'}}]},'hi','तकनीकी विवरण').includes('UPVC'));
+assert(panel({hi:{},en:{Pressure:0}},'hi','तकनीकी विवरण').includes('<dd>0</dd>'));
+assert(panel({en:{'<b>':'<script>'}},'en','Technical Specifications').includes('&lt;script&gt;'));
+assert(!panel({en:{'<b>':'<script>'}},'en','Technical Specifications').includes('<script>'));
+const layout=script.slice(script.indexOf('target.innerHTML=',script.indexOf('const informationMarkup')));
+const marker=String.fromCharCode(36);
+assert(layout.indexOf(marker+'{informationMarkup}')<layout.indexOf('class="product-detail-mrp"'));
+assert(layout.indexOf('class="product-detail-mrp"')<layout.indexOf('id="product-enquiry"'));
+assert(layout.indexOf('id="product-enquiry"')<layout.indexOf(marker+'{specificationMarkup}'));
+assert(quantity.includes('enquiry.before(form)'));assert(quantity.includes('window.veSlip?.mount(card,product)'));
+assert(!script.includes('noSpecs'));
+assert(css.includes('@keyframes shop-image-enter'));assert(detail.includes('js/product.js?v=20a2'));
+assert(listing.includes('shop-refresh.css?v=20a2'));assert(detail.includes('shop-refresh.css?v=20a2'));
+console.log('PASS: information before purchase controls; omit empty technical section; preserve bilingual, legacy, zero-value and escaped specifications; revised palette and reduced-motion support.');

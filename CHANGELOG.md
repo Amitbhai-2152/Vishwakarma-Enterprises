@@ -2,6 +2,11 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-27 — Phase 20A.2: TEST product detail refinement
+- Amend PR #50: show the complete product information and features in the main product card before price, size, quantity and shopping-list action. Render the expanded technical section only when at least one nonempty saved label/value pair exists. Handle both bilingual rows and legacy language maps, escape values and preserve valid zero values; omit the heading and fallback message when empty.
+- Refine catalogue/detail colours with a wine, ivory and dusty-rose palette, white surfaces, gold accents, clearer selected sizes and restrained image/price/card microanimations. Reduced-motion preferences respected; no new assets, libraries or services.
+- Verification: targeted specification rendering, ordering, search/grouping, syntax, catalogue controls, store controls, delivery pricing, TEST checkout/tracking isolation and inert Cloudflare preview tests passed locally. Hosted preview and physical mobile review pending. Existing shopping-list module, data, admin editor, homepage, checkout and production unchanged. Rollback: revert this commit on the existing TEST review branch; do not merge TEST into main.
+
 ## Unreleased — 2026-12-27 — Phase 20A: TEST product page redesign
 - Add a scoped wine/gold catalogue and detail presentation with real shop photograph, search at top, bilingual category/brand/size/ID matching, grouped brands, validated MRP ranges, 24-group initial batches, filters, sorting and reset. Use the existing public data repository and do not modify catalogue data or the homepage.
 - Detail page: keep product information and technical specifications fully expanded; bring existing shopping-list action above descriptive sections, remove redundant single-image thumbnail, add accessible zoom, preserve variant indices and quantity cap. TEST-only enquiry no longer collects personal data or makes a spreadsheet/WhatsApp request. The existing cart and registration paths remain untouched.
