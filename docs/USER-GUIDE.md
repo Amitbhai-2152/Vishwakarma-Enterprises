@@ -6,3 +6,10 @@
 - Re-capture relevant public controls when their actual interface changes. Review for personal data, tokens, reference numbers, out-of-date descriptions, screenshot readability on mobile, and permission prompts. Do not submit real orders or complaints to capture screens. Never use a real private tracking link in the guide. Use an offline mocked fixture for private order states if captures are added later.
 - Run node tests/user-guide.mjs, node tests/phase15a-preview.mjs, node tests/app-updates.mjs and existing catalogue/PWA/order regressions. Review mobile/desktop preview before merge; production deployment stays with existing Cloudflare workflow. No environment variables, new services or external migrations.
 - Rollback: revert the reviewed PR on main; no customer data or existing order records need recovery. The separate TEST branch is not changed.
+
+
+## Phase 21A — systematic Hindi-first guide
+- Four topic groups and 14 short lessons; old deep-link IDs are preserved. Mobile topic navigation collapses on selection; chapter position follows the URL fragment and never stores customer or practice data.
+- Real app artwork retained: shop, logo, actual P134 product photo, delivery option and empty complaint capture, plus existing licensed IconScout order animations. The old search, brand and size screenshots are no longer displayed because the interface changed in Phase 20B. New practice displays are explicitly labelled as examples and use the current app terminology; they are not screenshots. No new network assets or downloads.
+- Search/filter, quantity, simulated add, delivery and order status controls are in-memory practice, not live actions. No customer fields, registration, push permission or API calls. Hidden lessons use still images and reduced motion uses static art.
+- Existing real navigation links remain. The app release marker is updated for existing explicit refresh notices only. Check desktop and physical mobile review, especially Hindi readability, chapter selection, quantity and status exercises. Do not submit orders/complaints during preview.
