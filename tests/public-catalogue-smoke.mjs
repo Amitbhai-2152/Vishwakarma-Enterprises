@@ -64,15 +64,15 @@ assert.match(detail, /confirm:"Confirm availability"/, "product detail must show
 assert.match(repository, /specifications/, "the repository must preserve product specifications");
 
 assert.match(detail, /function safeImage\(value\)/, "the detail page must validate product image URLs");
-assert.match(detail, /specificationRows/, "the detail page must render technical specifications");
+assert.match(detail, /renderSpecificationPanel/, "the detail page must render technical specifications");
 assert.match(detail, /escapeHTML\(row\.label\)/, "technical specification labels must be escaped");
 assert.match(detail, /escapeHTML\(row\.value\)/, "technical specification values must be escaped");
 assert.match(detail, /availabilityKey/, "the detail page must render product availability");
 assert.match(detail, /product-placeholder\.svg/, "the detail page must use the neutral image placeholder");
 
-assert.match(productHtml, /js\/product\.js\?v=phase11a4/, "the detail page must load the current product script");
+assert.match(productHtml, /js\/product\.js\?v=20b1/, "the detail page must load the current product script");
 assert.match(productHtml, /css\/pages\.css\?v=20261206-1/, "the detail page must load the current styles");
-assert.match(listingHtml, /js\/products\.js\?v=phase19d1/, "the catalogue page must load the current product script");
+assert.match(listingHtml, /js\/shop-catalogue\.js\?v=20b1/, "the catalogue page must load the current product script");
 assert.match(homeHtml, /js\/products\.js\?v=phase19d1/, "the home page must load the current product script");
 assert.match(pagesCss, /\.catalogue-select-row/, "catalogue dropdown filters must have a dedicated layout");
 assert.match(pagesCss, /\.catalogue-select:focus-visible/, "catalogue dropdowns must have a visible keyboard focus style");
@@ -100,7 +100,7 @@ const cartHtml = read("cart.html");
 for (const html of [homeHtml, listingHtml, productHtml, cartHtml]) {
   assert.match(html, /src="js\/slip\.js\?v=phase11a4"/);
 }
-assert.match(productHtml, /src="js\/quantity-control\.js\?v=20261217-2"/);
+assert.match(productHtml, /src="js\/quantity-control\.js\?v=20b1"/);
 assert.match(cartHtml, /type="module" src="js\/bill\.js\?v=[A-Za-z0-9-]+"/);
 assert.match(read("css/bill.css"), /@media print/);
 assert.match(read("js/slip.js"), /cart\.html/);

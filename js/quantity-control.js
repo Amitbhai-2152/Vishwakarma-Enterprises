@@ -12,7 +12,6 @@
   const unitName=product=>units[unitKey(product)][lang()];
   const unitPerLabel=product=>unitPer[unitKey(product)][lang()];
   const money=value=>{const n=Number(value);return Number.isFinite(n)&&n>0?`₹${n.toLocaleString("en-IN",{maximumFractionDigits:2})}`:"—"};
-  const safeQuantity=value=>Math.min(9999,Math.max(1,Math.floor(Number(value)||1)));
   const selectedVariant=()=>{const buttons=[...document.querySelectorAll(".size-option")],active=Number(buttons.find(b=>b.classList.contains("active"))?.dataset.sizeIndex),sizes=currentProduct?.sizes||[];return sizes[active]||null};
   const variantName=()=>{const variant=selectedVariant();return variant&&typeof variant==="object"?String(variant.name??variant.size??""):String(variant??"")};
   const variantMrp=()=>{const variant=selectedVariant(),value=currentProduct?.sizes?.length&&!variant?0:variant&&typeof variant==="object"?Number(variant.mrp):Number(currentProduct?.mrp);return Number.isFinite(value)&&value>0?value:0};
@@ -22,7 +21,7 @@
   const setError=message=>{const error=document.querySelector(".customer-form-error");if(error)error.textContent=message};
   const saveToSheet=()=>{const c=getCustomer(),params=new URLSearchParams({name:c.name,mobile:c.mobile,address:c.address,product:currentProduct?.name?.[lang()]||currentProduct?.name?.en||currentProduct?.id||"",size:variantName(),quantity:String(quantity),unit:unitKey(currentProduct),mrpPerUnit:String(variantMrp()),totalMrp:String(variantMrp()*quantity),language:lang()});let beacon=document.getElementById("sheet-enquiry-beacon");if(!beacon){beacon=document.createElement("img");beacon.id="sheet-enquiry-beacon";beacon.alt="";beacon.setAttribute("aria-hidden","true");beacon.style.cssText="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none";document.body.appendChild(beacon)}beacon.src=`${SHEET_URL}?${params.toString()}`;return true};
   const openWhatsApp=()=>{const message=buildMessage();window.location.href=`https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(message)}`};
-  const sendEnquiry=event=>{event.preventDefault();if(!document.querySelector(".quantity-input")?.reportValidity())return;const form=document.getElementById("customer-enquiry-form"),t=text();getCustomer();if(currentProduct.sizes.length&&!selectedVariant()){setError(lang()==="hi"?"कृपया साइज़ चुनें।":"Choose a size first.");document.querySelector(".size-option")?.focus();return}if(form&&!form.checkValidity()){setError((!customer.name||!customer.mobile||!customer.address)?t.required:t.mobileError);form.reportValidity();return}if(customer.mobile.length!==10){setError(t.mobileError);form.elements.customerMobile?.focus();return}const button=event.currentTarget;button.classList.add("is-sending");button.textContent=t.sending;setError("");saveToSheet();setTimeout(openWhatsApp,200)};
+  const sendEnquiry=event=>{event.preventDefault();if(!liveEnquiry())return;if(!document.querySelector(".quantity-input")?.reportValidity())return;const form=document.getElementById("customer-enquiry-form"),t=text();getCustomer();if(currentProduct.sizes.length&&!selectedVariant()){setError(lang()==="hi"?"कृपया साइज़ चुनें।":"Choose a size first.");document.querySelector(".size-option")?.focus();return}if(form&&!form.checkValidity()){setError((!customer.name||!customer.mobile||!customer.address)?t.required:t.mobileError);form.reportValidity();return}if(customer.mobile.length!==10){setError(t.mobileError);form.elements.customerMobile?.focus();return}const button=event.currentTarget;button.classList.add("is-sending");button.textContent=t.sending;setError("");saveToSheet();setTimeout(openWhatsApp,200)};
   const ensureForm=card=>{
     let form=card.querySelector("#customer-enquiry-form");
     if(!form){
@@ -35,34 +34,52 @@
     restoreCustomer(form);
     if(!form.dataset.bound){form.addEventListener("input",()=>{getCustomer();setError("")});form.elements.customerMobile.addEventListener("input",()=>{form.elements.customerMobile.value=form.elements.customerMobile.value.replace(/\D/g,"").slice(0,10);getCustomer()});form.dataset.bound="true"}
   };
-  const render=product=>{
-    currentProduct=product;
-    const t=text(),mrp=variantMrp(),card=document.querySelector(".product-info-card");
-    if(!card)return;
-    let mrpBox=card.querySelector(".product-detail-mrp");
-    if(mrpBox){mrpBox.innerHTML=`<span>${unitPerLabel(product)}</span><strong>${money(mrp)}</strong>`;mrpBox.setAttribute("aria-label",`${unitPerLabel(product)}: ${money(mrp)}`)}
-    let control=card.querySelector(".quantity-control");
-    if(!control){control=document.createElement("div");control.className="quantity-control";(card.querySelector(".size-options")||mrpBox||card.querySelector("h1"))?.insertAdjacentElement("afterend",control)}
-    const u=unitName(product);
-    const priceText=mrp>0
-      ? `${t.total}: <strong>${money(mrp*quantity)}</strong> <span aria-hidden="true">(${unitPerLabel(product)}: ${money(mrp)})</span>`
-      : product.sizes.length && !selectedVariant()
-        ? (lang()==='hi'?'पहले साइज़ चुनें।':'Select a size first.')
-        : (lang()==='hi'?'दाम दुकान से पूछें।':'Ask the shop for the price.');
-    control.innerHTML=`<span class="quantity-label">${t.quantity}</span><div class="quantity-stepper"><button type="button" class="quantity-btn quantity-minus" aria-label="${t.minus}">−</button><input class="quantity-input" type="number" min="1" max="9999" required step="1" inputmode="numeric" value="${quantity}" aria-label="${t.quantity}"><button type="button" class="quantity-btn quantity-plus" aria-label="${t.plus}">+</button></div><span class="quantity-unit">${priceText}</span>`;
-    const field=control.querySelector(".quantity-input");
-    control.querySelector(".quantity-minus").addEventListener("click",()=>{getCustomer();quantity=safeQuantity(quantity-1);render(currentProduct)});
-    control.querySelector(".quantity-plus").addEventListener("click",()=>{getCustomer();quantity=safeQuantity(quantity+1);render(currentProduct)});
-    field.addEventListener("input",()=>{
-      if(!field.validity.valid)return;
-      quantity=Number(field.value);
-      if(mrp>0)control.querySelector(".quantity-unit strong").textContent=money(mrp*quantity);
-    });
-    ensureForm(card);
-    window.veSlip?.mount(card,product);
-    const enquiry=document.getElementById("product-enquiry");
-    if(enquiry&&!enquiry.dataset.sheetWhatsappBound){enquiry.addEventListener("click",sendEnquiry);enquiry.dataset.sheetWhatsappBound="true"}
-  };
+  let product=null;
+  const hi=()=>lang()==='hi';
+  const max=()=>Math.min(9999,Math.max(1,Math.floor(Number(product?.maxOrderQuantity)||9999)));
+  const active=card=>product?.sizes?.[Number(card.querySelector('.size-option.active')?.dataset.sizeIndex)];
+  const price=card=>{const n=Number(product?.sizes?.length?active(card)?.mrp:product?.mrp);return Number.isFinite(n)&&n>0?n:0};
+  const liveEnquiry=()=> (location.origin==='https://vishwakarma-enterprises.navodaya2152.workers.dev'&&location.pathname==='/product.html')||
+    (location.origin==='https://amitbhai-2152.github.io'&&location.pathname==='/Vishwakarma-Enterprises/product.html');
+ function render(next){
+  if(!product||product.id!==next.id)quantity=1;
+  product=next;currentProduct=next;
+  const card=document.querySelector('.product-info-card');if(!card)return;
+  quantity=Math.min(quantity,max());
+  const unit=({piece:['प्रति पीस','Per piece'],meter:['प्रति मीटर','Per metre'],kg:['प्रति किग्रा','Per kg'],litre:['प्रति लीटर','Per litre'],box:['प्रति बॉक्स','Per box']}[product.unit]||['प्रति पीस','Per piece'])[hi()?0:1];
+  let control=card.querySelector('.quantity-control');
+  if(!control){
+   control=document.createElement('div');control.className='quantity-control';(card.querySelector('.size-options')||card.querySelector('.product-detail-mrp')||card.querySelector('h1')).insertAdjacentElement('afterend',control);
+   control.innerHTML='<span class="quantity-label"></span><div class="quantity-stepper"><button type="button" class="quantity-btn quantity-minus">−</button><input class="quantity-input" type="number" min="1" required step="1" inputmode="numeric"><button type="button" class="quantity-btn quantity-plus">+</button></div><div class="quantity-unit" aria-live="polite"></div>';
+   const field=control.querySelector('input'),minus=control.querySelector('.quantity-minus'),plus=control.querySelector('.quantity-plus');
+   const step=delta=>{quantity=Math.max(1,Math.min(max(),quantity+delta));field.value=quantity;update()};
+   minus.addEventListener('click',()=>step(-1));plus.addEventListener('click',()=>step(1));
+   field.addEventListener('input',()=>{if(field.validity.valid){quantity=Number(field.value);update()}else control.querySelector('.quantity-unit').textContent=hi()?'मान्य मात्रा लिखें।':'Enter a valid quantity.'});
+   field.addEventListener('change',()=>{if(!field.validity.valid)field.value=quantity;update()});
+  }
+  const field=control.querySelector('input');field.max=max();field.value=quantity;
+  control.querySelector('.quantity-label').textContent=hi()?'मात्रा':'Quantity';field.setAttribute('aria-label',hi()?'मात्रा':'Quantity');
+  control.querySelector('.quantity-minus').setAttribute('aria-label',hi()?'मात्रा घटाएँ':'Decrease quantity');control.querySelector('.quantity-plus').setAttribute('aria-label',hi()?'मात्रा बढ़ाएँ':'Increase quantity');
+  function update(){
+   const p=price(card),total=control.querySelector('.quantity-unit'),mrp=card.querySelector('.product-detail-mrp');
+   if(mrp){mrp.querySelector('span').textContent=unit+' MRP';mrp.querySelector('strong').textContent=p?money(p):product.sizes?.length&&!active(card)?'—':hi()?'दाम पूछें':'Ask price'}
+   total.textContent=p?(hi()?'कुल MRP: ':'Total MRP: ')+money(Math.round(p*100)*quantity/100):product.sizes?.length&&!active(card)?hi()?'पहले साइज़ चुनें।':'Select a size first.':hi()?'दाम दुकान से पूछें।':'Ask the shop for the price.';
+   control.querySelector('.quantity-minus').disabled=quantity<=1;control.querySelector('.quantity-plus').disabled=quantity>=max();
+   const add=card.querySelector('#ve-add');if(add){const selected=product.sizes?.length?active(card):product;const blocked=product.availability==='unavailable'||(selected&&['disable','hide'].includes(product.mrpMode)&&!(price(card)>0));add.disabled=Boolean(blocked);if(!add.classList.contains('added'))add.textContent=product.availability==='unavailable'?(hi()?'अभी उपलब्ध नहीं है':'Currently unavailable'):blocked?(hi()?'दाम उपलब्ध नहीं · ऑर्डर बंद':'Price unavailable · ordering disabled'):(hi()?'＋ पर्ची में जोड़ें':'+ Add to list')}
+  }
+  const enquiry=card.querySelector('#product-enquiry');
+  if(liveEnquiry()){
+   ensureForm(card);
+   window.veSlip?.mount(card,product);
+   if(enquiry&&!enquiry.dataset.sheetWhatsappBound){enquiry.addEventListener("click",sendEnquiry);enquiry.dataset.sheetWhatsappBound="true"}
+  }else if(!card.querySelector('#customer-enquiry-form')){
+   const form=document.createElement('form');form.id='customer-enquiry-form';form.hidden=true;form.addEventListener('submit',e=>e.preventDefault());enquiry.before(form);
+   enquiry.href='#review-contact-disabled';enquiry.removeAttribute('target');enquiry.setAttribute('aria-disabled','true');enquiry.textContent=hi()?'पूर्वावलोकन में WhatsApp बंद है':'WhatsApp disabled in preview';
+   enquiry.addEventListener('click',e=>e.preventDefault());
+   window.veSlip?.mount(card,product);
+  }
+  update();
+ }
   if(!document.getElementById("ve-quantity-customer-styles")){
     const style=document.createElement("style");style.id="ve-quantity-customer-styles";
     style.textContent='.customer-form{margin:4px 0 18px;padding:16px;border:1px solid #e2e6eb;border-radius:13px;background:#fafbfc}.customer-form-title{font-weight:800;color:#273142;font-size:16px;margin-bottom:4px}.customer-form-note{color:#667085;font-size:12px;margin-bottom:13px}.customer-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.customer-form-grid label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#273142}.customer-form-grid input,.customer-form-grid textarea{box-sizing:border-box;width:100%;border:1px solid #d7dce3;border-radius:10px;background:#fff;padding:10px 11px;font:400 14px Poppins,sans-serif;outline:0}.customer-form-grid input:focus,.customer-form-grid textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(0,0,0,.04)}.customer-address{grid-column:1/-1}.customer-form-grid textarea{resize:vertical;min-height:78px}.customer-form-error{min-height:18px;margin-top:7px;color:#b42318;font-size:12px;font-weight:600}.quantity-control{display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:12px;margin:0 0 20px;padding:13px 14px;border:1px solid #e2e6eb;border-radius:13px;background:#fafbfc}.quantity-label{font-weight:700;color:#273142}.quantity-stepper{display:flex;align-items:center;border:1px solid #d7dce3;border-radius:10px;overflow:hidden;background:#fff}.quantity-btn{width:38px;height:38px;border:0;background:#fff;color:var(--primary);font-size:22px;cursor:pointer}.quantity-btn:hover{background:#fff1f1}.quantity-input{width:55px;height:38px;border:0;border-left:1px solid #edf0f3;border-right:1px solid #edf0f3;text-align:center;font:600 15px Poppins,sans-serif;outline:0}.quantity-unit{justify-self:end;color:#667085;font-size:12px;text-align:right}.quantity-unit strong{color:var(--primary);font-size:14px}.customer-form .is-sending{opacity:.7;pointer-events:none}@media(max-width:576px){.customer-form-grid{grid-template-columns:1fr}.customer-address{grid-column:auto}.quantity-control{grid-template-columns:1fr auto;gap:9px}.quantity-unit{grid-column:1/-1;justify-self:start;text-align:left}.quantity-label{font-size:14px}.quantity-stepper{justify-self:end}}';
