@@ -61,6 +61,21 @@ try {
   const cartSample=readFileSync(join(out,'js/cart-review.js'),'utf8');
   assert.match(cartReview,/REVIEW ONLY/);assert.match(cartReview,/connect-src 'none'/);
   assert.match(cartReview,/STAFF-DEMO/);assert.match(cartReview,/price-mode-review.css/);assert(existsSync(join(out,'js/price-mode-review.js')));assert.match(cartSample,/staff=createReviewMode/);
+  assert.match(cartSample,/staffFeedback\(index,message\)/);
+  assert.match(cartSample,/field\.getBoundingClientRect\(\)\.top-before,behavior:'instant'/);
+  assert.match(cartSample,/\$\{shopPanel\}<div class="offer-panel">/);
+  assert.match(cartSample,/evaluateOffers\(rules,requestedCode,info/);
+  assert.match(cartSample,/reviewCatalogue\(catalogue,list,staff\):catalogue,rules,deliverySettings/);
+  // Execute the generated anchor function against a tiny DOM stub to verify
+  // positive and negative layout movements without scrolling to the top.
+  const anchor=cartSample.match(/function staffRenderAt\(index,message\)\{[\s\S]*?\n\}/)[0];
+  for(const delta of [-40,0,75]){
+    let top=320,focus=null,movement=null,feedback=null;
+    const field={getBoundingClientRect:()=>({top}),closest:()=>({querySelector:()=>({focus:opts=>focus=opts})})};
+    const render=new Function('$','show','window','staffFeedback',anchor+'; return staffRenderAt')(
+      ()=>field,()=>{top+=delta;},{scrollBy:opts=>movement=opts},(i,msg)=>feedback=[i,msg]);
+    render(4,'Saved');assert.deepEqual(focus,{preventScroll:true});assert.deepEqual(movement,{top:delta,behavior:'instant'});assert.deepEqual(feedback,[4,'Saved']);
+  }
   assert.match(cartReview,/js\/cart-review.js/);assert(!cartReview.includes('js/pwa.js'));assert(!cartReview.includes('js/slip.js'));assert(!cartReview.includes('js/bill.js'));
   const demoReview=readFileSync(join(out,'js/offer-demo-review.js'),'utf8');
   assert.match(cartSample,/offer-demo-review\.js/);assert.equal((demoReview.match(/"id":"DEMO-\d{2}"/g)||[]).length,10);

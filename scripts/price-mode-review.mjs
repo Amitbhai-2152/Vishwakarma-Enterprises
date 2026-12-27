@@ -39,38 +39,57 @@ export function enhanceReviewScript(source,once){
   }
   return {...r,title:productName(r.name)||row.id};`);
   source=once(source,"t('सामान की कुल MRP','Items total MRP');","(staff.active?t('सामान की कुल राशि','Items selling total'):t('सामान की कुल MRP','Items total MRP'));");
-  source=once(source,"evaluateOffers(rules,requestedCode,info,catalogueVerified&&offerVerified)","evaluateOffers(staff.active?[]:rules,staff.active?'':requestedCode,info,catalogueVerified&&offerVerified)");
   source=once(source,"t('प्रति यूनिट MRP','Unit MRP')","staff.active?t('प्रति यूनिट दाम','Unit price'):t('प्रति यूनिट MRP','Unit MRP')");
   source=once(source,"<span class=\"rate\" data-price=\"\${!!r.rate}\">\${r.rate ? money(r.rate) : '—'}</span>",`<span class="rate" data-price="\${!!r.rate}">\${r.rate ? money(r.rate) : '—'}</span>
-    \${staff.active&&stage===0&&!r.blocked?`+"\x60"+`<form class="staff-rate-editor" data-staff-line="\${i}"><label for="staff-rate-\${i}">\${t('बिक्री का दाम ₹','Selling price ₹')} <small>MRP \${r.latest===null?'—':money(r.latest)}</small></label><div><input id="staff-rate-\${i}" name="rate" inputmode="decimal" autocomplete="off" maxlength="9" value="\${r.rate===null?'':r.rate/100}" required><button type="submit">\${t('सेव','Save')}</button>\${staff.price(r)!==null?'<button type="button" data-staff-reset="'+i+'">'+t('मूल दाम','Reset')+'</button>':''}</div></form>`+"\x60"+`:''}`);
+    \${staff.active&&stage===0&&!r.blocked?`+"\x60"+`<form class="staff-rate-editor" data-staff-line="\${i}"><label for="staff-rate-\${i}">\${t('बिक्री का दाम ₹','Selling price ₹')} <small>MRP \${r.latest===null?'—':money(r.latest)}</small></label><div><input id="staff-rate-\${i}" name="rate" inputmode="decimal" autocomplete="off" maxlength="9" value="\${r.rate===null?'':r.rate/100}" required><button type="submit">\${t('सेव','Save')}</button>\${staff.price(r)!==null?'<button type="button" data-staff-reset="'+i+'">'+t('मूल दाम','Reset')+'</button>':''}</div><small class="staff-save-feedback" role="status"></small></form>`+"\x60"+`:''}`);
   source=once(source,"function offerPanel(info) {",`function offerPanel(info) {
-  if(staff.active)return `+"\x60"+`<section class="staff-panel"><div class="staff-state"><span aria-hidden="true">✓</span><div><strong>\${t('दुकान मोड चालू','Shop mode active')}</strong><small>\${t('केवल इस पर्ची के दाम बदलें।','Change prices for this estimate only.')}</small></div></div><p>\${t('ग्राहक ऑफर अभी बंद हैं। मूल MRP नहीं बदलेगी।','Customer offers are paused. Original MRP stays unchanged.')}</p><button type="button" class="staff-lock" data-staff-lock>\${t('दुकान मोड बंद करें','Lock shop mode')}</button><details><summary>\${t('नमूना कोड बदलें','Change sample code')}</summary><form id="staff-rotate"><label for="staff-new-code">STAFF- + A–Z / 0–9 (4–18)</label><input id="staff-new-code" name="code" type="password" autocomplete="new-password" maxlength="24" required><button type="submit">\${t('बदलें और लॉक करें','Change & lock')}</button></form></details></section>`+"\x60"+`;`);
+  const shopPanel=staff.active?`+"\x60"+`<section class="staff-panel"><div class="staff-state"><span aria-hidden="true">✓</span><div><strong>\${t('दुकान मोड चालू','Shop mode active')}</strong><small>\${t('केवल इस पर्ची के दाम बदलें।','Change prices for this estimate only.')}</small></div></div><p>\${t('ऑफर नीचे लगा सकते हैं। छूट बिक्री के दाम पर लगेगी।','Apply an offer below. Discounts use the selling prices.')}</p><button type="button" class="staff-lock" data-staff-lock>\${t('दुकान मोड बंद करें','Lock shop mode')}</button><details><summary>\${t('नमूना कोड बदलें','Change sample code')}</summary><form id="staff-rotate"><label for="staff-new-code">STAFF- + A–Z / 0–9 (4–18)</label><input id="staff-new-code" name="code" type="password" autocomplete="new-password" maxlength="24" required><button type="submit">\${t('बदलें और लॉक करें','Change & lock')}</button></form></details></section>`+"\x60"+`:'';`);
+  source=once(source, 'return `<div class="offer-panel">', 'return `\${shopPanel}<div class="offer-panel">');
   source=once(source,"function applyCode(raw) {",`function applyCode(raw) {
   if(typeof raw==='string'&&raw.trim().toUpperCase().startsWith('STAFF-')){
     const field=$('#offer-code');if(field)field.value='';
     if(!staff.unlock(raw.trim().toUpperCase())){notice(t('नमूना कोड सही नहीं है।','Incorrect sample code.'));return;}
-    requestedCode='';move(0);notice(t('दाम बदलने के लिए हर सामान के नीचे नया दाम भरें।','Enter a new selling price below each item.'));return;
+    move(0);notice(t('दाम बदलने के लिए हर सामान के नीचे नया दाम भरें।','Enter a new selling price below each item.'));return;
+  }`);
+  source=once(source,"document.addEventListener('submit',async e=>{",`// Keep the edited input anchored and focus in place; never call the top notice on a price save.
+function staffFeedback(index,message,invalid=false){
+  const form=$('[data-staff-line="'+index+'"]');
+  if(!form)return;
+  const status=form.querySelector('.staff-save-feedback');
+  status.textContent=message;status.classList.toggle('is-error',invalid);
+  form.querySelector('input').setAttribute('aria-invalid',String(invalid));
+}
+function staffRenderAt(index,message){
+  const selector='#staff-rate-'+index;
+  const before=$(selector)?.getBoundingClientRect().top;
+  show();
+  const field=$(selector);
+  if(field){
+    field.closest('form').querySelector('button[type=submit]').focus({preventScroll:true});
+    if(Number.isFinite(before))window.scrollBy({top:field.getBoundingClientRect().top-before,behavior:'instant'});
+    staffFeedback(index,message);
   }
-  if(staff.active)return;`);
+}
+document.addEventListener('submit',async e=>{`);
   source=once(source,"if(e.target.id==='offer-form')",`if(e.target.matches('[data-staff-line]')){
     if(busy||orderInFlight||stage!==0||!staff.active)return;
-    const row=list[Number(e.target.dataset.staffLine)];
-    if(!row||priced(row).blocked||!staff.set(row,new FormData(e.target).get('rate'))){notice(t('₹0.01 से ₹9,99,999.99 तक सही दाम भरें।','Enter a valid price from ₹0.01 to ₹9,99,999.99.'));return;}
-    show();notice(t('दाम अपडेट हो गया।','Selling price updated.'));return;
+    const index=Number(e.target.dataset.staffLine),row=list[index];
+    if(!row||priced(row).blocked||!staff.set(row,new FormData(e.target).get('rate'))){staffFeedback(index,t('सही दाम भरें (₹0.01–₹9,99,999.99)।','Enter a valid price (₹0.01–₹9,99,999.99).'),true);return;}
+    staffRenderAt(index,t('✓ दाम सेव हो गया','✓ Price saved'));return;
   }
   if(e.target.id==='staff-rotate'){
     if(busy||orderInFlight||stage!==0||!staff.active)return;
     const code=String(new FormData(e.target).get('code')).trim().toUpperCase();
     if(!staff.rotate(code)){notice(t('अलग STAFF- कोड बनाएँ।','Choose a different valid STAFF- code.'));return;}
-    requestedCode='';move(0);notice(t('नमूना कोड बदल गया। पुराने दाम लागू हैं।','Sample code changed. Original prices restored.'));return;
+    move(0);notice(t('नमूना कोड बदल गया। पुराने दाम लागू हैं।','Sample code changed. Original prices restored.'));return;
   }
   if(e.target.id==='offer-form')`);
-  source=once(source,"if ('removeOffer' in d",`if('staffLock' in d&&stage===0){staff.lock();requestedCode='';move(0);notice(t('दुकान मोड बंद है।','Shop mode locked.'));return;}
-  if('staffReset' in d&&stage===0&&staff.active){staff.reset(list[Number(d.staffReset)]);show();return;}
+  source=once(source,"if ('removeOffer' in d",`if('staffLock' in d&&stage===0){staff.lock();move(0);notice(t('दुकान मोड बंद है।','Shop mode locked.'));return;}
+  if('staffReset' in d&&stage===0&&staff.active){const index=Number(d.staffReset);staff.reset(list[index]);staffRenderAt(index,t('मूल दाम लागू','Original price restored'));return;}
   if ('removeOffer' in d`);
   source=once(source,"if ('resetDemo' in d && demo){","if ('resetDemo' in d && demo){staff.lock();");
   source=once(source,"if ('remove' in d) {","if ('remove' in d) {staff.reset(list[Number(d.remove)]);");
-  source=once(source,"response=await demoRegistration(payload,catalogue,rules,deliverySettings,(storeControls?.minDelivery??0)*100);","response=await demoRegistration(payload,staff.active?reviewCatalogue(catalogue,list,staff):catalogue,staff.active?[]:rules,deliverySettings,(storeControls?.minDelivery??0)*100);");
+  source=once(source,"response=await demoRegistration(payload,catalogue,rules,deliverySettings,(storeControls?.minDelivery??0)*100);","response=await demoRegistration(payload,staff.active?reviewCatalogue(catalogue,list,staff):catalogue,rules,deliverySettings,(storeControls?.minDelivery??0)*100);");
   // Do not let the sample credentials or custom prices survive a refresh.
   source=once(source,"if(saved.stage===1)stage=1;","if(saved.stage===1&& !saved.staffReview)stage=1;");
   source=once(source,"if(saved.stage===2 &&","if(!saved.staffReview && saved.stage===2 &&");
@@ -85,7 +104,7 @@ export const reviewStyle=`
 .staff-panel form{display:grid;gap:8px;margin-top:10px}.staff-panel label{font-size:13px}
 .ve-bill #paper .staff-rate-editor{grid-column:1/-1;grid-area:staff;display:grid;gap:5px;margin:4px 0 0;padding:10px 12px;background:#ecf6ed;border:1px solid #c6e0cd;border-radius:12px;color:#173f2e;min-width:0}
 .ve-bill #paper .line:has(.staff-rate-editor){grid-template-areas:"serial item rate count amount" "staff staff staff staff staff" "adjust adjust adjust adjust adjust"}
-.ve-bill #paper .line:has(.staff-rate-editor) .serial{grid-area:serial}.ve-bill #paper .line:has(.staff-rate-editor) .item{grid-area:item}.ve-bill #paper .line:has(.staff-rate-editor) .rate{grid-area:rate}.ve-bill #paper .line:has(.staff-rate-editor) .count{grid-area:count}.ve-bill #paper .line:has(.staff-rate-editor) .amount{grid-area:amount}.ve-bill #paper .line:has(.staff-rate-editor) .adjust{grid-area:adjust}.staff-rate-editor label{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;font-size:14px;font-weight:750}.staff-rate-editor small{color:#3b6650;font-size:13px;font-weight:600}.staff-rate-editor>div{display:flex;gap:7px;flex-wrap:wrap}
+.ve-bill #paper .line:has(.staff-rate-editor) .serial{grid-area:serial}.ve-bill #paper .line:has(.staff-rate-editor) .item{grid-area:item}.ve-bill #paper .line:has(.staff-rate-editor) .rate{grid-area:rate}.ve-bill #paper .line:has(.staff-rate-editor) .count{grid-area:count}.ve-bill #paper .line:has(.staff-rate-editor) .amount{grid-area:amount}.ve-bill #paper .line:has(.staff-rate-editor) .adjust{grid-area:adjust}.staff-save-feedback:empty{display:none}.staff-save-feedback{color:#146449;font-weight:750;text-align:left}.staff-save-feedback.is-error{color:#a13330}.staff-rate-editor label{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;font-size:14px;font-weight:750}.staff-rate-editor small{color:#3b6650;font-size:13px;font-weight:600}.staff-rate-editor>div{display:flex;gap:7px;flex-wrap:wrap}
 .ve-bill .staff-rate-editor input,.ve-bill .staff-panel input{flex:1;min-width:85px;width:100%;border:1px solid #9cc7ad;border-radius:9px;background:#fff;padding:9px 12px;min-height:44px;font-size:17px;font-weight:700;color:#203e30}
 .ve-bill .staff-rate-editor button,.ve-bill .staff-panel button{border:1px solid #146449;border-radius:9px;background:#146449;color:white;font-size:14px;font-weight:750;padding:8px 14px;min-height:44px;transition:background .15s,transform .15s}.ve-bill .staff-rate-editor button:active,.ve-bill .staff-panel button:active{transform:scale(.98)}.ve-bill .staff-rate-editor button[data-staff-reset],.ve-bill .staff-panel .staff-lock{background:#fff;color:#146449}
 @keyframes staff-enter{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}

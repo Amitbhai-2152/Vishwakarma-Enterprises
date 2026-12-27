@@ -20,3 +20,12 @@ assert.throws(()=>verifyRegistration(request,catalogue,[]),/PRICE_CHANGED/,'norm
 assert.equal(mode.rotate('STAFF-DEMO'),false);assert(mode.rotate('STAFF-ABCD'));assert.equal(mode.active,false);assert.equal(mode.price(row),null);assert.equal(mode.unlock('STAFF-DEMO'),false);assert(mode.unlock('STAFF-ABCD'));
 assert(mode.set(row,'1'));mode.reset(row);assert.equal(mode.price(row),null);assert(mode.set(row,'2'));mode.lock();assert.equal(mode.price(row),null);assert.equal(mode.active,false);assert.equal(createReviewMode().unlock('STAFF-ABCD'),false);
 console.log('PASS fictional price parsing, lock, rotation, per-variant isolation, untouched catalogue and normal-register rejection');
+
+// Offers remain available with a custom rate; they are recomputed from it.
+const rule={id:'TEN',mode:'code',code:'DEMO10',kind:'percent',value:1000,active:true,startAt:null,endAt:null,minSubtotalPaise:100,maxDiscountPaise:null};
+const offer=evaluateOffers([rule],'DEMO10',estimateTotals([priced]),true);
+assert.equal(offer.discountPaise,8010);assert.equal(offer.netPaise,72090);
+const withOffer=cleanRegistration({...request,contact:request.contact,requestedCode:'DEMO10',estimate:estimateRecord({number:request.estimate.reference,createdAt:request.estimate.createdAt},[priced],'pickup',offer)});
+assert.equal(verifyRegistration(withOffer,modified,[rule]).estimate.netItemsPaise,72090);
+assert.throws(()=>verifyRegistration(withOffer,catalogue,[rule]),/PRICE_CHANGED/);
+console.log('PASS coupon on custom selling subtotal and ordinary verification guard');
