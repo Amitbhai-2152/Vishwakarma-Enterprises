@@ -104,7 +104,7 @@
 .ve-home footer{background:linear-gradient(135deg,#381922,#231c29);padding-top:40px;margin-top:30px}
 .ve-home footer h2,.ve-home footer h3{color:#ffddb0}
 .ve-home footer p{color:#f1dfd4}
-.ve-home .ve-bottom-nav{display:none}
+
 .ve-home a:focus-visible,.ve-home button:focus-visible,.ve-home input:focus-visible,.ve-home summary:focus-visible{outline:3px solid #b96526;outline-offset:3px}
 .ve-home .ve-hero a:focus-visible,.ve-home .ve-hero button:focus-visible{outline-color:#ffe3a5}
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
@@ -152,10 +152,7 @@
  .ve-home #site-header .language-switcher select{font-size:12px;padding:7px}
  .ve-home #site-header #menu-btn{font-size:24px;padding:4px}
  .ve-home{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
- .ve-home .ve-bottom-nav{position:fixed;z-index:1000;top:auto;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:#fffdf8;border-top:1px solid #ecdccc;padding:6px 4px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -5px 22px #472e3220}
- .ve-bottom-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#64545a;font-size:12px;font-weight:700;min-height:50px;border-radius:9px;text-align:center;gap:3px;min-width:0}
- .ve-bottom-nav a[aria-current]{background:#f7e4d4;color:#781e31}
- .ve-nav-icon{font-size:23px;line-height:1}
+
  .ve-home #ve-view{bottom:calc(74px + env(safe-area-inset-bottom));background:var(--ve-wine);border:1px solid #9b5363}
  .ve-home.ve-has-slip{padding-bottom:calc(140px + env(safe-area-inset-bottom))}
 }
@@ -171,19 +168,7 @@
  .ve-home.ve-motion-on .ve-revealed{animation:ve-section-in .55s cubic-bezier(.2,.75,.25,1) both}
 }
 @media(prefers-reduced-motion:reduce){.ve-home *,.ve-home *::before,.ve-home *::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
-@media(max-width:768px){
- .ve-bottom-nav .ve-nav-icon{position:relative;display:block;width:23px;height:23px;font-size:0;color:inherit}
- .ve-bottom-nav .ve-nav-icon::before,.ve-bottom-nav .ve-nav-icon::after{content:"";position:absolute;display:block}
- .ve-bottom-nav a:nth-child(1) .ve-nav-icon::before{width:12px;height:11px;left:5px;top:9px;border:1.8px solid currentColor;border-top:0;border-radius:0 0 2px 2px}
- .ve-bottom-nav a:nth-child(1) .ve-nav-icon::after{width:13px;height:13px;left:5px;top:4px;transform:rotate(45deg);border-left:1.8px solid currentColor;border-top:1.8px solid currentColor;border-radius:2px}
- .ve-bottom-nav a:nth-child(2) .ve-nav-icon::before{width:7px;height:7px;left:3px;top:3px;background:currentColor;border-radius:2px;box-shadow:10px 0 currentColor,0 10px currentColor,10px 10px currentColor}
- .ve-bottom-nav a:nth-child(3) .ve-nav-icon::before{inset:2px 4px;border:1.8px solid currentColor;border-radius:3px}
- .ve-bottom-nav a:nth-child(3) .ve-nav-icon::after{left:8px;top:7px;width:7px;height:1.5px;background:currentColor;box-shadow:0 4px currentColor,0 8px currentColor}
- .ve-bottom-nav a:nth-child(4) .ve-nav-icon::before{inset:4px 2px;border:1.8px solid currentColor;border-radius:3px}
- .ve-bottom-nav a:nth-child(4) .ve-nav-icon::after{width:5px;height:7px;left:9px;top:5px;border:1.6px solid currentColor;border-top:0;border-radius:0 0 2px 2px}
- .ve-bottom-nav a:nth-child(5) .ve-nav-icon::before{inset:2px;border:1.8px solid currentColor;border-radius:50%}
- .ve-bottom-nav a:nth-child(5) .ve-nav-icon::after{content:"?";inset:0;font:700 15px/23px system-ui,sans-serif;text-align:center}
-}
+
 @media(max-width:768px) and (prefers-reduced-motion:no-preference){
  .ve-home.ve-motion-on .ve-hero h1,.ve-home.ve-motion-on .ve-home-search{animation:ve-hero-in .55s cubic-bezier(.2,.75,.25,1) both}
  .ve-home.ve-motion-on .ve-home-search{animation-delay:.08s}
@@ -288,8 +273,8 @@
  .ve-home .ve-category:nth-child(5){--ve-stagger:.18s}
  .ve-home .ve-category:nth-child(n+6){--ve-stagger:.225s}
  .ve-home .ve-faq details[open]>:not(summary){animation:ve-answer-in .23s ease-out both}
- .ve-home .ve-main-btn,.ve-home .ve-outline-btn,.ve-home .ve-home-search button,.ve-home .ve-category,.ve-home .ve-bottom-nav a{transition:transform .2s ease,background-color .2s ease,border-color .2s ease,box-shadow .2s ease}
- .ve-home .ve-main-btn:active,.ve-home .ve-outline-btn:active,.ve-home .ve-home-search button:active,.ve-home .ve-bottom-nav a:active{transform:scale(.97)}
+ .ve-home .ve-main-btn,.ve-home .ve-outline-btn,.ve-home .ve-home-search button,.ve-home .ve-category{transition:transform .2s ease,background-color .2s ease,border-color .2s ease,box-shadow .2s ease}
+ .ve-home .ve-main-btn:active,.ve-home .ve-outline-btn:active,.ve-home .ve-home-search button:active{transform:scale(.97)}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
  .ve-home .ve-category img{transition:transform .3s cubic-bezier(.2,.75,.25,1)}
@@ -325,7 +310,6 @@
 @media(max-width:768px){
  .ve-home .ve-push-settings[data-popup="true"]{bottom:calc(82px + env(safe-area-inset-bottom));max-height:calc(100dvh - 106px - env(safe-area-inset-bottom));overflow:auto}
  .ve-home.ve-has-slip .ve-push-settings[data-popup="true"]{bottom:calc(146px + env(safe-area-inset-bottom));max-height:calc(100dvh - 170px - env(safe-area-inset-bottom))}
- .ve-home .ve-bottom-nav a{font-size:12px}
  .ve-home .ve-hero-stage::before{animation:none!important}
  .ve-home .ve-hero-stage::after{animation-duration:1.1s!important}
  .ve-home .ve-shop-photo::after{animation:none!important}
@@ -336,7 +320,7 @@
  .ve-home #featured-products .product-actions a{width:100%;min-height:44px}
  .ve-home :is(#about,#categories,#faq,#help,#guide){scroll-margin-top:84px}
 }
-@media(max-width:350px){.ve-home .ve-bottom-nav a{font-size:11px}.ve-home .ve-home-search button{padding-inline:11px}}
+@media(max-width:350px){.ve-home .ve-home-search button{padding-inline:11px}}
 /* Prevent legacy site-wide entrance and pulse loops from competing with homepage motion. */
 .ve-home section,.ve-home .floating-whatsapp,.ve-home .floating-call{animation:none}
 @media(max-width:768px){

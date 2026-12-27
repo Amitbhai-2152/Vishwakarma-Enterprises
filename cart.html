@@ -9,8 +9,8 @@
   <title>मेरी पर्ची · Vishwakarma Enterprises</title>
   <link rel="stylesheet" href="css/bill.css?v=phase12pickup">
   <link rel="stylesheet" href="css/tracking-checkout.css?v=20261218-motion">
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="images/apple-touch-icon.png"><script defer src="js/pwa.js?v=phase11a4"></script><link rel="stylesheet" href="css/policies.css?v=1"></head>
-<body class="ve-bill">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="images/apple-touch-icon.png"><script defer src="js/pwa.js?v=phase11a4"></script><link rel="stylesheet" href="css/policies.css?v=1"><link rel="stylesheet" href="css/app-navigation.css?v=21b1"></head>
+<body class="ve-bill ve-app-nav-page">
   <header class="bar"><div class="shell">
     <a id="back" href="products.html"></a>
     <div class="tracking-bar-actions"><a id="my-orders" href="track.html" hidden>मेरे ऑर्डर</a><button type="button" id="locale">English</button></div>
@@ -28,5 +28,12 @@
   </main>
   <script src="js/slip.js?v=phase11a4"></script>
   <script type="module" src="js/bill.js?v=phase16a1"></script>
+<nav class="ve-bottom-nav" aria-label="मुख्य नेविगेशन / App navigation">
+<a href="index.html"><span class="ve-nav-icon" aria-hidden="true">⌂</span><span class="ve-nav-hi" lang="hi">होम</span><span class="ve-nav-en" lang="en">Home</span></a>
+<a href="products.html"><span class="ve-nav-icon" aria-hidden="true">▦</span><span class="ve-nav-hi" lang="hi">उत्पाद</span><span class="ve-nav-en" lang="en">Products</span></a>
+<a href="cart.html" aria-current="page"><span class="ve-nav-icon" aria-hidden="true">▤</span><span class="ve-nav-hi" lang="hi">पर्ची</span><span class="ve-nav-en" lang="en">List</span></a>
+<a href="track.html"><span class="ve-nav-icon" aria-hidden="true">▣</span><span class="ve-nav-hi" lang="hi">ऑर्डर</span><span class="ve-nav-en" lang="en">Orders</span></a>
+<a href="index.html#help"><span class="ve-nav-icon" aria-hidden="true">?</span><span class="ve-nav-hi" lang="hi">मदद</span><span class="ve-nav-en" lang="en">Help</span></a>
+</nav>
 </body>
 </html>
