@@ -55,6 +55,8 @@ Object.assign(COPY.hi,{backHome:'दुकान देखें',notLive:'ऑ�
 Object.assign(COPY.en,{backHome:'Browse shop',notLive:'Order tracking is not available yet.',notLiveText:'Contact the shop with your estimate or order reference.'});
 Object.assign(COPY.hi,{savedOrders:'इस फोन के ऑर्डर',savedOn:'इस फोन में रखा गया',latest:'सबसे नया',openOrder:'स्थिति देखें',savedReady:'निजी ट्रैकिंग लिंक उपलब्ध',emptyHeading:'अभी कोई ऑर्डर नहीं',continueShopping:'और सामान देखें',callShop:'दुकान को कॉल करें',nextTitle:'आगे क्या होगा?',nextPending:'WhatsApp पर संदेश भेजना बाकी है तो भेजें। दुकान कीमत और उपलब्धता देखकर पुष्टि करेगी।',nextConfirmed:'दुकान अगली स्थिति दर्ज करेगी। अभी आपको कुछ करने की जरूरत नहीं है।',nextReady:'दुकान से सामान लेने का समय तय करें।',nextDispatch:'सामान डिलीवरी के लिए निकल चुका है। सटीक समय के लिए दुकान को कॉल करें।',nextDone:'खरीदारी के लिए धन्यवाद! आप फिर से दुकान के उत्पाद देख सकते हैं।',nextCancelled:'मदद के लिए दुकान से संपर्क करें या नया ऑर्डर करें।',lastChecked:'स्थिति देखी',stale:'नई स्थिति नहीं मिल सकी। नीचे अंतिम बार सफलतापूर्वक मिली जानकारी है।',checking:'नई स्थिति देख रहे हैं…',offline:'इंटरनेट उपलब्ध नहीं है। फिर से जुड़ने पर स्थिति देखें।',savedUnavailable:'निजी लिंक की वैधता समाप्त हो सकती है। दुकान से संपर्क करें।',savedText:'इस फोन पर रखे निजी लिंक से बिना खाते के स्थिति देखें।',unconfirmedMsg:'आपका अनुरोध दर्ज हो गया है।',confirmedMsg:'दुकान ने कीमत और उपलब्धता की पुष्टि कर दी है।',readyMsg:'सामान दुकान से लेने के लिए तैयार है।',dispatchedMsg:'दुकान ने सामान डिलीवरी के लिए भेज दिया है।',completedMsg:'दुकान ने ऑर्डर पूरा दर्ज किया है।',cancelledMsg:'दुकान ने ऑर्डर रद्द दर्ज किया है।'});
 Object.assign(COPY.en,{savedOrders:'Orders on this device',savedOn:'Saved on this device',latest:'Most recent',openOrder:'View status',savedReady:'Private tracking link saved',emptyHeading:'No saved orders yet',continueShopping:'Continue shopping',callShop:'Call the shop',nextTitle:'What happens next?',nextPending:'Send the WhatsApp message if you have not already. The shop will check prices and availability before confirming.',nextConfirmed:'The shop will record the next update. There is nothing you need to do right now.',nextReady:'Contact the shop to arrange a convenient pickup time.',nextDispatch:'Your items are out for delivery. Call the shop for the expected timing.',nextDone:'Thank you for shopping with us! Browse the shop whenever you need something else.',nextCancelled:'Contact the shop for help or place a new order.',lastChecked:'Last checked',stale:'Could not refresh. Showing the last successfully retrieved information.',checking:'Checking for updates…',offline:'You are offline. Reconnect to check the latest status.',savedUnavailable:'This private link may have expired. Contact the shop.',savedText:'Use private links saved on this device to check your orders without an account.',unconfirmedMsg:'Your request has been registered.',confirmedMsg:'The shop has confirmed the price and availability.',readyMsg:'Your items are ready to collect from the shop.',dispatchedMsg:'The shop has dispatched your items for delivery.',completedMsg:'The shop has marked the order completed.',cancelledMsg:'The shop has marked this order cancelled.'});
+Object.assign(COPY.hi,{subheading:'अपने ऑर्डर की स्थिति और जानकारी देखें।',savedText:'इस फोन में रखे निजी लिंक से ऑर्डर देखें।',savedReady:'स्थिति देखने के लिए तैयार',emptyHeading:'अभी कोई ऑर्डर नहीं',savedEmpty:'ऑर्डर करने पर उसका निजी लिंक यहाँ रख सकते हैं।',guideLink:'ऑर्डर कैसे करें?',nextPending:'WhatsApp संदेश अभी नहीं भेजा है, तो भेजें। फिर दुकान की पुष्टि का इंतजार करें।',nextConfirmed:'अब दुकान सामान तैयार करेगी।',nextReady:'सामान लेने का समय दुकान से तय करें।',nextDispatch:'सटीक समय जानने के लिए दुकान से संपर्क करें।',nextDone:'खरीदारी के लिए धन्यवाद!',nextCancelled:'मदद चाहिए तो दुकान से संपर्क करें।',privateNote:'निजी लिंक किसी अनजान व्यक्ति से साझा न करें।',cancelledProgress:'रद्द'});
+Object.assign(COPY.en,{subheading:'Check your order status and details.',savedText:'Open an order using a private link saved on this device.',savedReady:'Ready to view status',savedEmpty:'After placing an order, you can save its private link here.',guideLink:'How to order?',nextPending:'If you have not sent the WhatsApp message, send it. Then wait for the shop to confirm.',nextConfirmed:'The shop will prepare your items next.',nextReady:'Arrange your pickup time with the shop.',nextDispatch:'Contact the shop for the exact timing.',nextDone:'Thank you for shopping with us!',nextCancelled:'Contact the shop if you need help.',privateNote:'Do not share your private link with strangers.',cancelledProgress:'Cancelled'});
 const nextCopy={UNCONFIRMED:'nextPending',CONFIRMED:'nextConfirmed',READY:'nextReady',OUT_FOR_DELIVERY:'nextDispatch',COMPLETED:'nextDone',CANCELLED:'nextCancelled'};
 let lastVisualState='', stale=false;
 let lang='hi',record=null,busy=false,refreshTimer=0,toastTimer=0,returnFocus=null,problem='LOADING',lastCheck=0;
@@ -102,7 +104,10 @@ function renderSaved(){
  const entries=store.list();
  if(!entries.length){
   const empty=el('div','','panel saved-empty');const link=el('a',t('continueShopping'),'btn primary');link.href='products.html';
-  empty.append(el('span','▤','empty-icon'),el('h3',t('emptyHeading')),el('p',t('savedEmpty')),link);dest.append(empty);return;
+  const guide=el('a',t('guideLink'),'btn outline');guide.href='user-guide.html#order';
+  const artwork=el('span','▤','empty-icon');artwork.setAttribute('aria-hidden','true');
+  const actions=el('div','','empty-actions');actions.append(link,guide);
+  empty.append(artwork,el('h3',t('emptyHeading')),el('p',t('savedEmpty')),actions);dest.append(empty);return;
  }
  entries.forEach((entry,index)=>{
   const card=el('article','','saved-card');const header=el('div','','saved-card-header');
@@ -134,7 +139,13 @@ function renderTimeline(o){
  ];
  const map=new Map(o.milestones.map(m=>[m.status,m.at]));
  const items=o.status==='CANCELLED'?o.milestones.map(m=>m.status==='CANCELLED'?['CANCELLED','cancelledStep','cancelledDesc']:steps.find(s=>s[0]===m.status)):steps;
- text('stepCount',o.status==='CANCELLED'?'':o.status==='COMPLETED'?t('done'):t('step')+' '+o.milestones.length+' / 4');
+ text('stepCount',o.status==='CANCELLED'?t('cancelledProgress'):o.status==='COMPLETED'?t('done'):t('step')+' '+o.milestones.length+' / 4');
+ // Decorative segments reflect only the milestones returned by the validated order record.
+ replace($('journeyMeter'),...items.map(([key])=>{
+  const segment=el('span','','journey-segment');
+  segment.dataset.state=key==='CANCELLED'?'cancelled':key===o.status?'current':map.has(key)?'done':'pending';
+  return segment;
+ }));
  replace($('timeline'),...items.map(([key,title,desc],i)=>{
   const current=key===o.status,reached=map.has(key),li=el('li','','step '+(current?'current ':reached?'done ':'pending ')+(key==='CANCELLED'?'cancel':''));
   if(current)li.setAttribute('aria-current','step');

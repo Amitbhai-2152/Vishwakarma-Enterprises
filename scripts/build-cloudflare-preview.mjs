@@ -23,7 +23,7 @@ const images = ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg'
 // Explicit, reviewed motion assets (not the original editable artwork).
 const orderMotion = ['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(name=>'images/order-motion/'+name+'.webp');
 const guideImages = ['home','search','brands','product','size','add','delivery','complaint','delivery-time-still','success-check-still','box-still','truck-delivery-service-still','truck-delivery-done-still'].map(name=>'images/user-guide/'+name+'.webp');
-const files = [...pages, ...orderMotion, ...guideImages, 'vendor/lottie-light-5.13.0.min.js', ...images.map(name => 'images/'+name), 'manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','intro/vishwakarma_enterprises_4k_intro_showcase.html','push/onesignal/OneSignalSDKWorker.js','data/catalogue-controls.json','data/delivery-settings.json','data/offers.json'];
+const files = [...pages, 'fonts/eczar-bold.woff','fonts/eczar-OFL.txt', ...orderMotion, ...guideImages, 'vendor/lottie-light-5.13.0.min.js', ...images.map(name => 'images/'+name), 'manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','intro/vishwakarma_enterprises_4k_intro_showcase.html','push/onesignal/OneSignalSDKWorker.js','data/catalogue-controls.json','data/delivery-settings.json','data/offers.json'];
 for (const [dir, extension] of [['js','.js'],['css','.css']]) {
   for (const name of readdirSync(join(root,dir))) {
     if (name.endsWith(extension)) files.push(dir+'/'+name);
@@ -90,6 +90,59 @@ edit('index.html',html=>{
   const sample=once(top[1],liveButton,'<button type="button" class="ve-app-primary" disabled data-i18n="homeInstallPreviewAction">ऐप इंस्टॉल करें</button>');
   return once(html,'<!-- ve-install-preview-slot -->','<div class="ve-app-entry ve-install-promo ve-wrap" data-ve-install-review="true">'+sample+'<p class="ve-install-preview-note" data-i18n="homeInstallPreviewNote">केवल डिज़ाइन का पूर्वावलोकन · इंस्टॉलेशन बंद है।</p></div>');
 });
+// A separate, generated-only My Orders visual review uses the actual renderer with
+// an in-memory adapter. Live track.html, its origin gates and private store are untouched.
+const reviewScript = readFileSync(join(root,'js/order-tracking.js'),'utf8');
+let sampleScript=once(reviewScript,"import {createOrderPilot} from './order-push-pilot.js?v=17c5';",'');
+sampleScript=once(sampleScript,"import {createTrackingStore,createTransport,validToken,trackingLink,savedListLink} from './tracking-client.js';",'');
+sampleScript=once(sampleScript,"import {trackingEnabled} from './tracking-config.js';",'');
+sampleScript=once(sampleScript,"const enabled=trackingEnabled(location,'track');",`const enabled=true;
+const samples=[
+ ['demo-awaiting','UNCONFIRMED','delivery'],['demo-confirmed','CONFIRMED','delivery'],
+ ['demo-ready','READY','pickup'],['demo-delivery','OUT_FOR_DELIVERY','delivery'],
+ ['demo-completed','COMPLETED','delivery'],['demo-cancelled','CANCELLED','delivery'],
+ ['demo-collected','COMPLETED','pickup']
+];
+const validToken=v=>samples.some(s=>s[0]===v);
+const trackingLink=v=>{if(!validToken(v))throw Error('SAMPLE_ONLY');return 'track-review.html#'+v;};
+const savedListLink=()=> 'track-review.html';
+const sampleDate='2026-12-27T04:00:00.000Z';
+const sampleRecord=v=>{
+ const entry=samples.find(s=>s[0]===v);if(!entry)throw Error('SAMPLE_ONLY');
+ const [key,status,method]=entry;
+ const steps=['UNCONFIRMED','CONFIRMED',method==='pickup'?'READY':'OUT_FOR_DELIVERY','COMPLETED'];
+ const reached=status==='CANCELLED'?['UNCONFIRMED','CANCELLED']:steps.slice(0,steps.indexOf(status)+1);
+ const milestones=reached.map((status,i)=>({status,at:new Date(Date.parse(sampleDate)+i*3600000).toISOString()}));
+ return {order:{reference:'DEMO-'+key.slice(5).toUpperCase(),status,method,registeredAt:sampleDate,updatedAt:milestones.at(-1).at,milestones,
+ confirmed:['UNCONFIRMED','CANCELLED'].includes(status)?null:{itemsPaise:125000,deliveryPaise:method==='pickup'?0:5000,totalPaise:method==='pickup'?125000:130000}}};
+};
+const sampleEntries=new Map(samples.map(([key])=>[key,{reference:sampleRecord(key).order.reference,token:key,state:'ready',createdAt:Date.parse(sampleDate),expiresAt:'2099-01-01T00:00:00Z'}]));
+const emptySample=new URLSearchParams(location.search).get('empty')==='1';
+const memory=new Map();
+const localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+const sampleStore={list:()=>emptySample?[]:[...sampleEntries.values()],read:ref=>[...sampleEntries.values()].find(e=>e.reference===ref),lookup:async v=>sampleRecord(v),keep:async()=>{},forget:async ref=>{for(const [key,e] of sampleEntries)if(e.reference===ref)sampleEntries.delete(key);}};
+const samplePilot={update(v){const panel=$('orderPushPilot');panel.hidden=!validToken(v);$('orderPushIntro').textContent=document.documentElement.lang==='en'?'Preview only — notifications disabled.':'केवल नमूना — सूचनाएँ बंद हैं।';$('orderPushBegin').disabled=true;}};
+`);
+sampleScript=once(sampleScript,'const store=enabled?createTrackingStore({storage,transport:createTransport()}):null;','const store=sampleStore;');
+sampleScript=once(sampleScript,'const orderPilot=enabled?createOrderPilot({transport:createTransport()}):{update(){}};','const orderPilot=samplePilot;');
+// No real copy, contact, persistent storage, transport or notification permission.
+const copyStart=sampleScript.indexOf('async function copy(value,success){'),copyEnd=sampleScript.indexOf('function renderSaved(){',copyStart);
+if(copyStart<0||copyEnd<0)throw Error('Review clipboard target changed');
+sampleScript=sampleScript.slice(0,copyStart)+'async function copy(){}\n'+sampleScript.slice(copyEnd);
+if(/from '\.\/(?:tracking-client|tracking-config|order-push-pilot)/.test(sampleScript))throw Error('Review imported live tracking');
+writeFileSync(join(out,'js/order-review.js'),sampleScript);
+let sampleHtml=readFileSync(join(out,'track.html'),'utf8');
+sampleHtml=once(sampleHtml,'js/order-tracking.js?v=22a1','js/order-review.js?v=22a1');
+sampleHtml=once(sampleHtml,"connect-src https://script.google.com https://script.googleusercontent.com","connect-src 'none'");
+sampleHtml=once(sampleHtml,'<link rel="manifest" href="manifest.json">','');
+sampleHtml=once(sampleHtml,'<script defer src="js/pwa.js?v=phase11a4"></script>','');
+sampleHtml=sampleHtml.replaceAll('href="tel:+919006073802"','href="#preview-note" aria-disabled="true"');
+for(const id of ['copyRef','saveLink','saveDevice','support'])sampleHtml=once(sampleHtml,'id="'+id+'"','id="'+id+'" disabled');
+sampleHtml=once(sampleHtml,'<main class="shell">',`<main class="shell"><section class="preview-note" id="preview-note"><strong>केवल नमूना / REVIEW ONLY</strong><p>असली ऑर्डर नहीं। नीचे अलग-अलग स्थितियाँ देखें। All details and amounts are fictional.</p><div class="preview-links"><a href="track-review.html">सभी नमूने</a><a href="track-review.html?empty=1">खाली सूची</a><a href="#demo-awaiting">पुष्टि बाकी</a><a href="#demo-confirmed">पक्का</a><a href="#demo-ready">तैयार</a><a href="#demo-delivery">रास्ते में</a><a href="#demo-completed">पूरा</a><a href="#demo-cancelled">रद्द</a><a href="#demo-collected">पिकअप पूरा</a></div></section>`);
+sampleHtml=once(sampleHtml,'href="track.html" aria-current="page"','href="track-review.html" aria-current="page"');
+writeFileSync(join(out,'track-review.html'),sampleHtml);
+files.push('track-review.html','js/order-review.js');
+edit('track.html',s=>once(s,'<a id="openDemo"','<a class="btn primary" href="track-review.html">नया ऑर्डर पेज देखें / Review sample</a><a id="openDemo"'));
 const banner = '<div role="status" style="padding:10px;text-align:center;background:#fff4d3;color:#512b00;font:600 14px system-ui">केवल परीक्षण — असली ऑर्डर न करें। / REVIEW ONLY — no real orders.</div>';
 for (const path of pages) {
   const file = join(out,path);
