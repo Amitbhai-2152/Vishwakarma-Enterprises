@@ -30,7 +30,22 @@ try {
   const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
   const run=(extra={})=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8',env:{...env,...extra}});
   const out=join(fixture,'.cloudflare-preview');
+  const releaseFiles=['index.html','products.html','app-release.json'];
+  const originalReleaseFiles=releaseFiles.map(path=>readFileSync(join(fixture,path),'utf8'));
+  const sourceRelease=JSON.parse(originalReleaseFiles[2]).version;
+  const checkRelease=expected=>{
+    const actualRelease=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
+    for (const page of releaseFiles.slice(0,2)){
+      const html=readFileSync(join(out,page),'utf8');
+      const markers=[...html.matchAll(/<script defer src="js\/app-updates\.js\?[^"]+" data-release="([^"]+)"><\/script>/g)];
+      assert.equal(markers.length,1,page);
+      assert.equal(markers[0][1],actualRelease,page+' release marker must match manifest');
+    }
+    assert.equal(actualRelease,expected);
+    for (let i=0;i<releaseFiles.length;i++)assert.equal(readFileSync(join(fixture,releaseFiles[i]),'utf8'),originalReleaseFiles[i]);
+  };
   assert.equal(run().status,0);
+  checkRelease(sourceRelease);
   assert.equal(run().status,0,'repeat build should be safe');
   checkMotion();
   assert.equal(readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8'),original);
@@ -109,6 +124,7 @@ try {
   assert.equal(run({...live,WORKERS_CI:''}).status,0);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   const result=run(live);assert.equal(result.status,0,result.stderr);
+  checkRelease(sourceRelease);
   checkMotion();
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
@@ -156,11 +172,20 @@ try {
   assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=false/);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);
+  checkRelease(sourceRelease+'.staff2');
   const liveSale=readFileSync(join(out,'js/bill.js'),'utf8');
   assert.match(liveSale,/saleCapable=r.paymentAvailable===true/);assert.match(liveSale,/handoff.completeSale/);assert.match(liveSale,/https:\/\/wa.me\//);
   assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/action:'completeSale'/);
   assert(!existsSync(join(out,'cart-sale-review.html')));assert(!existsSync(join(out,'cart-payment-review.html')));
   assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:liveSale,encoding:'utf8'}).status,0);
+  assert.equal(run(live).status,0,'disable staff payment restores base release');
+  checkRelease(sourceRelease);
+  // A changed page marker must fail closed rather than deploy an endless update prompt.
+  writeFileSync(join(fixture,'products.html'),originalReleaseFiles[1].replace('data-release="'+sourceRelease+'"','data-release="2026.12.28-mismatch"'));
+  const inconsistent=run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'});
+  assert.notEqual(inconsistent.status,0);
+  assert.match(inconsistent.stderr,/Release marker mismatch: products.html/);
+  writeFileSync(join(fixture,'products.html'),originalReleaseFiles[1]);
   rmSync(join(fixture,'images/logo.png'));
   assert.notEqual(run().status,0,'missing asset must fail before deploy');
   console.log('PASS review build, isolation, repeat build, source preservation, missing asset guard');
