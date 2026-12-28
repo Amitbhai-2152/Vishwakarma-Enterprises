@@ -2,6 +2,10 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-28 — Phase 30D: release-marker consistency
+- Read-only audit of both repositories found that the Phase 28C staff-enabled Cloudflare build changed only the release manifest, leaving both browsing pages on a different version. A live homepage displayed the update prompt while reporting the base version. Generated staff builds now derive a mode-specific version from the base release and update both embedded page markers and the manifest together; inconsistent markers fail the build. Normal live and review output retain the original release. No source page, customer checkout, admin product editor, catalogue, production data, configuration or Apps Script changes.
+- Local generated-build regression reproduced the old mismatch and tests the fix, base mode, review isolation, source preservation and mismatched-marker rejection. Full offline regression and generated register consistency checked locally; Cloudflare preview and owner's live phone update verification remain pending. Rollback: revert the PR and redeploy using existing settings (the previous mismatch will return while staff mode is enabled); no migrations or data removal.
+
 ## Unreleased — 2026-12-28 — Phase 28C: complete staff sale review
 - Companion admin PR #38: generated staff-only sale confirmation, exact payment/balance acknowledgement before print/share, locked retry, note opt-in, PDF/JPG preparation and exact customer chat with manual attachment. New fictional /cart-sale-review.html; separate production-only build switch defaults off. Existing customer checkout source, catalogue/editor and data untouched. Local generated-build isolation and payload/ack tests; hosted and native sharing pending. [Review, activation and rollback](docs/SHOP-PAYMENT-REVIEW.md).
 
