@@ -14,7 +14,7 @@ try {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
-  mkdirSync(join(fixture,'scripts'));copyFileSync(join(base,'scripts/build-cloudflare-preview.mjs'),join(fixture,'scripts/build-cloudflare-preview.mjs'));
+  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -70,6 +70,17 @@ try {
   assert(!cartSample.includes('trackingStore=createTrackingStore('));assert(!cartSample.includes('await getStoreControls(true)'));
   assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:cartSample,encoding:'utf8'}).status,0);
   assert.equal(readFileSync(join(out,'js/bill.js'),'utf8'),readFileSync(join(fixture,'js/bill.js'),'utf8'));
+  const paymentHtml=readFileSync(join(out,'cart-payment-review.html'),'utf8');
+  const paymentJs=readFileSync(join(out,'js/cart-payment-review.js'),'utf8');
+  assert.match(paymentHtml,/STAFF-23456789/);assert.match(paymentHtml,/connect-src 'none'/);
+  assert.match(paymentJs,/staffAllowed=true/);assert.match(paymentJs,/staff.active&&stage===2/);
+  assert.match(paymentJs,/payment=blankPayment\(\)/);assert.match(paymentJs,/paymentPrintLines/);
+  assert(!paymentJs.includes('await handoff.submit('));assert(!paymentJs.includes('await sendRegistration('));
+  assert(!paymentJs.includes('staff-price-handoff.js'));assert(!paymentJs.includes('https://wa.me/'));
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:paymentJs,encoding:'utf8'}).status,0);
+  assert.match(readFileSync(join(out,'js/bill-payment-review-pdf.js'),'utf8'),/b.paymentLines/);
+  assert(!cartSample.includes('paymentPanel(info)'));
+
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-review.html"/);
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);
   assert.match(readFileSync(join(out,'_redirects'),'utf8'),/^\/ \/index\.html 302/);
@@ -85,6 +96,7 @@ try {
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   assert(!existsSync(join(out,'cart-review.html')));assert(!existsSync(join(out,'js/cart-review.js')));assert(!existsSync(join(out,'js/offer-demo-review.js')));assert(!readFileSync(join(out,'cart.html'),'utf8').includes('cart-review.html'));
+  for(const path of ['cart-payment-review.html','js/cart-payment-review.js','js/offer-demo-payment-review.js','js/shop-payment-review.js','js/bill-payment-review-pdf.js','css/shop-payment-review.css'])assert(!existsSync(join(out,path)),path);
   assert(!existsSync(join(out,'track-review.html')));assert(!existsSync(join(out,'js/order-review.js')));
   assert(!readFileSync(join(out,'track.html'),'utf8').includes('track-review.html'));
   const liveHome=readFileSync(join(out,'index.html'),'utf8');
