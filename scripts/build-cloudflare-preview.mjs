@@ -84,7 +84,18 @@ if (live) {
     writeFileSync(join(out,'js/bill-sale-pdf.js'),enhanceSalePDF(readFileSync(join(root,'js/bill-pdf.js'),'utf8'),once));
     copyFileSync(join(root,'scripts/shop-payment-review.css'),join(out,'css/staff-sale.css'));
     edit('cart.html',s=>once(once(s,'js/bill.js?v=24e1','js/bill.js?v=28c1'),'</head>','<link rel="stylesheet" href="css/staff-sale.css?v=28c1"></head>'));
-    edit('app-release.json',s=>JSON.stringify({...JSON.parse(s),version:'2026.12.28-28c.1'},null,2)+'\n');
+    // The version detector compares the embedded page marker to the manifest.
+    // Derive a mode-specific release from the base release so future updates still propagate.
+    const baseRelease=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
+    const versionPattern=/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[a-z0-9][a-z0-9.-]{0,39}$/;
+    const staffRelease=baseRelease+'.staff2';
+    if(typeof baseRelease!=='string'||!versionPattern.test(baseRelease)||!versionPattern.test(staffRelease))throw Error('Invalid staff release marker');
+    for(const page of ['index.html','products.html'])edit(page,html=>{
+      const matches=[...html.matchAll(/(<script defer src="js\/app-updates\.js\?[^"]+" data-release=")([^"]+)("><\/script>)/g)];
+      if(matches.length!==1||matches[0][2]!==baseRelease)throw Error('Release marker mismatch: '+page);
+      return once(html,matches[0][0],matches[0][1]+staffRelease+matches[0][3]);
+    });
+    edit('app-release.json',s=>JSON.stringify({...JSON.parse(s),version:staffRelease},null,2)+'\n');
     files.push('js/bill-sale-pdf.js','css/staff-sale.css');
   }
 
