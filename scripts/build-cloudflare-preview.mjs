@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {enhancePaymentReview} from './shop-payment-review.mjs';
 import {enhanceShareReview,enhanceSharePDF} from './shop-share-review.mjs';
+import {enhanceSaleCheckout,enhanceSalePDF,enhanceSaleHandoff} from './staff-sale-live.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.cloudflare-preview');
@@ -76,6 +77,17 @@ if (live) {
   edit('index.html',s=>once(s,'rel="canonical" href="'+newRoot+'"','rel="canonical" href="'+newRoot+'index.html"'));
   writeFileSync(join(out,'sitemap.xml'),readFileSync(join(root,'sitemap.xml'),'utf8').replaceAll(oldRoot,newRoot).replace('<loc>'+newRoot+'</loc>','<loc>'+newRoot+'index.html</loc>'));
   writeFileSync(join(out,'robots.txt'),'User-agent: *\nAllow: /\nSitemap: '+newRoot+'sitemap.xml\n');
+  // Triple gate: actual live origin/build + explicit operator activation + server capability.
+  if(process.env.VE_STAFF_SALE_PAYMENT_LIVE==='ENABLE STAFF SALE PAYMENT'){
+    edit('js/bill.js',s=>enhanceSaleCheckout(s,once));
+    edit('js/staff-price-handoff.js',s=>enhanceSaleHandoff(s,once));
+    writeFileSync(join(out,'js/bill-sale-pdf.js'),enhanceSalePDF(readFileSync(join(root,'js/bill-pdf.js'),'utf8'),once));
+    copyFileSync(join(root,'scripts/shop-payment-review.css'),join(out,'css/staff-sale.css'));
+    edit('cart.html',s=>once(once(s,'js/bill.js?v=24e1','js/bill.js?v=28c1'),'</head>','<link rel="stylesheet" href="css/staff-sale.css?v=28c1"></head>'));
+    edit('app-release.json',s=>JSON.stringify({...JSON.parse(s),version:'2026.12.28-28c.1'},null,2)+'\n');
+    files.push('js/bill-sale-pdf.js','css/staff-sale.css');
+  }
+
 } else {
 // Deactivate store actions only in the generated review copy, not source data.
 const controlsFile = join(out,'data/catalogue-controls.json');
@@ -211,6 +223,19 @@ const paymentHtml=cartReview.replaceAll('cart-review.html','cart-payment-review.
   .replace('10 काल्पनिक सामान, दाम और छूट। A4 प्रिंट और PDF जाँचें।','नमूना ऑफर कोड STAFF-23456789 डालें। केवल काल्पनिक दुकान मोड। अंतिम चरण में भुगतान, वैकल्पिक नोट और नोट छापने का विकल्प जाँचें।');
 writeFileSync(join(out,'cart-payment-review.html'),paymentHtml);
 files.push('cart-payment-review.html','js/cart-payment-review.js','js/offer-demo-payment-review.js','js/shop-payment-review.js','js/bill-payment-review-pdf.js','css/shop-payment-review.css');
+// Run the same acknowledged-sale renderer with fictional checkout/receipt adapters.
+const saleSample=enhanceSaleCheckout(cartSample,once,{sample:true})
+  .replaceAll('cart-review.html','cart-sale-review.html')
+  .replaceAll('ve-offer-demo-','ve-sale-review-')
+  .replace("from './offer-demo-review.js';","from './offer-demo-sale-review.js';");
+writeFileSync(join(out,'js/cart-sale-review.js'),saleSample);
+writeFileSync(join(out,'js/offer-demo-sale-review.js'),demoSource.replaceAll('ve-offer-demo-','ve-sale-review-'));
+writeFileSync(join(out,'js/bill-sale-pdf.js'),enhanceSalePDF(readFileSync(join(root,'js/bill-pdf.js'),'utf8'),once));
+const saleHtml=paymentHtml.replaceAll('cart-payment-review.html','cart-sale-review.html').replace('js/cart-payment-review.js?v=28a2','js/cart-sale-review.js?v=28c1')
+  .replace('अंतिम चरण में भुगतान, वैकल्पिक नोट और नोट छापने का विकल्प जाँचें।','अंतिम चरण में बिक्री और भुगतान दर्ज करें, फिर नमूना PDF/JPG या प्रिंट लें। असली भुगतान नहीं होगा।');
+writeFileSync(join(out,'cart-sale-review.html'),saleHtml);
+files.push('cart-sale-review.html','js/cart-sale-review.js','js/offer-demo-sale-review.js','js/bill-sale-pdf.js');
+
 
 edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a></p>'));
 const banner = '<div role="status" style="padding:10px;text-align:center;background:#fff4d3;color:#512b00;font:600 14px system-ui">केवल परीक्षण — असली ऑर्डर न करें। / REVIEW ONLY — no real orders.</div>';

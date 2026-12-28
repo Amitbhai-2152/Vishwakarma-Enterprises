@@ -2,6 +2,9 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2026-12-28 — Phase 28C: complete staff sale review
+- Companion admin PR #38: generated staff-only sale confirmation, exact payment/balance acknowledgement before print/share, locked retry, note opt-in, PDF/JPG preparation and exact customer chat with manual attachment. New fictional /cart-sale-review.html; separate production-only build switch defaults off. Existing customer checkout source, catalogue/editor and data untouched. Local generated-build isolation and payload/ack tests; hosted and native sharing pending. [Review, activation and rollback](docs/SHOP-PAYMENT-REVIEW.md).
+
 ## Unreleased — 2026-12-28 — Phase 28A.2: sample bill sharing
 - Add a staff-only Send bill panel after fictional estimate registration. Show the normalized customer mobile; prepare PDF or all JPG pages from the same renderer and share using the device picker, or download individual files on unsupported devices. No automatic recipient selection, real WhatsApp launch, network transfer by the portal, or payment writes. Note export continues to honor the print-note checkbox; stale prepared files are discarded after bill or print-note changes. Production build excludes the demo. Existing product editor, checkout source, ledger, settings and spreadsheet untouched.
 - Verification: generated review/live isolation and mocked PDF/JPG pagination/number/filename tests; native device share and hosted UX pending. [Review and rollback](docs/SHOP-PAYMENT-REVIEW.md). Review draft only.
