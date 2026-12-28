@@ -14,7 +14,7 @@ try {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
-  mkdirSync(join(fixture,'scripts'));copyFileSync(join(base,'scripts/build-cloudflare-preview.mjs'),join(fixture,'scripts/build-cloudflare-preview.mjs'));
+  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -27,7 +27,7 @@ try {
     assert(!existsSync(join(out,'images/order-motion/unapproved.json')));
   };
   const original=readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8');
-  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
+  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
   const run=(extra={})=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8',env:{...env,...extra}});
   const out=join(fixture,'.cloudflare-preview');
   assert.equal(run().status,0);
@@ -70,13 +70,41 @@ try {
   assert(!cartSample.includes('trackingStore=createTrackingStore('));assert(!cartSample.includes('await getStoreControls(true)'));
   assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:cartSample,encoding:'utf8'}).status,0);
   assert.equal(readFileSync(join(out,'js/bill.js'),'utf8'),readFileSync(join(fixture,'js/bill.js'),'utf8'));
+  const paymentHtml=readFileSync(join(out,'cart-payment-review.html'),'utf8');
+  const paymentJs=readFileSync(join(out,'js/cart-payment-review.js'),'utf8');
+  assert.match(paymentHtml,/STAFF-23456789/);assert.match(paymentHtml,/connect-src 'none'/);
+  assert.match(paymentJs,/staffAllowed=true/);assert.match(paymentJs,/staff.active&&stage===2/);
+  assert.match(paymentJs,/payment=blankPayment\(\)/);assert.match(paymentJs,/paymentPrintLines/);
+  assert(!paymentJs.includes('await handoff.submit('));assert(!paymentJs.includes('await sendRegistration('));
+  assert(!paymentJs.includes('staff-price-handoff.js'));assert(!paymentJs.includes('https://wa.me/'));
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:paymentJs,encoding:'utf8'}).status,0);
+  assert.match(readFileSync(join(out,'js/bill-payment-review-pdf.js'),'utf8'),/b.paymentLines/);
+  assert(!cartSample.includes('paymentPanel(info)'));
+  assert.match(paymentJs,/shareCustomerNumber\(normalizeMobile\(details.mobile\)\)/);
+  assert.match(paymentJs,/preparedShare.key!==shareSnapshot\(\)/);
+  assert.match(paymentJs,/navigator.share\(\{files:preparedShare.files/);
+  assert.match(paymentJs,/Open customer WhatsApp · disabled in TEST/);
+  assert.match(paymentJs,/shareSnapshot\(\)!==key/);
+  assert.match(readFileSync(join(out,'js/bill-payment-review-pdf.js'),'utf8'),/format==='jpg'\?sheets/);
+  assert(!cartSample.includes('billSharePanel'));
+  const saleHtml=readFileSync(join(out,'cart-sale-review.html'),'utf8'),saleJs=readFileSync(join(out,'js/cart-sale-review.js'),'utf8');
+  assert.match(saleHtml,/connect-src 'none'/);assert.match(saleJs,/SAMPLE PAYMENT/);
+  assert.match(saleJs,/staffAllowed=true/);assert.match(saleJs,/paymentAvailable:code==='STAFF-23456789'/);
+  assert(!saleJs.includes('https://wa.me/'));assert(!saleJs.includes('await handoff.submit('));assert(!saleJs.includes('await sendRegistration('));assert(!saleJs.includes('staff-price-handoff.js'));
+  assert.match(saleJs,/validSaleAck\(result,estimate.number,total,paid\)/);
+  assert.match(saleJs,/salePrintKey!==JSON.stringify\(saleLines\(\)\)/);
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:saleJs,encoding:'utf8'}).status,0);
+
+
+
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-review.html"/);
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);
   assert.match(readFileSync(join(out,'_redirects'),'utf8'),/^\/ \/index\.html 302/);
   for(const path of ['private-secret.txt','register-demo.html','apps-script','tests','scripts','sitemap.xml']) assert.equal(existsSync(join(out,path)),false,path);
   for(const path of ['js/register-config.js','js/tracking-config.js','js/notifications.js','customer-complaint.js']) assert.equal(readFileSync(join(out,path),'utf8'),readFileSync(join(fixture,path),'utf8'));
   const live={VE_CLOUDFLARE_LIVE:'PUBLISH LIVE STOREFRONT',WORKERS_CI:'1',WORKERS_CI_BRANCH:'main'};
-  assert.equal(run({...live,WORKERS_CI_BRANCH:'review'}).status,0);
+  assert.equal(run({...live,WORKERS_CI_BRANCH:'review',VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);
+  assert.equal(readFileSync(join(out,'js/bill.js'),'utf8'),readFileSync(join(fixture,'js/bill.js'),'utf8'));
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   assert.equal(run({...live,WORKERS_CI:''}).status,0);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
@@ -85,6 +113,7 @@ try {
   assert.equal(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'),original);
   assert.doesNotMatch(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   assert(!existsSync(join(out,'cart-review.html')));assert(!existsSync(join(out,'js/cart-review.js')));assert(!existsSync(join(out,'js/offer-demo-review.js')));assert(!readFileSync(join(out,'cart.html'),'utf8').includes('cart-review.html'));
+  for(const path of ['cart-payment-review.html','js/cart-payment-review.js','js/offer-demo-payment-review.js','js/shop-payment-review.js','js/bill-payment-review-pdf.js','css/shop-payment-review.css','cart-sale-review.html','js/cart-sale-review.js','js/bill-sale-pdf.js','js/offer-demo-sale-review.js','css/staff-sale.css'])assert(!existsSync(join(out,path)),path);
   assert(!existsSync(join(out,'track-review.html')));assert(!existsSync(join(out,'js/order-review.js')));
   assert(!readFileSync(join(out,'track.html'),'utf8').includes('track-review.html'));
   const liveHome=readFileSync(join(out,'index.html'),'utf8');
@@ -126,6 +155,12 @@ try {
   assert.equal(run().status,0);
   assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=false/);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);
+  const liveSale=readFileSync(join(out,'js/bill.js'),'utf8');
+  assert.match(liveSale,/saleCapable=r.paymentAvailable===true/);assert.match(liveSale,/handoff.completeSale/);assert.match(liveSale,/https:\/\/wa.me\//);
+  assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/action:'completeSale'/);
+  assert(!existsSync(join(out,'cart-sale-review.html')));assert(!existsSync(join(out,'cart-payment-review.html')));
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:liveSale,encoding:'utf8'}).status,0);
   rmSync(join(fixture,'images/logo.png'));
   assert.notEqual(run().status,0,'missing asset must fail before deploy');
   console.log('PASS review build, isolation, repeat build, source preservation, missing asset guard');

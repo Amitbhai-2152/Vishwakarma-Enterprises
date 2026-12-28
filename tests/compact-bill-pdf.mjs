@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {enhanceSharePDF,shareFileNames,shareCustomerNumber} from '../scripts/shop-share-review.mjs';
 const source=readFileSync(new URL('../js/bill-pdf.js',import.meta.url),'utf8');
 const {makePDF}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const css=readFileSync(new URL('../css/cart-refresh.css',import.meta.url),'utf8');
@@ -28,5 +29,19 @@ const pickup=await run({...fixture,discount:'',freight:'',buyer:fixture.buyer.sl
 const many=Array.from({length:50},(_,i)=>({...fixture.rows[i%10],id:'LONG-'+i,title:'Product '+i+' लंबा उत्पाद नाम सुविधाजनक आकार ब्रास फिटिंग'}));
 const multi=await run({...fixture,rows:many,countText:'50 items'});assert(multi.length>1);const all=multi.flat().map(t=>t.v).join(' ');for(const row of many)assert(all.includes(row.id),row.id);assert(all.includes(fixture.finalValue));assert(multi.filter(p=>p.some(t=>t.v==='सामान')).length>1,'repeat table headings');
 const pending=await run({...fixture,rows:[{...fixture.rows[0],rate:0,priceText:'—',amountText:'दाम पूछें'}],pending:'1 सामान के दाम दुकान से पूछें।',finalValue:'दुकान से पुष्टि के बाद'});assert(normalized(pending.flat().map(t=>t.v).join('')).includes(normalized('दाम पूछें')));
+const once=(s,a,b)=>{assert.equal(s.split(a).length,2);return s.replace(a,b);};
+const {makePDF:makeShared}=await import('data:text/javascript;base64,'+Buffer.from(enhanceSharePDF(source,once)).toString('base64'));
+const sharedPages=mockCanvas();
+const images=await makeShared({...fixture,rows:many},null,'jpg');
+assert.equal(images.length,sharedPages.length);assert(images.length>1);
+for(const image of images)assert.equal(image.type,'image/jpeg');
+assert.equal(shareFileNames('VE-DEMO1234','jpg',images.length).length,images.length);
+assert.equal(shareFileNames('VE-DEMO1234','pdf',1)[0],'VE-DEMO1234-DEMO.pdf');
+assert.deepEqual(shareFileNames('VE-DEMO1234','jpg',2),['VE-DEMO1234-DEMO-page-1.jpg','VE-DEMO1234-DEMO-page-2.jpg']);
+assert.throws(()=>shareFileNames('../bad','jpg',1));assert.throws(()=>shareFileNames('VE-DEMO1234','pdf',2));
+assert.equal(shareCustomerNumber('9000000000'),'+919000000000');
+for(const bad of ['+919000000000','09000000000','123','9999999999x',''])assert.equal(shareCustomerNumber(bad),null);
+mockCanvas();assert.equal((await makeShared(fixture,null,'pdf')).type,'application/pdf');
+console.log('PASS sample share PDF/JPG, multi-page images, safe filenames and Indian customer number.');
 delete globalThis.document;
 console.log('PASS compact A4 layout: 10-item delivery/pickup one-page model, all terms and amounts, 50-item pagination, repeated headings, pending prices');

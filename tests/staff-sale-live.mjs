@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {blankPayment} from '../scripts/shop-payment-review.mjs';
+import {validSaleAck,salePaymentPayload,saleFileNames} from '../scripts/staff-sale-live.mjs';
+const p=blankPayment();p.mode='partial';p.amounts.cash='120.25';p.amounts.upi='79.75';p.note='Private\nNote';
+assert.deepEqual(salePaymentPayload(100000,p),{mode:'partial',allocations:[{method:'CASH',amount:12025},{method:'UPI',amount:7975}],note:'Private Note'});
+p.printNote=true;assert.equal(salePaymentPayload(100000,p).note,'Private Note');
+p.amounts.bank='900';assert.equal(salePaymentPayload(100000,p),null);
+const a={ok:true,reference:'VE-ABCDEFGH',totalPaise:100000,paidPaise:20000,duePaise:80000};
+assert(validSaleAck(a,a.reference,100000,20000));
+for(const bad of [{...a,ok:false},{...a,paidPaise:20001},{...a,duePaise:0},{...a,reference:'VE-ABCDEFGJ'}])assert(!validSaleAck(bad,a.reference,100000,20000));
+assert.deepEqual(saleFileNames(a.reference,'jpg',2,false),['VE-ABCDEFGH-page-1.jpg','VE-ABCDEFGH-page-2.jpg']);
+assert.deepEqual(saleFileNames(a.reference,'pdf',1,true),['VE-ABCDEFGH-DEMO.pdf']);
+assert.throws(()=>saleFileNames('../bad','pdf',1,false));
+console.log('PASS staff sale amount, note normalization, exact acknowledgement and live/sample file names.');
