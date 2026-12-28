@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSy
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {enhancePaymentReview} from './shop-payment-review.mjs';
+import {enhanceShareReview,enhanceSharePDF} from './shop-share-review.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.cloudflare-preview');
@@ -190,7 +191,7 @@ cartReview=once(cartReview,'href="cart.html" aria-current="page"','href="cart-re
 writeFileSync(join(out,'cart-review.html'),cartReview);
 files.push('cart-review.html','js/cart-review.js','js/offer-demo-review.js');
 // Separate fictional shop payment preview. All files generated only within !live.
-const paymentCart=enhancePaymentReview(cartSample,once)
+const paymentCart=enhanceShareReview(enhancePaymentReview(cartSample,once),once)
   .replaceAll('cart-review.html','cart-payment-review.html')
   .replaceAll('ve-offer-demo-','ve-payment-review-')
   .replace("from './offer-demo-review.js';","from './offer-demo-payment-review.js';");
@@ -198,13 +199,14 @@ writeFileSync(join(out,'js/cart-payment-review.js'),paymentCart);
 writeFileSync(join(out,'js/offer-demo-payment-review.js'),demoSource.replaceAll('ve-offer-demo-','ve-payment-review-'));
 copyFileSync(join(root,'scripts/shop-payment-review.mjs'),join(out,'js/shop-payment-review.js'));
 copyFileSync(join(root,'scripts/shop-payment-review.css'),join(out,'css/shop-payment-review.css'));
-const paymentPDF=once(readFileSync(join(root,'js/bill-pdf.js'),'utf8'),"  const terms=b.terms.map(term=>wrap(term,WIDTH-27,14));",`  for(const line of b.paymentLines||[]){
+let paymentPDF=once(readFileSync(join(root,'js/bill-pdf.js'),'utf8'),"  const terms=b.terms.map(term=>wrap(term,WIDTH-27,14));",`  for(const line of b.paymentLines||[]){
     for(const part of wrap(line,WIDTH-14,14)){await space(19);text(part,PAD+6,y+10,14,ink,false,false,WIDTH-14);y+=19;}
   }
   const terms=b.terms.map(term=>wrap(term,WIDTH-27,14));`);
+paymentPDF=enhanceSharePDF(paymentPDF,once);
 writeFileSync(join(out,'js/bill-payment-review-pdf.js'),paymentPDF);
 const paymentHtml=cartReview.replaceAll('cart-review.html','cart-payment-review.html')
-  .replace('js/cart-review.js?v=23a3','js/cart-payment-review.js?v=28a1')
+  .replace('js/cart-review.js?v=23a3','js/cart-payment-review.js?v=28a2')
   .replace('</head>','<link rel="stylesheet" href="css/shop-payment-review.css"></head>')
   .replace('10 काल्पनिक सामान, दाम और छूट। A4 प्रिंट और PDF जाँचें।','नमूना ऑफर कोड STAFF-23456789 डालें। केवल काल्पनिक दुकान मोड। अंतिम चरण में भुगतान, वैकल्पिक नोट और नोट छापने का विकल्प जाँचें।');
 writeFileSync(join(out,'cart-payment-review.html'),paymentHtml);

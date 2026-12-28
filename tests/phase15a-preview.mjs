@@ -14,7 +14,7 @@ try {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
-  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
+  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -80,6 +80,14 @@ try {
   assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:paymentJs,encoding:'utf8'}).status,0);
   assert.match(readFileSync(join(out,'js/bill-payment-review-pdf.js'),'utf8'),/b.paymentLines/);
   assert(!cartSample.includes('paymentPanel(info)'));
+  assert.match(paymentJs,/shareCustomerNumber\(normalizeMobile\(details.mobile\)\)/);
+  assert.match(paymentJs,/preparedShare.key!==shareSnapshot\(\)/);
+  assert.match(paymentJs,/navigator.share\(\{files:preparedShare.files/);
+  assert.match(paymentJs,/Open customer WhatsApp · disabled in TEST/);
+  assert.match(paymentJs,/shareSnapshot\(\)!==key/);
+  assert.match(readFileSync(join(out,'js/bill-payment-review-pdf.js'),'utf8'),/format==='jpg'\?sheets/);
+  assert(!cartSample.includes('billSharePanel'));
+
 
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-review.html"/);
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);

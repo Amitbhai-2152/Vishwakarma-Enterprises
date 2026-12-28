@@ -8,7 +8,8 @@ This is a generated Cloudflare REVIEW preview from the current public main code,
 4. Choose full payment, partial payment, or unpaid. Enter the cash, UPI and/or bank amounts. Total and balance use integer paise, including the existing discount and quoted delivery charge. Invalid/excess payments cannot be exported as a payment summary.
 5. Optional note (180 characters); the separate **Print note on bill** checkbox starts unchecked. Notes are only in page memory; no customer contact, order payload, ledger, storage or WhatsApp receives them. Changing the order or leaving the final step resets the draft.
 6. Register the fictional estimate in the existing local demo register. Print or save its PDF. Only a valid sample payment summary is included, with the note only when opted in. The existing estimate disclaimer remains and the summary states it is not a receipt. Try toggling the checkbox off and printing again.
-7. In the ordinary `/cart-review.html` flow the payment panel is unavailable, and production output contains no payment-review assets.
+7. **Send bill / बिल भेजें** appears after sample registration. The number is derived from the customer details. Choose PDF or JPG; all pages use the same bill renderer. Then tap Share file and choose the recipient in the phone's native sharing interface, or download individual files. Editing the bill/print-note choice invalidates previously prepared files. No real WhatsApp link is active in TEST. In a future authorized production step, the exact customer number can open a chat, but a file must be attached manually (or use native file sharing and choose a recipient). No paid API is needed for that manual workflow.
+8. In the ordinary `/cart-review.html` flow the payment panel is unavailable, and production output contains no payment-review assets.
 
 ## Next phase (28B)
 
