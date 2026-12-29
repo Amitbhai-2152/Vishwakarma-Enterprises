@@ -72,7 +72,7 @@ assert.match(detail, /product-placeholder\.svg/, "the detail page must use the n
 
 assert.match(productHtml, /js\/product\.js\?v=20b1/, "the detail page must load the current product script");
 assert.match(productHtml, /css\/pages\.css\?v=20261206-1/, "the detail page must load the current styles");
-assert.match(listingHtml, /js\/shop-catalogue\.js\?v=20b1/, "the catalogue page must load the current product script");
+assert.match(listingHtml, /js\/shop-catalogue\.js\?v=31a1/, "the catalogue page must load the current product script");
 assert.match(homeHtml, /js\/products\.js\?v=phase19d1/, "the home page must load the current product script");
 assert.match(pagesCss, /\.catalogue-select-row/, "catalogue dropdown filters must have a dedicated layout");
 assert.match(pagesCss, /\.catalogue-select:focus-visible/, "catalogue dropdowns must have a visible keyboard focus style");

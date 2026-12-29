@@ -45,7 +45,7 @@ assert(layout.indexOf('id="product-enquiry"')<layout.indexOf(marker+'{specificat
 assert(quantity.includes('enquiry.before(form)'));assert(quantity.includes('window.veSlip?.mount(card,product)'));
 assert(!script.includes('noSpecs'));
 assert(css.includes('@keyframes shop-image-enter'));assert(detail.includes('js/product.js?v=20b1'));
-assert(listing.includes('shop-refresh.css?v=20b1'));assert(detail.includes('shop-refresh.css?v=20b1'));
+assert(listing.includes('shop-refresh.css?v=31a1'));assert(detail.includes('shop-refresh.css?v=20b1'));
 console.log('PASS: information before purchase controls; omit empty technical section; preserve bilingual, legacy, zero-value and escaped specifications; revised palette and reduced-motion support.');
 
 // Exercise actual quantity + unchanged slip event handlers without any real network or storage.
