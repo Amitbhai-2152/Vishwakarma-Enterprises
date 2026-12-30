@@ -62,7 +62,7 @@ const disabled=vm.createContext({document:{getElementById:k=>els[k],createElemen
 vm.runInContext(read('js/customer-firebase-consent.js').replace(/^import .*;\n/,''),disabled);
 assert.equal(els.allow.disabled,true);assert.equal(els.withdraw.disabled,true);assert.equal(els.check.disabled,true);assert.equal(els.verify.disabled,true);assert(els.status.textContent.includes('अभी चालू नहीं'));
 const source=read('js/customer-firebase-consent.js');assert.doesNotMatch(source,/\.(getToken|deleteToken)\(/);
-assert.match(read('scripts/build-cloudflare-preview.mjs'),/if \(!live\) files\.push\('firebase-notifications\.html'/);
+assert.match(read('scripts/build-cloudflare-preview.mjs'),/if \(!live\|\|ownerFcmAcceptance\) files\.push\('firebase-notifications\.html'/);
 console.log('PASS: consent, capability-only storage, disabled UI, FID-only transport and exact worker scope; no network used.');
 
 const nonce='b2'.repeat(32),payload={data:{ve_customer_fid_verify:nonce}};
