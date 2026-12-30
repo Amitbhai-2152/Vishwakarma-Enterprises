@@ -1,18 +1,20 @@
-import {ORIGIN,SCOPE,WORKER,STORAGE,newRecord,readRecord,writeRecord,canForgetAfterRevoke,request,hasFidApi,obtainFid} from './customer-firebase-core.js';
+import {ORIGIN,SCOPE,WORKER,STORAGE,newRecord,readRecord,writeRecord,canForgetAfterRevoke,request,hasFidApi,obtainFid,completeProof,PROOF_WINDOW} from './customer-firebase-core.js';
 const $=id=>document.getElementById(id),config=globalThis.veCustomerFcmConfig?.(location.origin,location.pathname);
 const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
-let activePage=true,busy=false,storageReady=false,withdrawRequested=false,record=null,captchaScript=null,captchaWidget=null,cancelCaptcha=null,identityStops=[],observedFid='';
-const copy={disabled:'Firebase सूचना सेवा अभी चालू नहीं है।',off:'ऑफ़र की Firebase सूचनाएँ अभी बंद हैं।',reserved:'डिवाइस सेटअप अधूरा है। जारी रखने के लिए चालू करें दबाएँ।',pending:'अनुमति दर्ज है। डिवाइस की पुष्टि बाकी है; अभी Firebase संदेश नहीं भेजे जाएंगे।',revoked:'Firebase सूचनाएँ बंद हैं। दोबारा चालू करने के लिए नई अनुमति दें।',expired:'अनुमति की अवधि समाप्त हुई। पहले सूचनाएँ बंद करें।',withdrawing:'बंद करने का अनुरोध दर्ज है। इंटरनेट मिलने पर पुष्टि पूरी करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',denied:'अनुमति नहीं मिली। खरीदारी जारी रख सकते हैं।',unavailable:'कार्रवाई पूरी नहीं हुई। स्थिति जाँचें; अपने आप फिर प्रयास नहीं होगा।',captcha:'सुरक्षा जाँच पूरी करें।',unsupported:'इस ब्राउज़र में Firebase सूचना सेटअप उपलब्ध नहीं है।'};
+let activePage=true,busy=false,statusState='unknown',cancelProof=null,storageReady=false,withdrawRequested=false,record=null,captchaScript=null,captchaWidget=null,cancelCaptcha=null,identityStops=[],observedFid='';
+const copy={disabled:'Firebase सूचना सेवा अभी चालू नहीं है।',off:'ऑफ़र की Firebase सूचनाएँ अभी बंद हैं।',existing:'सेटअप की स्थिति जाँचें या जारी रखें।',reserved:'डिवाइस सेटअप अधूरा है। जारी रखने के लिए चालू करें दबाएँ।',pending:'अनुमति दर्ज है। अब नीचे डिवाइस की पुष्टि करें। अभी ऑफ़र की सूचनाएँ सक्रिय नहीं हैं।',verified:'डिवाइस की पुष्टि हो गई है। दुकान की Firebase ऑफ़र सूचनाएँ अभी सक्रिय नहीं हैं।',proofWaiting:'पुष्टि संदेश का इंतज़ार है। यह पेज और स्क्रीन खुली रखें।',proofBlocked:'पुष्टि शुरू नहीं हो सकी। अपने आप दोबारा प्रयास नहीं होगा। स्थिति जाँचें।',proofTimeout:'पुष्टि प्राप्त नहीं हुई। स्थिति जाँचें। फिर प्रयास करने के लिए अनुमति वापस लें और अगले दिन दोबारा चालू करें।',proofCheck:'पुष्टि का परिणाम स्पष्ट नहीं है। स्थिति जाँचें; कोई संदेश दोबारा अपने आप नहीं भेजा जाएगा।',revoked:'Firebase सूचनाएँ बंद हैं। दोबारा चालू करने के लिए नई अनुमति दें।',expired:'अनुमति की अवधि समाप्त हुई। पहले सूचनाएँ बंद करें।',withdrawing:'बंद करने का अनुरोध दर्ज है। इंटरनेट मिलने पर पुष्टि पूरी करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',denied:'अनुमति नहीं मिली। खरीदारी जारी रख सकते हैं।',unavailable:'कार्रवाई पूरी नहीं हुई। स्थिति जाँचें; अपने आप फिर प्रयास नहीं होगा।',captcha:'सुरक्षा जाँच पूरी करें।',unsupported:'इस ब्राउज़र में Firebase सूचना सेटअप उपलब्ध नहीं है।'};
 const show=s=>{$('status').textContent=copy[s]||copy.unavailable;};
 const online=()=>navigator.onLine!==false;
 function read(){record=readRecord(localStorage);return record;}
 function save(r){writeRecord(localStorage,r);record=r;}
+function fromStatus(s){statusState=s.state;if(s.state==='expired'||s.state==='revoked'){invalidate();show('withdrawing');}else show({not_registered:'off',reserved:'reserved',pending_verification:record?.proofAt?'proofCheck':'pending',verified:'verified'}[s.state]||'unavailable');}
 const lock=fn=>navigator.locks.request(STORAGE,fn);
 function render(){
  const allowed=!!config&&storageReady&&window.isSecureContext&&!!navigator.locks&&('Notification' in window)&&!!navigator.serviceWorker&&('PushManager' in window);
- $('allow').disabled=!allowed||busy||!online()||record?.intent==='off'||Notification.permission==='denied';
+ $('allow').disabled=!allowed||busy||!online()||record?.intent==='off'||['pending_verification','verified'].includes(statusState)||Notification.permission==='denied';
  $('withdraw').disabled=!allowed||!record; // local off is allowed even during a pending setup
  $('check').disabled=!allowed||busy||!record||!online();
+ $('verify').disabled=!allowed||busy||!online()||!activePage||document.visibilityState!=='visible'||record?.intent!=='on'||record.proofAt!==0||statusState!=='pending_verification'||Notification.permission!=='granted';
 }
 function sameOn(r){const latest=read();return activePage&&latest?.capability===r.capability&&latest.intent==='on'&&Notification.permission==='granted';}
 function call(action,r,extra={}){return request({origin:location.origin,action,record:r,...extra});}
@@ -53,7 +55,7 @@ async function activeWorker(){
  if(reg.active?.scriptURL!==WORKER||reg.scope!==SCOPE)throw Error('WORKER');return reg;
 }
 function stopListeners(){for(const off of identityStops)try{off();}catch{}identityStops=[];observedFid='';}
-function scheduleWithdrawal(){withdrawRequested=true;cancelCaptcha?.();show('withdrawing');render();if(!busy){withdrawRequested=false;run(withdraw);}}
+function scheduleWithdrawal(){withdrawRequested=true;cancelCaptcha?.();cancelProof?.();show('withdrawing');render();if(!busy){withdrawRequested=false;run(withdraw);}}
 function invalidate(){try{const r=read();if(r?.intent==='on'){save({...r,intent:'off'});scheduleWithdrawal();}}catch{show('unavailable');}}
 function monitor(m,instance,fid){stopListeners();observedFid=fid;identityStops=[m.onRegistered(instance,f=>{if(f!==observedFid)invalidate();}),m.onUnregistered(instance,()=>invalidate())];}
 async function localStop(){
@@ -64,7 +66,7 @@ async function localStop(){
  const sub=await reg.pushManager.getSubscription();const unsub=!sub||await sub.unsubscribe();return provider&&unsub;
 }
 async function withdraw(){
- const r=read();if(!r)return;const off={...r,intent:'off'};save(off);
+ cancelProof?.();statusState='unknown';const r=read();if(!r)return;const off={...r,intent:'off'};save(off);
  let server=null,local=false;try{server=await call('revoke',off);}catch{}
  try{local=await localStop();}catch{}
  if(server&&local&&canForgetAfterRevoke(off,server.state,Date.now())){save(null);show('revoked');}
@@ -82,8 +84,7 @@ async function register(){
   s=await call('begin',r,{captcha:token});
  }
  if(!sameOn(r))return;
- if(s.state==='pending_verification'){show('pending');return;}
- if(s.state==='expired'||s.state==='revoked'){invalidate();show('withdrawing');return;}
+ if(['pending_verification','verified','expired','revoked'].includes(s.state)){fromStatus(s);return;}
  if(s.state!=='reserved'||!s.canRegister)throw Error('UNAVAILABLE');
  const {m,instance}=await messaging();if(!sameOn(r))return;
  const reg=await activeWorker();if(!sameOn(r))return;
@@ -91,14 +92,47 @@ async function register(){
  const result=await call('register',r,{fid});
  if(!sameOn(r))return;
  if(result.state!=='pending_verification')throw Error('UNAVAILABLE');
- monitor(m,instance,fid);show('pending');
+ monitor(m,instance,fid);fromStatus(result);
 }
+
+// Called only from an explicit Verify/Check click while the foreground page is visible.
+const proofActive=r=>sameOn(r)&&online()&&document.visibilityState==='visible';
+async function proof(dispatch){
+ let r=read();if(!r||!proofActive(r))return;
+ let currentStatus=await call('status',r);if(!proofActive(r))return;fromStatus(currentStatus);
+ if(currentStatus.state!=='pending_verification')return;
+ const age=r.proofAt?Date.now()-r.proofAt:0;
+ if(dispatch&&r.proofAt!==0){show('proofCheck');return;}
+ if(!dispatch&&(!r.proofAt||age<0||age>=PROOF_WINDOW)){show(r.proofAt?'proofTimeout':'pending');return;}
+ const {m,instance}=await messaging();if(!proofActive(r))return;
+ // Never initialize a new service-worker scope during proof. No root/OneSignal actions.
+ const reg=await navigator.serviceWorker.getRegistration(SCOPE);
+ if(reg?.scope!==SCOPE||reg.active?.scriptURL!==WORKER||reg.active?.state!=='activated'){invalidate();return;}
+ if(dispatch&&!observedFid){
+  // After a reload explicitly re-confirm the already-consented FID. No silent replacement.
+  const fid=await obtainFid(m,instance,reg,config.vapidKey);if(!proofActive(r))return;
+  try{const s=await call('register',r,{fid});if(!proofActive(r))return;fromStatus(s);if(s.state!=='pending_verification')return;}
+  catch(e){if(e?.message==='RECONSENT_REQUIRED'){invalidate();return;}throw e;}
+  monitor(m,instance,fid);
+ }
+ if(!proofActive(r))return;
+ const wait=dispatch?PROOF_WINDOW:PROOF_WINDOW-(Date.now()-r.proofAt);
+ if(wait<=0||wait>PROOF_WINDOW){show('proofTimeout');return;}
+ show('proofWaiting');
+ const outcome=await completeProof({m,instance,record:r,dispatch,active:proofActive,call,
+  markAttempt:current=>{const latest=read();if(!proofActive(current)||latest.proofAt!==0)throw Error('LOCAL_STATE');const marked={...latest,proofAt:Date.now()};save(marked);return marked;},
+  setCancel:fn=>{cancelProof=fn;},timeoutMs:wait});
+ if(!proofActive(r))return;
+ if(outcome==='verified'){fromStatus({state:'verified'});return;}
+ show({blocked:'proofBlocked',timeout:'proofTimeout',check:'proofCheck',cancelled:'proofCheck'}[outcome]||'proofCheck');
+}
+
 async function run(fn){
  if(!config||busy)return;busy=true;render();try{await lock(fn);}catch(e){show(e?.message==='FID_UNSUPPORTED'?'unsupported':'unavailable');}
  finally{busy=false;try{if(read()?.intent==='off')show('withdrawing');}catch{}render();if(withdrawRequested){withdrawRequested=false;queueMicrotask(()=>run(withdraw));}}
 }
 if(config&&location.origin===ORIGIN){
- try{read();localStorage.setItem(STORAGE+'-check','1');localStorage.removeItem(STORAGE+'-check');storageReady=true;show(record?.intent==='off'?'withdrawing':'off');}catch{show('unavailable');}
+ try{read();localStorage.setItem(STORAGE+'-check','1');localStorage.removeItem(STORAGE+'-check');storageReady=true;show(record?.intent==='off'?'withdrawing':record?.intent==='on'?'existing':'off');}catch{show('unavailable');}
  $('allow').addEventListener('click',async()=>{
   if(!activePage||!storageReady||!window.isSecureContext||!navigator.locks||!('Notification' in window)||busy||!online()||record?.intent==='off')return;
   // Native browser prompt only in this customer gesture. No SDK loads on page entry.
@@ -109,9 +143,11 @@ if(config&&location.origin===ORIGIN){
  $('withdraw').addEventListener('click',()=>{
   try{const r=read();if(!r)return;save({...r,intent:'off'});scheduleWithdrawal();}catch{show('unavailable');}
  });
- $('check').addEventListener('click',()=>run(async()=>{const r=read();if(!r)return;if(r.intent==='off'||Notification.permission!=='granted'){await withdraw();return;}const s=await call('status',r);if(s.state==='expired'||s.state==='revoked'){invalidate();show('withdrawing');}else show({not_registered:'off',reserved:'reserved',pending_verification:'pending'}[s.state]||'unavailable');}));
- addEventListener('online',()=>{render();try{if(read()?.intent==='off'&&!busy)run(withdraw);}catch{}});addEventListener('offline',render);addEventListener('storage',e=>{if(e.key===STORAGE)try{if(read()?.intent==='off')scheduleWithdrawal();render();}catch{}});
- addEventListener('pagehide',()=>{activePage=false;cancelCaptcha?.();stopListeners();});
+ $('verify').addEventListener('click',()=>run(()=>proof(true)));
+ $('check').addEventListener('click',()=>run(async()=>{const r=read();if(!r)return;if(r.intent==='off'||Notification.permission!=='granted'){await withdraw();return;}if(r.proofAt&&document.visibilityState==='visible'){await proof(false);return;}fromStatus(await call('status',r));}));
+ addEventListener('online',()=>{render();try{if(read()?.intent==='off'&&!busy)run(withdraw);}catch{}});addEventListener('offline',()=>{cancelProof?.();render();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')cancelProof?.();else if(!busy&&record?.proofAt&&statusState==='pending_verification')show('proofCheck');render();});addEventListener('storage',e=>{if(e.key===STORAGE)try{if(read()?.intent==='off')scheduleWithdrawal();render();}catch{}});
+ addEventListener('pagehide',()=>{activePage=false;cancelCaptcha?.();cancelProof?.();stopListeners();});
  addEventListener('pageshow',()=>{activePage=true;try{read();render();}catch{show('unavailable');}});
 }else show('disabled');
 render();
