@@ -30,7 +30,7 @@ try {
     assert(!existsSync(join(out,'images/order-motion/unapproved.json')));
   };
   const original=readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8');
-  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
+  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'',VE_CUSTOMER_FCM_PUBLIC_RELEASE:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
   const run=(extra={})=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8',env:{...env,...extra}});
   const out=join(fixture,'.cloudflare-preview');
   const releaseFiles=['index.html','products.html','app-release.json'];
@@ -201,6 +201,20 @@ try {
   assert.equal(run({...ownerLive,WORKERS_CI_BRANCH:'review'}).status,0);
   const previewConfig=vm.createContext({});vm.runInContext(readFileSync(join(out,'push/firebase/config.js'),'utf8'),previewConfig);
   assert.equal(previewConfig.VE_CUSTOMER_FCM.enabled,false);assert.equal(previewConfig.VE_CUSTOMER_FCM.releaseApproved,false);
+  const publicLive={...ownerLive,VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'',VE_CUSTOMER_FCM_PUBLIC_RELEASE:'ENABLE CUSTOMER FCM CONSENT'};
+  assert.notEqual(run({...publicLive,VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:ownerLive.VE_CUSTOMER_FCM_OWNER_ACCEPTANCE}).status,0);
+  assert.notEqual(run({...publicLive,VE_CLOUDFLARE_ONESIGNAL_APP_ID:''}).status,0);
+  assert.equal(run(publicLive).status,0);
+  const publicOutput=snapshot(out),publicConfig=vm.createContext({});vm.runInContext(readFileSync(join(out,'push/firebase/config.js'),'utf8'),publicConfig);
+  assert.equal(publicConfig.VE_CUSTOMER_FCM.enabled,true);assert.equal(publicConfig.VE_CUSTOMER_FCM.releaseApproved,true);assert.equal(publicConfig.VE_CUSTOMER_FCM.ownerAcceptance,false);
+  assert.equal(publicConfig.veCustomerFcmConfig(ownerOrigin,'/firebase-notifications.html').ownerAcceptance,false);
+  assert.deepEqual([...publicOutput.keys()].filter(k=>!baseline.has(k)).sort(),expectedNew.sort());
+  const firebaseLink="<section id=\"ve-firebase-settings\" class=\"ve-push-settings\" aria-labelledby=\"ve-firebase-title\"><h2 id=\"ve-firebase-title\">दुकान के ऑफ़र की सूचनाएँ</h2><p>Firebase से वैकल्पिक ऑफ़र सूचनाएँ पाएँ या उन्हें बंद करें। आपकी मौजूदा ऑर्डर सूचना सेटिंग अलग है।</p><a href=\"firebase-notifications.html\">Firebase सूचना सेटिंग</a></section>";
+  assert.equal(publicOutput.get('index.html').toString().split(firebaseLink).length,2);
+  assert.equal(publicOutput.get('index.html').toString().replace(firebaseLink,''),baseline.get('index.html').toString());
+  for(const [p,bytes] of baseline)if(p!=='index.html')assert.deepEqual(publicOutput.get(p),bytes,'existing production asset changed: '+p);
+  assert.equal(run({...publicLive,WORKERS_CI_BRANCH:'review'}).status,0);
+  const privateConfig=vm.createContext({});vm.runInContext(readFileSync(join(out,'push/firebase/config.js'),'utf8'),privateConfig);assert.equal(privateConfig.VE_CUSTOMER_FCM.enabled,false);
   assert.equal(run({...ownerLive,VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:''}).status,0);assert.deepEqual(snapshot(out),baseline);
 
   const {verifyTap}=await import(new URL('file://'+join(out,'js/order-push-verify.js')).href);
