@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import { mkdtempSync, mkdirSync, copyFileSync, cpSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -56,7 +57,10 @@ try {
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/href="firebase-consent-review.html"/);
   assert.match(readFileSync(join(out,'firebase-consent-review.html'),'utf8'),/connect-src 'none'; worker-src 'none'/);
-  assert(existsSync(join(out,'firebase-notifications.html')));assert.match(readFileSync(join(out,'push/firebase/config.js'),'utf8'),/VE_CUSTOMER_FCM=null/);
+  assert(existsSync(join(out,'firebase-notifications.html')));const builtConfig=vm.createContext({});vm.runInContext(readFileSync(join(out,'push/firebase/config.js'),'utf8'),builtConfig);
+  assert.equal(builtConfig.VE_CUSTOMER_FCM.enabled,false);assert.equal(builtConfig.VE_CUSTOMER_FCM.releaseApproved,false);
+  assert.equal(builtConfig.veCustomerFcmConfig('https://vishwakarma-enterprises.navodaya2152.workers.dev','/firebase-notifications.html'),null);
+  assert.equal(builtConfig.veCustomerFcmConfig('https://vishwakarma-enterprises.navodaya2152.workers.dev','/push/firebase/firebase-messaging-sw.js'),null);
   assert(!readFileSync(join(out,'js/firebase-consent-review.js'),'utf8').includes('fetch('));
 
   const reviewHome=readFileSync(join(out,'index.html'),'utf8');
