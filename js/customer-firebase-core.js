@@ -4,7 +4,11 @@ export const STORAGE='ve-customer-fid-consent-v1',CONSENT='shop-offers-fcm-v1';
 export const SCOPE=ORIGIN+'/push/firebase/',WORKER=SCOPE+'firebase-messaging-sw.js';
 const hex64=/^[a-f0-9]{64}$/,states=new Set(['not_registered','reserved','pending_verification','verified','revoked','expired']);
 export const validFid=s=>typeof s==='string'&&s.length>0&&new TextEncoder().encode(s).length<=1024&&!/[\s\u0000-\u001f\u007f]/u.test(s)&&!/[\ud800-\udfff]/u.test(s);
-export const newRecord=()=>({capability:Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join(''),intent:'on',beginAt:0,proofAt:0});
+export const validOwnerCapability=s=>typeof s==='string'&&hex64.test(s);
+export function newRecord(capability){
+ if(capability!==undefined&&!validOwnerCapability(capability))throw Error('OWNER_KEY_REQUIRED');
+ return {capability:capability??Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join(''),intent:'on',beginAt:0,proofAt:0};
+}
 export const validRecord=r=>r&&Object.keys(r).length===4&&typeof r.capability==='string'&&hex64.test(r.capability)&&['on','off'].includes(r.intent)&&Number.isSafeInteger(r.beginAt)&&r.beginAt>=0&&Number.isSafeInteger(r.proofAt)&&r.proofAt>=0;
 export function readRecord(storage){const raw=storage.getItem(STORAGE);if(raw===null)return null;const r=JSON.parse(raw);if(!validRecord(r))throw Error('LOCAL_STATE');return r;}
 export function writeRecord(storage,r){if(r===null)storage.removeItem(STORAGE);else{if(!validRecord(r))throw Error('LOCAL_STATE');storage.setItem(STORAGE,JSON.stringify(r));}}
@@ -14,7 +18,7 @@ export function canForgetAfterRevoke(record,state,now){
  // for > reservation TTL + API deadline, or until the backend reports revoked.
  return state==='revoked'||(state==='not_registered'&&(record.beginAt===0||now-record.beginAt>=660000));
 }
-const safeCodes=new Set(['CUSTOMER_ENROLLMENT_DISABLED','ENROLLMENT_PAUSED','RATE_LIMIT','RECONSENT_REQUIRED','REGISTRATION_UNAVAILABLE','CHALLENGE_REQUIRED','CHALLENGE_UNAVAILABLE','UNAVAILABLE','BAD_REQUEST','ORIGIN','VERIFICATION_PAUSED','PROOF_UNAVAILABLE','PROOF_ALREADY_REQUESTED','PROOF_NOT_ISSUED','PROOF_OUTCOME_UNKNOWN','PROOF_INVALID','SENDER_UNAVAILABLE']);
+const safeCodes=new Set(['CUSTOMER_ENROLLMENT_DISABLED','ENROLLMENT_PAUSED','RATE_LIMIT','RECONSENT_REQUIRED','REGISTRATION_UNAVAILABLE','CHALLENGE_REQUIRED','CHALLENGE_UNAVAILABLE','UNAVAILABLE','BAD_REQUEST','ORIGIN','VERIFICATION_PAUSED','PROOF_UNAVAILABLE','PROOF_ALREADY_REQUESTED','PROOF_NOT_ISSUED','PROOF_OUTCOME_UNKNOWN','PROOF_INVALID','SENDER_UNAVAILABLE','OWNER_ACCEPTANCE_ONLY']);
 export async function request({origin,action,record,captcha,fid,nonce,fetcher=fetch}){
  if(origin!==ORIGIN||!validRecord(record)||!['begin','register','status','revoke','challenge','verify'].includes(action))throw Error('CONFIG');
  if(['begin','register','challenge','verify'].includes(action)&&record.intent!=='on')throw Error('LOCAL_STATE');

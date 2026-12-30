@@ -1,8 +1,9 @@
-import {ORIGIN,SCOPE,WORKER,STORAGE,newRecord,readRecord,writeRecord,canForgetAfterRevoke,request,hasFidApi,obtainFid,completeProof,PROOF_WINDOW} from './customer-firebase-core.js';
+import {ORIGIN,SCOPE,WORKER,STORAGE,newRecord,validOwnerCapability,readRecord,writeRecord,canForgetAfterRevoke,request,hasFidApi,obtainFid,completeProof,PROOF_WINDOW} from './customer-firebase-core.js';
 const $=id=>document.getElementById(id),config=globalThis.veCustomerFcmConfig?.(location.origin,location.pathname);
 const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
 let activePage=true,busy=false,statusState='unknown',cancelProof=null,storageReady=false,withdrawRequested=false,record=null,captchaScript=null,captchaWidget=null,cancelCaptcha=null,identityStops=[],observedFid='';
 const copy={disabled:'Firebase सूचना सेवा अभी चालू नहीं है।',off:'ऑफ़र की Firebase सूचनाएँ अभी बंद हैं।',existing:'सेटअप की स्थिति जाँचें या जारी रखें।',reserved:'डिवाइस सेटअप अधूरा है। जारी रखने के लिए चालू करें दबाएँ।',pending:'अनुमति दर्ज है। अब नीचे डिवाइस की पुष्टि करें। अभी ऑफ़र की सूचनाएँ सक्रिय नहीं हैं।',verified:'डिवाइस की पुष्टि हो गई है। दुकान की Firebase ऑफ़र सूचनाएँ अभी सक्रिय नहीं हैं।',proofWaiting:'पुष्टि संदेश का इंतज़ार है। यह पेज और स्क्रीन खुली रखें।',proofBlocked:'पुष्टि शुरू नहीं हो सकी। अपने आप दोबारा प्रयास नहीं होगा। स्थिति जाँचें।',proofTimeout:'पुष्टि प्राप्त नहीं हुई। स्थिति जाँचें। फिर प्रयास करने के लिए अनुमति वापस लें और अगले दिन दोबारा चालू करें।',proofCheck:'पुष्टि का परिणाम स्पष्ट नहीं है। स्थिति जाँचें; कोई संदेश दोबारा अपने आप नहीं भेजा जाएगा।',revoked:'Firebase सूचनाएँ बंद हैं। दोबारा चालू करने के लिए नई अनुमति दें।',expired:'अनुमति की अवधि समाप्त हुई। पहले सूचनाएँ बंद करें।',withdrawing:'बंद करने का अनुरोध दर्ज है। इंटरनेट मिलने पर पुष्टि पूरी करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',denied:'अनुमति नहीं मिली। खरीदारी जारी रख सकते हैं।',unavailable:'कार्रवाई पूरी नहीं हुई। स्थिति जाँचें; अपने आप फिर प्रयास नहीं होगा।',captcha:'सुरक्षा जाँच पूरी करें।',unsupported:'इस ब्राउज़र में Firebase सूचना सेटअप उपलब्ध नहीं है।'};
+copy.ownerKeyRequired='मालिक की टेस्ट कुंजी डालें।';copy.ownerKeyRejected='टेस्ट कुंजी स्वीकार नहीं हुई। सही कुंजी डालकर फिर कोशिश करें।';
 const show=s=>{$('status').textContent=copy[s]||copy.unavailable;};
 const online=()=>navigator.onLine!==false;
 function read(){record=readRecord(localStorage);return record;}
@@ -10,6 +11,7 @@ function save(r){writeRecord(localStorage,r);record=r;}
 function fromStatus(s){statusState=s.state;if(s.state==='expired'||s.state==='revoked'){invalidate();show('withdrawing');}else show({not_registered:'off',reserved:'reserved',pending_verification:record?.proofAt?'proofCheck':'pending',verified:'verified'}[s.state]||'unavailable');}
 const lock=fn=>navigator.locks.request(STORAGE,fn);
 function render(){
+ if(config?.ownerAcceptance===true){$('ownerAccess').hidden=!!record;$('ownerKey').disabled=busy;}
  const allowed=!!config&&storageReady&&window.isSecureContext&&!!navigator.locks&&('Notification' in window)&&!!navigator.serviceWorker&&('PushManager' in window);
  $('allow').disabled=!allowed||busy||!online()||record?.intent==='off'||['pending_verification','verified'].includes(statusState)||Notification.permission==='denied';
  $('withdraw').disabled=!allowed||!record; // local off is allowed even during a pending setup
@@ -72,10 +74,15 @@ async function withdraw(){
  if(server&&local&&canForgetAfterRevoke(off,server.state,Date.now())){save(null);show('revoked');}
  else show('withdrawing');
 }
-async function register(){
+async function register(ownerCapability){
  let r=read();if(r?.intent==='off')return;
- if(!r){r=newRecord();save(r);}
- let s=await call('status',r);
+ const newOwner=config.ownerAcceptance===true&&!r;
+ if(!r){r=newRecord(newOwner?ownerCapability:undefined);save(r);}
+ let s;try{s=await call('status',r);}catch(e){
+  // A rejected fresh owner key has never begun server enrollment. Do not strand it in local storage.
+  if(newOwner&&e?.message==='OWNER_ACCEPTANCE_ONLY'&&r.beginAt===0){save(null);show('ownerKeyRejected');return;}
+  throw e;
+ }
  if(!sameOn(r))return;
  if(s.state==='not_registered'){
   if(!s.canBegin)throw Error('ENROLLMENT_PAUSED');
@@ -135,10 +142,13 @@ if(config&&location.origin===ORIGIN){
  try{read();localStorage.setItem(STORAGE+'-check','1');localStorage.removeItem(STORAGE+'-check');storageReady=true;show(record?.intent==='off'?'withdrawing':record?.intent==='on'?'existing':'off');}catch{show('unavailable');}
  $('allow').addEventListener('click',async()=>{
   if(!activePage||!storageReady||!window.isSecureContext||!navigator.locks||!('Notification' in window)||busy||!online()||record?.intent==='off')return;
+  const ownerCapability=config.ownerAcceptance===true&&!record?$('ownerKey').value.trim():undefined;
+  if(config.ownerAcceptance===true&&!record&&!validOwnerCapability(ownerCapability)){show('ownerKeyRequired');return;}
   // Native browser prompt only in this customer gesture. No SDK loads on page entry.
   busy=true;render();show('permission');try{if(await Notification.requestPermission()!=='granted'){show('denied');return;}}
   catch{show('denied');return;}finally{busy=false;render();}
-  await run(register);
+  if(config.ownerAcceptance===true)$('ownerKey').value='';
+  await run(()=>register(ownerCapability));
  });
  $('withdraw').addEventListener('click',()=>{
   try{const r=read();if(!r)return;save({...r,intent:'off'});scheduleWithdrawal();}catch{show('unavailable');}

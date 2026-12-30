@@ -7,6 +7,7 @@ globalThis.crypto??=webcrypto;
 const c=await import('data:text/javascript;base64,'+Buffer.from(read('js/customer-firebase-core.js')).toString('base64'));
 const r=c.newRecord(),off={...r,intent:'off',beginAt:1000};
 assert.match(r.capability,/^[a-f0-9]{64}$/);
+const ownerCapability='9f'.repeat(32);assert.equal(c.newRecord(ownerCapability).capability,ownerCapability);assert.throws(()=>c.newRecord('invalid'));
 assert.equal(c.validRecord(r),true);assert.equal(c.validRecord({...r,fid:'x'}),false);
 const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
 c.writeRecord(storage,r);assert.deepEqual(c.readRecord(storage),r);c.writeRecord(storage,null);assert.equal(c.readRecord(storage),null);
@@ -40,7 +41,7 @@ const context=vm.createContext({});vm.runInContext(read('push/firebase/config.js
 const path='/firebase-notifications.html';
 assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);
 const actualConfig=context.VE_CUSTOMER_FCM;
-assert.equal(actualConfig.enabled,false);assert.equal(actualConfig.releaseApproved,false);
+assert.equal(actualConfig.enabled,false);assert.equal(actualConfig.releaseApproved,false);assert.equal(actualConfig.ownerAcceptance,true);
 assert.equal(actualConfig.firebase.projectId,'ve-push-pilot-2152');
 assert.equal(actualConfig.firebase.messagingSenderId,'91701592045');
 assert.equal(actualConfig.firebase.appId,'1:91701592045:web:32fb6ebc574a5253b6b1e4');
@@ -92,7 +93,7 @@ assert.equal(c.validRecord({...r,nonce}),false);
 
 // Exercise actual controller event handlers, with SDK/Turnstile/backend simulated and no network.
 const handlers={},globalHandlers={},domHandlers={};
-const e=Object.fromEntries(['status','allow','withdraw','check','verify','challenge'].map(id=>[id,{hidden:false,disabled:true,textContent:'',replaceChildren(){},addEventListener:(event,fn)=>{handlers[id+':'+event]=fn;}}]));
+const e=Object.fromEntries(['status','allow','withdraw','check','verify','challenge','ownerAccess','ownerKey'].map(id=>[id,{hidden:false,disabled:true,value:'',textContent:'',replaceChildren(){},addEventListener:(event,fn)=>{handlers[id+':'+event]=fn;}}]));
 const db=new Map(),ls={getItem:k=>db.get(k)??null,setItem:(k,v)=>db.set(k,v),removeItem:k=>db.delete(k)};
 const notification={permission:'default',async requestPermission(){this.permission='granted';return 'granted';}};
 const rreg={scope:c.SCOPE,active:{scriptURL:c.WORKER,state:'activated'},pushManager:{getSubscription:async()=>null}};
@@ -111,13 +112,14 @@ const document={visibilityState:'visible',getElementById:id=>e[id],createElement
 const window={isSecureContext:true,Notification:notification,PushManager:{},turnstile:{render:(el,opts)=>{queueMicrotask(()=>opts.callback('mock-captcha'));return 'mock-widget';},remove(){}}};
 const sandbox=vm.createContext({...c,request:fakeRequest,document,window,Notification:notification,
  localStorage:ls,location:{origin:c.ORIGIN,pathname:path},navigator:{onLine:true,locks:{request:async(k,fn)=>fn()},serviceWorker:{register:async()=>rreg,getRegistration:async()=>rreg}},
- veCustomerFcmConfig:()=>({vapidKey:'mock',turnstileSiteKey:'mock'}),fakeMessaging,
+ veCustomerFcmConfig:()=>({vapidKey:'mock',turnstileSiteKey:'mock',ownerAcceptance:true}),fakeMessaging,
  addEventListener:(name,fn)=>{globalHandlers[name]=fn;},setTimeout,clearTimeout,queueMicrotask,Date,fetch:noFetch});
 const controller=source.replace(/^import .*;\n/,'').replace(/async function messaging\(\)\{[\s\S]*?\n\}\nasync function activeWorker/,'async function messaging(){return {m:fakeMessaging,instance:{}};}\nasync function activeWorker');
 assert(controller.includes('return {m:fakeMessaging,instance:{}}'));
 vm.runInContext(controller,sandbox);
 assert.equal(e.allow.disabled,false);assert.equal(e.verify.disabled,true);assert.deepEqual(trace,[]);
-await handlers['allow:click']();assert.deepEqual(trace,['status','begin','register']);assert.equal(e.verify.disabled,false);
+await handlers['allow:click']();assert.equal(notification.permission,'default');assert.deepEqual(trace,[]);assert.equal(c.readRecord(ls),null);e.ownerKey.value=ownerCapability;
+await handlers['allow:click']();assert.equal(c.readRecord(ls).capability,ownerCapability);assert.equal(e.ownerKey.value,'');assert.equal(e.ownerAccess.hidden,true);assert.deepEqual(trace,['status','begin','register']);assert.equal(e.verify.disabled,false);
 assert.equal(challengeCount,0);await handlers['verify:click']();assert.equal(challengeCount,1);assert.equal(backend,'verified');assert.equal(e.verify.disabled,true);assert(e.status.textContent.includes('पुष्टि हो गई'));
 const state=c.readRecord(ls);assert(state.proofAt>0);assert(!JSON.stringify(state).includes(nonce));assert(!JSON.stringify(state).includes('synthetic-fid'));
 await handlers['check:click']();assert.equal(challengeCount,1);assert.equal(backend,'verified');
