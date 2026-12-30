@@ -27,9 +27,11 @@ const images = ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg'
 const orderMotion = ['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(name=>'images/order-motion/'+name+'.webp');
 const guideImages = ['home','search','brands','product','size','add','delivery','complaint','delivery-time-still','success-check-still','box-still','truck-delivery-service-still','truck-delivery-done-still'].map(name=>'images/user-guide/'+name+'.webp');
 const files = [...pages, 'fonts/eczar-bold.woff','fonts/eczar-OFL.txt', ...orderMotion, ...guideImages, 'vendor/lottie-light-5.13.0.min.js', ...images.map(name => 'images/'+name), 'manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','intro/vishwakarma_enterprises_4k_intro_showcase.html','push/onesignal/OneSignalSDKWorker.js','data/catalogue-controls.json','data/delivery-settings.json','data/offers.json'];
+// Actual customer FID screen is shipped to review output only until explicit later release review.
+if (!live) files.push('firebase-notifications.html','push/firebase/config.js','push/firebase/firebase-messaging-sw.js');
 for (const [dir, extension] of [['js','.js'],['css','.css']]) {
   for (const name of readdirSync(join(root,dir))) {
-    if (name.endsWith(extension)) files.push(dir+'/'+name);
+    if (name.endsWith(extension) && (!live || !name.startsWith('customer-firebase-'))) files.push(dir+'/'+name);
   }
 }
 if (files.length > 20000) throw Error('Cloudflare file limit exceeded');

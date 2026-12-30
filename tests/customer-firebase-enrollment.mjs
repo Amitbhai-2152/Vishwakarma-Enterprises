@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {webcrypto} from 'node:crypto';
+import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+globalThis.crypto??=webcrypto;
+const c=await import('data:text/javascript;base64,'+Buffer.from(read('js/customer-firebase-core.js')).toString('base64'));
+const r=c.newRecord(),off={...r,intent:'off',beginAt:1000};
+assert.match(r.capability,/^[a-f0-9]{64}$/);
+assert.equal(c.validRecord(r),true);assert.equal(c.validRecord({...r,fid:'x'}),false);
+const map=new Map(),storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+c.writeRecord(storage,r);assert.deepEqual(c.readRecord(storage),r);c.writeRecord(storage,null);assert.equal(c.readRecord(storage),null);
+assert(!c.canForgetAfterRevoke(off,'not_registered',660999));assert(c.canForgetAfterRevoke(off,'not_registered',661000));assert(c.canForgetAfterRevoke(off,'revoked',1001));assert(!c.canForgetAfterRevoke(r,'revoked',1001));
+assert(!c.validFid(' '));assert(!c.validFid('\ud800'));assert(!c.validFid('x'.repeat(1025)));assert(c.validFid('opaque-test-id'));
+const response=(state,canBegin=false,canRegister=false)=>({ok:true,json:async()=>({ok:true,state,eligible:false,canBegin,canRegister})});
+const request=(action,record,extras,state,canBegin=false,canRegister=false)=>c.request({origin:c.ORIGIN,action,record,...extras,fetcher:async(url,options)=>{
+ assert.equal(url,c.ENDPOINT);assert.equal(options.method,'POST');assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');assert.equal(options.cache,'no-store');assert.deepEqual(options.headers,{'Content-Type':'application/json'});
+ const body={action,capability:record.capability,...(action==='begin'?{consent:c.CONSENT,captcha:extras.captcha}:action==='register'?{consent:c.CONSENT,identifierKind:'fid',fid:extras.fid}:{})};
+ assert.deepEqual(JSON.parse(options.body),body);return response(state,canBegin,canRegister);
+}});
+assert.equal((await request('status',r,{},'not_registered',true)).state,'not_registered');
+assert.equal((await request('begin',r,{captcha:'test-captcha'},'reserved',false,true)).state,'reserved');
+assert.equal((await request('register',r,{fid:'mock-fid'},'pending_verification')).eligible,false);
+assert.equal((await request('revoke',off,{},'revoked')).state,'revoked');
+const noFetch=()=>assert.fail('unexpected network');
+for(const [origin,action,record,extras] of [['https://wrong.example','status',r,{}],[c.ORIGIN,'begin',off,{captcha:'x'}],[c.ORIGIN,'revoke',r,{}],[c.ORIGIN,'register',r,{fid:' '}],[c.ORIGIN,'begin',r,{captcha:''}]]){
+ await assert.rejects(c.request({origin,action,record,...extras,fetcher:noFetch}));
+}
+await assert.rejects(c.request({origin:c.ORIGIN,action:'status',record:r,fetcher:async()=>({ok:true,json:async()=>({ok:true,state:'pending_verification',eligible:true,canBegin:false,canRegister:false})})}));
+let cb,stopped=0,registered=0;
+const m={register:async(instance,opts)=>{registered++;assert.equal(opts.serviceWorkerRegistration.scope,c.SCOPE);cb('mock-fid');},onRegistered:(i,f)=>{cb=f;return()=>stopped++;},unregister(){},onUnregistered(){},onMessage(){},isSupported(){},getMessaging(){}};
+const reg={scope:c.SCOPE,active:{scriptURL:c.WORKER}};
+assert.equal(await c.obtainFid(m,{},reg,'test'), 'mock-fid');assert.equal(stopped,1);assert.equal(registered,1);
+await assert.rejects(c.obtainFid(m,{}, {...reg,scope:c.ORIGIN+'/'},'test'));assert.equal(registered,1);
+await assert.rejects(c.obtainFid({...m,register:async()=>{}},{},reg,'test',{timeoutMs:5}));assert.equal(stopped,2);
+const context=vm.createContext({});vm.runInContext(read('push/firebase/config.js'),context);
+const path='/firebase-notifications.html';
+assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);
+context.VE_CUSTOMER_FCM={enabled:true,releaseApproved:true,firebase:{apiKey:'AIza'+'a'.repeat(35),projectId:'mock-project',appId:'1:123456:web:abcdef',messagingSenderId:'123456'},excludedAppIds:['one','two','three'],vapidKey:'B'+'a'.repeat(86),turnstileSiteKey:'test-sitekey'};
+assert(context.veCustomerFcmConfig(c.ORIGIN,path));assert.equal(context.veCustomerFcmConfig('https://wrong.example',path),null);assert.equal(context.veCustomerFcmConfig(c.ORIGIN,'/'),null);
+context.VE_CUSTOMER_FCM.excludedAppIds.push(context.VE_CUSTOMER_FCM.firebase.appId);assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);
+const els=Object.fromEntries(['status','allow','withdraw','check'].map(k=>[k,{}]));
+const disabled=vm.createContext({document:{getElementById:k=>els[k],createElement:noFetch},location:{origin:c.ORIGIN,pathname:path},navigator:{},window:{},fetch:noFetch,veCustomerFcmConfig:()=>null});
+vm.runInContext(read('js/customer-firebase-consent.js').replace(/^import .*;\n/,''),disabled);
+assert.equal(els.allow.disabled,true);assert.equal(els.withdraw.disabled,true);assert.equal(els.check.disabled,true);assert(els.status.textContent.includes('अभी चालू नहीं'));
+const source=read('js/customer-firebase-consent.js');assert.doesNotMatch(source,/\.(getToken|deleteToken)\(/);
+assert.match(read('scripts/build-cloudflare-preview.mjs'),/if \(!live\) files\.push\('firebase-notifications\.html'/);
+console.log('PASS: consent, capability-only storage, disabled UI, FID-only transport and exact worker scope; no network used.');

@@ -5,10 +5,12 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const base = join(dirname(fileURLToPath(import.meta.url)), '..');
+const customerTest=spawnSync(process.execPath,[join(base,'tests/customer-firebase-enrollment.mjs')],{encoding:'utf8'});
+assert.equal(customerTest.status,0,customerTest.stdout+customerTest.stderr);
 const fixture = mkdtempSync(join(tmpdir(),'ve-preview-'));
 try {
   for (const path of ['js','css','data','intro','push','images','vendor','fonts']) cpSync(join(base,path),join(fixture,path),{recursive:true});
-  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
+  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','firebase-notifications.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
   // Fixture-only stand-ins for assets not present in a text-only audit checkout.
   for (const name of ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
     const file=join(fixture,'images',name);
@@ -54,6 +56,7 @@ try {
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/href="firebase-consent-review.html"/);
   assert.match(readFileSync(join(out,'firebase-consent-review.html'),'utf8'),/connect-src 'none'; worker-src 'none'/);
+  assert(existsSync(join(out,'firebase-notifications.html')));assert.match(readFileSync(join(out,'push/firebase/config.js'),'utf8'),/VE_CUSTOMER_FCM=null/);
   assert(!readFileSync(join(out,'js/firebase-consent-review.js'),'utf8').includes('fetch('));
 
   const reviewHome=readFileSync(join(out,'index.html'),'utf8');
@@ -139,6 +142,7 @@ try {
   const liveHome=readFileSync(join(out,'index.html'),'utf8');
   assert(!liveHome.includes('data-ve-install-review="true"'),'visual-only sample never ships to live output');
   assert(!liveHome.includes('firebase-consent-review.html'));
+  for(const p of ['firebase-notifications.html','push/firebase/config.js','push/firebase/firebase-messaging-sw.js','js/customer-firebase-core.js','js/customer-firebase-consent.js','css/customer-firebase-consent.css'])assert(!existsSync(join(out,p)),p+' must never ship to live output');
   for(const p of ['firebase-consent-review.html','js/firebase-consent-review.js','css/firebase-consent-review.css'])assert(!existsSync(join(out,p)),p+' must never ship to live output');
 
   assert.match(liveHome,/<div id="ve-app" class="ve-app-entry ve-install-promo ve-wrap" hidden>/);
