@@ -1,20 +1,23 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, copyFileSync, cpSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
+import vm from 'node:vm';
+import { mkdtempSync, mkdirSync, copyFileSync, cpSync, readFileSync, writeFileSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const base = join(dirname(fileURLToPath(import.meta.url)), '..');
+const customerTest=spawnSync(process.execPath,[join(base,'tests/customer-firebase-enrollment.mjs')],{encoding:'utf8'});
+assert.equal(customerTest.status,0,customerTest.stdout+customerTest.stderr);
 const fixture = mkdtempSync(join(tmpdir(),'ve-preview-'));
 try {
   for (const path of ['js','css','data','intro','push','images','vendor','fonts']) cpSync(join(base,path),join(fixture,path),{recursive:true});
-  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
+  for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','firebase-notifications.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
   // Fixture-only stand-ins for assets not present in a text-only audit checkout.
   for (const name of ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
-  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
+  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -27,7 +30,7 @@ try {
     assert(!existsSync(join(out,'images/order-motion/unapproved.json')));
   };
   const original=readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8');
-  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
+  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
   const run=(extra={})=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8',env:{...env,...extra}});
   const out=join(fixture,'.cloudflare-preview');
   const releaseFiles=['index.html','products.html','app-release.json'];
@@ -52,6 +55,14 @@ try {
   const controls=JSON.parse(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'));
   for(const key of ['orders','delivery','pickup','offers','install','tracking','announcement']) assert.equal(controls[key],false);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  assert.match(readFileSync(join(out,'index.html'),'utf8'),/href="firebase-consent-review.html"/);
+  assert.match(readFileSync(join(out,'firebase-consent-review.html'),'utf8'),/connect-src 'none'; worker-src 'none'/);
+  assert(existsSync(join(out,'firebase-notifications.html')));const builtConfig=vm.createContext({});vm.runInContext(readFileSync(join(out,'push/firebase/config.js'),'utf8'),builtConfig);
+  assert.equal(builtConfig.VE_CUSTOMER_FCM.enabled,false);assert.equal(builtConfig.VE_CUSTOMER_FCM.releaseApproved,false);
+  assert.equal(builtConfig.veCustomerFcmConfig('https://vishwakarma-enterprises.navodaya2152.workers.dev','/firebase-notifications.html'),null);
+  assert.equal(builtConfig.veCustomerFcmConfig('https://vishwakarma-enterprises.navodaya2152.workers.dev','/push/firebase/firebase-messaging-sw.js'),null);
+  assert(!readFileSync(join(out,'js/firebase-consent-review.js'),'utf8').includes('fetch('));
+
   const reviewHome=readFileSync(join(out,'index.html'),'utf8');
   assert.equal((reviewHome.match(/id="ve-app"/g)||[]).length,1);
   const sample=reviewHome.match(/data-ve-install-review="true"[^>]*>([\s\S]*?)<p class="ve-install-preview-note"/);
@@ -134,6 +145,10 @@ try {
   assert(!readFileSync(join(out,'track.html'),'utf8').includes('track-review.html'));
   const liveHome=readFileSync(join(out,'index.html'),'utf8');
   assert(!liveHome.includes('data-ve-install-review="true"'),'visual-only sample never ships to live output');
+  assert(!liveHome.includes('firebase-consent-review.html'));
+  for(const p of ['firebase-notifications.html','push/firebase/config.js','push/firebase/firebase-messaging-sw.js','js/customer-firebase-core.js','js/customer-firebase-consent.js','css/customer-firebase-consent.css'])assert(!existsSync(join(out,p)),p+' must not ship to default live output');
+  for(const p of ['firebase-consent-review.html','js/firebase-consent-review.js','css/firebase-consent-review.css'])assert(!existsSync(join(out,p)),p+' must never ship to live output');
+
   assert.match(liveHome,/<div id="ve-app" class="ve-app-entry ve-install-promo ve-wrap" hidden>/);
   assert.equal(JSON.parse(readFileSync(join(out,'data/catalogue-controls.json'),'utf8')).install,JSON.parse(original).install);
 
@@ -156,6 +171,38 @@ try {
   assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=false/);
   assert.equal(run({...live,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'25d16bf7-106c-49c4-a728-ea011b943504'}).status,0);
   assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=true/);
+  // Compare all existing generated bytes with and without the owner-only acceptance switch.
+  const snapshot=(dir,relative='')=>{
+    const rows=new Map();
+    for(const item of readdirSync(dir,{withFileTypes:true})){
+      const rel=relative+item.name,path=join(dir,item.name);
+      if(item.isDirectory())for(const [key,value] of snapshot(path,rel+'/'))rows.set(key,value);
+      else rows.set(rel,readFileSync(path));
+    }
+    return rows;
+  };
+  const baseline=snapshot(out),ownerLive={...live,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'25d16bf7-106c-49c4-a728-ea011b943504',VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'ENABLE OWNER FCM ACCEPTANCE'};
+  assert.notEqual(run({...ownerLive,VE_CLOUDFLARE_ONESIGNAL_APP_ID:''}).status,0);
+  assert.notEqual(run({...ownerLive,VE_CLOUDFLARE_ONESIGNAL_APP_ID:'12345678-1234-1234-1234-123456789abc'}).status,0);
+  assert.equal(run(ownerLive).status,0);
+  const ownerOutput=snapshot(out),expectedNew=['firebase-notifications.html','push/firebase/config.js','push/firebase/firebase-messaging-sw.js','js/customer-firebase-core.js','js/customer-firebase-consent.js','css/customer-firebase-consent.css'];
+  assert.deepEqual([...ownerOutput.keys()].filter(k=>!baseline.has(k)).sort(),expectedNew.sort());
+  for(const [p,bytes] of baseline)assert.deepEqual(ownerOutput.get(p),bytes,'existing production asset changed: '+p);
+  const ownerConfig=vm.createContext({});vm.runInContext(readFileSync(join(out,'push/firebase/config.js'),'utf8'),ownerConfig);
+  assert.equal(ownerConfig.VE_CUSTOMER_FCM.enabled,true);assert.equal(ownerConfig.VE_CUSTOMER_FCM.releaseApproved,true);assert.equal(ownerConfig.VE_CUSTOMER_FCM.ownerAcceptance,true);
+  const ownerOrigin='https://vishwakarma-enterprises.navodaya2152.workers.dev';
+  assert(ownerConfig.veCustomerFcmConfig(ownerOrigin,'/firebase-notifications.html').ownerAcceptance);assert(ownerConfig.veCustomerFcmConfig(ownerOrigin,'/push/firebase/firebase-messaging-sw.js').ownerAcceptance);
+  assert.equal(ownerConfig.veCustomerFcmConfig('https://preview.invalid','/firebase-notifications.html'),null);
+  assert.equal(ownerConfig.veCustomerFcmConfig(ownerOrigin,'/'),null);
+  assert(!readFileSync(join(out,'index.html'),'utf8').includes('firebase-notifications.html'));
+  assert(!readFileSync(join(out,'sitemap.xml'),'utf8').includes('firebase-notifications.html'));
+  const originalConfig=vm.createContext({});vm.runInContext(readFileSync(join(fixture,'push/firebase/config.js'),'utf8'),originalConfig);
+  assert.equal(originalConfig.VE_CUSTOMER_FCM.enabled,false);assert.equal(originalConfig.VE_CUSTOMER_FCM.releaseApproved,false);
+  assert.equal(run({...ownerLive,WORKERS_CI_BRANCH:'review'}).status,0);
+  const previewConfig=vm.createContext({});vm.runInContext(readFileSync(join(out,'push/firebase/config.js'),'utf8'),previewConfig);
+  assert.equal(previewConfig.VE_CUSTOMER_FCM.enabled,false);assert.equal(previewConfig.VE_CUSTOMER_FCM.releaseApproved,false);
+  assert.equal(run({...ownerLive,VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:''}).status,0);assert.deepEqual(snapshot(out),baseline);
+
   const {verifyTap}=await import(new URL('file://'+join(out,'js/order-push-verify.js')).href);
   const id='b1111111-2222-4333-8444-555555555555',ticket='a'.repeat(64),proof='b'.repeat(64),key='ve-order-push-ticket:'+id;
   const page={origin,pathname:'/order-notification-verify.html',search:'',hash:'#'+id+':'+proof};

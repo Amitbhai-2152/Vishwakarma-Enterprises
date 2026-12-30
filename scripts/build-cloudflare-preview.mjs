@@ -10,6 +10,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.cloudflare-preview');
 const live = process.env.VE_CLOUDFLARE_LIVE === 'PUBLISH LIVE STOREFRONT' &&
   process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'main';
+// Deliberately separate, explicit activation for the unlinked one-owner acceptance page.
+const ownerFcmAcceptance=live&&process.env.VE_CUSTOMER_FCM_OWNER_ACCEPTANCE==='ENABLE OWNER FCM ACCEPTANCE';
 // Log statuses only, never environment values or credentials.
 console.log('Activation checks: switch='+(!Object.hasOwn(process.env,'VE_CLOUDFLARE_LIVE')?'MISSING':process.env.VE_CLOUDFLARE_LIVE==='PUBLISH LIVE STOREFRONT'?'MATCH':'MISMATCH')+'; Cloudflare CI='+(process.env.WORKERS_CI==='1'?'MATCH':'MISSING_OR_MISMATCH')+'; main branch='+(process.env.WORKERS_CI_BRANCH==='main'?'MATCH':'MISSING_OR_MISMATCH'));
 const oldOrigin = 'https://amitbhai-2152.github.io';
@@ -21,15 +23,18 @@ if (newAppId && (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}
   ['00000000-0000-0000-0000-000000000000','2bf9dc55-536d-4750-af42-7d2c1adca286'].includes(newAppId.toLowerCase()))) {
   throw Error('A separate valid OneSignal app ID is required for the new origin');
 }
+if(ownerFcmAcceptance&&newAppId!=='25d16bf7-106c-49c4-a728-ea011b943504')throw Error('Owner Firebase acceptance requires the existing OneSignal production app configuration');
 const pages = ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html'];
 const images = ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg','app-icon-192.png','app-icon-512.png','app-icon-maskable.png','apple-touch-icon.png','product-placeholder.svg'];
 // Explicit, reviewed motion assets (not the original editable artwork).
 const orderMotion = ['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(name=>'images/order-motion/'+name+'.webp');
 const guideImages = ['home','search','brands','product','size','add','delivery','complaint','delivery-time-still','success-check-still','box-still','truck-delivery-service-still','truck-delivery-done-still'].map(name=>'images/user-guide/'+name+'.webp');
 const files = [...pages, 'fonts/eczar-bold.woff','fonts/eczar-OFL.txt', ...orderMotion, ...guideImages, 'vendor/lottie-light-5.13.0.min.js', ...images.map(name => 'images/'+name), 'manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','intro/vishwakarma_enterprises_4k_intro_showcase.html','push/onesignal/OneSignalSDKWorker.js','data/catalogue-controls.json','data/delivery-settings.json','data/offers.json'];
+// The actual customer FID page ships disabled in review, or unlinked in the explicitly approved owner-only live build.
+if (!live||ownerFcmAcceptance) files.push('firebase-notifications.html','push/firebase/config.js','push/firebase/firebase-messaging-sw.js');
 for (const [dir, extension] of [['js','.js'],['css','.css']]) {
   for (const name of readdirSync(join(root,dir))) {
-    if (name.endsWith(extension)) files.push(dir+'/'+name);
+    if (name.endsWith(extension) && (!live || ownerFcmAcceptance || !name.startsWith('customer-firebase-'))) files.push(dir+'/'+name);
   }
 }
 if (files.length > 20000) throw Error('Cloudflare file limit exceeded');
@@ -60,6 +65,13 @@ function edit(path, fn) {
 function once(text, from, to) {
   if(text.split(from).length!==2)throw Error('Origin migration target changed: '+from);
   return text.replace(from,to);
+}
+if (ownerFcmAcceptance) {
+  // Only generated customer config changes; every existing live page and notification path is untouched.
+  edit('push/firebase/config.js',s=>{
+    if(!s.includes('"ownerAcceptance": true'))throw Error('Owner-only Firebase config required');
+    return once(once(s,'"enabled": false','"enabled": true'),'"releaseApproved": false','"releaseApproved": true');
+  });
 }
 if (live) {
   edit('js/register-config.js',s=>once(once(s,oldOrigin,newOrigin),String.raw`/^\/Vishwakarma-Enterprises\/(?:cart\.html)?$/i.test(page.pathname)`, "page.pathname==='/cart.html'"));
@@ -249,6 +261,12 @@ files.push('cart-sale-review.html','js/cart-sale-review.js','js/offer-demo-sale-
 
 
 edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a></p>'));
+// Phase 35I: review-only consent UX. No source homepage change or live output.
+copyFileSync(join(root,'scripts/firebase-consent-review.html'),join(out,'firebase-consent-review.html'));
+copyFileSync(join(root,'scripts/firebase-consent-review.mjs'),join(out,'js/firebase-consent-review.js'));
+copyFileSync(join(root,'scripts/firebase-consent-review.css'),join(out,'css/firebase-consent-review.css'));
+files.push('firebase-consent-review.html','js/firebase-consent-review.js','css/firebase-consent-review.css');
+edit('index.html',s=>once(s,'<section id="ve-push-settings"','<section class="ve-push-settings" aria-label="सूचना सेटिंग का नमूना"><h2>सूचना सेटिंग</h2><p>नया सुरक्षित नमूना — असली सूचनाएँ बंद हैं।</p><a href="firebase-consent-review.html">नई सूचना सेटिंग देखें</a></section><section id="ve-push-settings"'));
 const banner = '<div role="status" style="padding:10px;text-align:center;background:#fff4d3;color:#512b00;font:600 14px system-ui">केवल परीक्षण — असली ऑर्डर न करें। / REVIEW ONLY — no real orders.</div>';
 for (const path of pages) {
   const file = join(out,path);
