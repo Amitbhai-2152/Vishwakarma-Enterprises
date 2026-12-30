@@ -76,7 +76,7 @@ if (ownerFcmAcceptance||publicFcmRelease) {
     return publicFcmRelease?once(enabled,'"ownerAcceptance": true','"ownerAcceptance": false'):enabled;
   });
 }
-if (publicFcmRelease) edit('index.html',s=>once(s,'<section id="ve-push-settings"',"<section id=\"ve-firebase-settings\" class=\"ve-push-settings\" aria-labelledby=\"ve-firebase-title\"><h2 id=\"ve-firebase-title\">दुकान के ऑफ़र की सूचनाएँ</h2><p>Firebase से वैकल्पिक ऑफ़र सूचनाएँ पाएँ या उन्हें बंद करें। आपकी मौजूदा ऑर्डर सूचना सेटिंग अलग है।</p><a href=\"firebase-notifications.html\">Firebase सूचना सेटिंग</a></section><section id=\"ve-push-settings\""));
+if (publicFcmRelease) edit('index.html',s=>once(s,'<section id="ve-push-settings"',"<section id=\"ve-firebase-settings\" class=\"ve-push-settings\" aria-labelledby=\"ve-firebase-title\"><h2 id=\"ve-firebase-title\">नए ऑफ़र सबसे पहले पाएँ!</h2><p>दुकान की सूचनाएँ चालू करें।</p><a href=\"firebase-notifications.html\">चालू करें / सूचना सेटिंग</a></section><section id=\"ve-push-settings\""));
 if (live) {
   edit('js/register-config.js',s=>once(once(s,oldOrigin,newOrigin),String.raw`/^\/Vishwakarma-Enterprises\/(?:cart\.html)?$/i.test(page.pathname)`, "page.pathname==='/cart.html'"));
   edit('js/tracking-config.js',s=>once(once(s,oldOrigin,newOrigin),"const root='/Vishwakarma-Enterprises/';","const root='/';"));

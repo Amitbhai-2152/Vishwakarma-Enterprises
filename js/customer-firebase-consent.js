@@ -16,6 +16,9 @@ function render(){
  $('allow').disabled=!allowed||busy||!online()||record?.intent==='off'||['pending_verification','verified'].includes(statusState)||Notification.permission==='denied';
  $('withdraw').disabled=!allowed||!record; // local off is allowed even during a pending setup
  $('check').disabled=!allowed||busy||!record||!online();
+ $('allow').hidden=['pending_verification','verified'].includes(statusState);
+ $('verify').hidden=statusState!=='pending_verification';
+ $('withdraw').hidden=!record;$('check').hidden=!record;
  $('verify').disabled=!allowed||busy||!online()||!activePage||document.visibilityState!=='visible'||record?.intent!=='on'||record.proofAt!==0||statusState!=='pending_verification'||Notification.permission!=='granted';
 }
 function sameOn(r){const latest=read();return activePage&&latest?.capability===r.capability&&latest.intent==='on'&&Notification.permission==='granted';}

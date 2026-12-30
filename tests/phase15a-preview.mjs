@@ -209,7 +209,7 @@ try {
   assert.equal(publicConfig.VE_CUSTOMER_FCM.enabled,true);assert.equal(publicConfig.VE_CUSTOMER_FCM.releaseApproved,true);assert.equal(publicConfig.VE_CUSTOMER_FCM.ownerAcceptance,false);
   assert.equal(publicConfig.veCustomerFcmConfig(ownerOrigin,'/firebase-notifications.html').ownerAcceptance,false);
   assert.deepEqual([...publicOutput.keys()].filter(k=>!baseline.has(k)).sort(),expectedNew.sort());
-  const firebaseLink="<section id=\"ve-firebase-settings\" class=\"ve-push-settings\" aria-labelledby=\"ve-firebase-title\"><h2 id=\"ve-firebase-title\">दुकान के ऑफ़र की सूचनाएँ</h2><p>Firebase से वैकल्पिक ऑफ़र सूचनाएँ पाएँ या उन्हें बंद करें। आपकी मौजूदा ऑर्डर सूचना सेटिंग अलग है।</p><a href=\"firebase-notifications.html\">Firebase सूचना सेटिंग</a></section>";
+  const firebaseLink="<section id=\"ve-firebase-settings\" class=\"ve-push-settings\" aria-labelledby=\"ve-firebase-title\"><h2 id=\"ve-firebase-title\">नए ऑफ़र सबसे पहले पाएँ!</h2><p>दुकान की सूचनाएँ चालू करें।</p><a href=\"firebase-notifications.html\">चालू करें / सूचना सेटिंग</a></section>";
   assert.equal(publicOutput.get('index.html').toString().split(firebaseLink).length,2);
   assert.equal(publicOutput.get('index.html').toString().replace(firebaseLink,''),baseline.get('index.html').toString());
   for(const [p,bytes] of baseline)if(p!=='index.html')assert.deepEqual(publicOutput.get(p),bytes,'existing production asset changed: '+p);
