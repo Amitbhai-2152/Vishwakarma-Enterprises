@@ -39,6 +39,20 @@ await assert.rejects(c.obtainFid({...m,register:async()=>{}},{},reg,'test',{time
 const context=vm.createContext({});vm.runInContext(read('push/firebase/config.js'),context);
 const path='/firebase-notifications.html';
 assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);
+const actualConfig=context.VE_CUSTOMER_FCM;
+assert.equal(actualConfig.enabled,false);assert.equal(actualConfig.releaseApproved,false);
+assert.equal(actualConfig.firebase.projectId,'ve-push-pilot-2152');
+assert.equal(actualConfig.firebase.messagingSenderId,'91701592045');
+assert.equal(actualConfig.firebase.appId,'1:91701592045:web:32fb6ebc574a5253b6b1e4');
+assert.equal(new Set(actualConfig.excludedAppIds).size,3);
+assert(actualConfig.excludedAppIds.every(id=>id.startsWith('1:'+actualConfig.firebase.messagingSenderId+':web:')));
+assert(!actualConfig.excludedAppIds.includes(actualConfig.firebase.appId));
+actualConfig.enabled=true;assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);
+actualConfig.enabled=false;actualConfig.releaseApproved=true;assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);
+actualConfig.enabled=true;assert(context.veCustomerFcmConfig(c.ORIGIN,path));assert(context.veCustomerFcmConfig(c.ORIGIN,'/push/firebase/firebase-messaging-sw.js'));
+for(const id of actualConfig.excludedAppIds){const saved=actualConfig.firebase.appId;actualConfig.firebase.appId=id;assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);actualConfig.firebase.appId=saved;}
+actualConfig.enabled=false;actualConfig.releaseApproved=false;assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);
+
 context.VE_CUSTOMER_FCM={enabled:true,releaseApproved:true,firebase:{apiKey:'AIza'+'a'.repeat(35),projectId:'mock-project',appId:'1:123456:web:abcdef',messagingSenderId:'123456'},excludedAppIds:['one','two','three'],vapidKey:'B'+'a'.repeat(86),turnstileSiteKey:'test-sitekey'};
 assert(context.veCustomerFcmConfig(c.ORIGIN,path));assert.equal(context.veCustomerFcmConfig('https://wrong.example',path),null);assert.equal(context.veCustomerFcmConfig(c.ORIGIN,'/'),null);
 context.VE_CUSTOMER_FCM.excludedAppIds.push(context.VE_CUSTOMER_FCM.firebase.appId);assert.equal(context.veCustomerFcmConfig(c.ORIGIN,path),null);

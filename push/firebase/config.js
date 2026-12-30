@@ -1,5 +1,21 @@
-/* Deliberately unconfigured. Production release requires a separately reviewed config and build. */
-globalThis.VE_CUSTOMER_FCM=null;
+/* Public Firebase configuration for the dedicated customer web app. Both activation gates deliberately remain false. Never put secrets here. */
+globalThis.VE_CUSTOMER_FCM={
+  "enabled": false,
+  "releaseApproved": false,
+  "firebase": {
+    "apiKey": "AIzaSyCYriYoPu546DUCL5CksE_n_BpeDnCuOaQ",
+    "projectId": "ve-push-pilot-2152",
+    "messagingSenderId": "91701592045",
+    "appId": "1:91701592045:web:32fb6ebc574a5253b6b1e4"
+  },
+  "excludedAppIds": [
+    "1:91701592045:web:5ada7a82a45c5cbbb6b1e4",
+    "1:91701592045:web:5a1b745bf583b55ab6b1e4",
+    "1:91701592045:web:b18ad31327c9930bb6b1e4"
+  ],
+  "vapidKey": "BBM_50HsQk2KDt8CTML3eaH473UhrS0s54F7A7HdpjJOibX_QF78HYNGdJyXQy-Jfe9IC_GZWjzGHHZC8f9_RpA",
+  "turnstileSiteKey": "0x4AAAAAAHJXu20hZO7BRRT8"
+};
 globalThis.veCustomerFcmConfig=function(origin,path){
  const c=globalThis.VE_CUSTOMER_FCM;
  if(origin!=='https://vishwakarma-enterprises.navodaya2152.workers.dev'||!['/firebase-notifications.html','/push/firebase/firebase-messaging-sw.js'].includes(path)||!c||c.enabled!==true||c.releaseApproved!==true)return null;
