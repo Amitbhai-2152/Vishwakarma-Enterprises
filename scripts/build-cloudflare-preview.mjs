@@ -249,6 +249,12 @@ files.push('cart-sale-review.html','js/cart-sale-review.js','js/offer-demo-sale-
 
 
 edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a></p>'));
+// Phase 35I: review-only consent UX. No source homepage change or live output.
+copyFileSync(join(root,'scripts/firebase-consent-review.html'),join(out,'firebase-consent-review.html'));
+copyFileSync(join(root,'scripts/firebase-consent-review.mjs'),join(out,'js/firebase-consent-review.js'));
+copyFileSync(join(root,'scripts/firebase-consent-review.css'),join(out,'css/firebase-consent-review.css'));
+files.push('firebase-consent-review.html','js/firebase-consent-review.js','css/firebase-consent-review.css');
+edit('index.html',s=>once(s,'<section id="ve-push-settings"','<section class="ve-push-settings" aria-label="सूचना सेटिंग का नमूना"><h2>सूचना सेटिंग</h2><p>नया सुरक्षित नमूना — असली सूचनाएँ बंद हैं।</p><a href="firebase-consent-review.html">नई सूचना सेटिंग देखें</a></section><section id="ve-push-settings"'));
 const banner = '<div role="status" style="padding:10px;text-align:center;background:#fff4d3;color:#512b00;font:600 14px system-ui">केवल परीक्षण — असली ऑर्डर न करें। / REVIEW ONLY — no real orders.</div>';
 for (const path of pages) {
   const file = join(out,path);

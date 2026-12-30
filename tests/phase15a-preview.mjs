@@ -14,7 +14,7 @@ try {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
-  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
+  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -52,6 +52,10 @@ try {
   const controls=JSON.parse(readFileSync(join(out,'data/catalogue-controls.json'),'utf8'));
   for(const key of ['orders','delivery','pickup','offers','install','tracking','announcement']) assert.equal(controls[key],false);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
+  assert.match(readFileSync(join(out,'index.html'),'utf8'),/href="firebase-consent-review.html"/);
+  assert.match(readFileSync(join(out,'firebase-consent-review.html'),'utf8'),/connect-src 'none'; worker-src 'none'/);
+  assert(!readFileSync(join(out,'js/firebase-consent-review.js'),'utf8').includes('fetch('));
+
   const reviewHome=readFileSync(join(out,'index.html'),'utf8');
   assert.equal((reviewHome.match(/id="ve-app"/g)||[]).length,1);
   const sample=reviewHome.match(/data-ve-install-review="true"[^>]*>([\s\S]*?)<p class="ve-install-preview-note"/);
@@ -134,6 +138,9 @@ try {
   assert(!readFileSync(join(out,'track.html'),'utf8').includes('track-review.html'));
   const liveHome=readFileSync(join(out,'index.html'),'utf8');
   assert(!liveHome.includes('data-ve-install-review="true"'),'visual-only sample never ships to live output');
+  assert(!liveHome.includes('firebase-consent-review.html'));
+  for(const p of ['firebase-consent-review.html','js/firebase-consent-review.js','css/firebase-consent-review.css'])assert(!existsSync(join(out,p)),p+' must never ship to live output');
+
   assert.match(liveHome,/<div id="ve-app" class="ve-app-entry ve-install-promo ve-wrap" hidden>/);
   assert.equal(JSON.parse(readFileSync(join(out,'data/catalogue-controls.json'),'utf8')).install,JSON.parse(original).install);
 
