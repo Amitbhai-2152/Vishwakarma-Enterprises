@@ -36,7 +36,7 @@
     hi:{title:'ऑफ़र की सूचना पाएँ',desc:'नए ऑफ़र और सामान की खबरें।',policy:'गोपनीयता नीति',dismiss:'अभी नहीं',allow:'सूचनाएँ चालू करें',stop:'सूचनाएँ बंद करें',test:'केवल परीक्षण — असली ग्राहकों को संदेश नहीं।',loading:'चालू हो रहा है…',ready:'',dismissed:'अनुमति नहीं मिली। जब चाहें सूचनाएँ चालू करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',retry:'सूचनाएँ चालू करने के लिए फिर दबाएँ।',active:'इस ब्राउज़र पर सूचनाएँ चालू हैं।',inactive:'',stopped:'इस ब्राउज़र पर सूचनाएँ बंद हैं।',blocked:'ब्राउज़र में इस साइट की सूचनाएँ बंद हैं। साइट की सेटिंग में सूचनाएँ Allow करें, फिर यहाँ लौटें।',unsupported:'इस ब्राउज़र में वेब सूचनाएँ उपलब्ध नहीं हैं।',offline:'इंटरनेट से जुड़कर फिर कोशिश करें।',saving:'सेटिंग बदल रहे हैं…',error:'सेवा पूरी नहीं हुई। फिर कोशिश करने के लिए पेज दोबारा खोलें; सूचनाएँ रोकने के लिए ब्राउज़र सेटिंग का उपयोग करें।'},
     en:{title:'Get shop updates',desc:'New offers and products.',policy:'Privacy policy',dismiss:'Not now',allow:'Enable notifications',stop:'Turn off notifications',test:'TEST only — no real customer messages.',loading:'Enabling…',ready:'',dismissed:'Permission was dismissed. Enable notifications whenever you want.',permission:'Allow or dismiss the browser permission request.',retry:'Tap enable again to complete notification setup.',active:'Notifications are enabled on this browser.',inactive:'',stopped:'Notifications are turned off on this browser.',blocked:'Notifications are blocked. In your browser site settings, allow notifications for this site, then return here.',unsupported:'Web notifications are not available in this browser.',offline:'Connect to the internet and try again.',saving:'Updating preferences…',error:'Could not complete the change. Reopen this page to retry; use browser settings to stop notifications.'}
   };
-  const text=()=>{const en=document.documentElement.lang==='en',c=copy[en?'en':'hi'];return unified?{...c,title:en?'Be first to know new offers!':'नए ऑफ़र सबसे पहले पाएँ!',desc:en?'Enable shop notifications.':'दुकान की सूचनाएँ चालू करें।',policy:en?'OneSignal & Firebase · Privacy':'OneSignal व Firebase · गोपनीयता',allow:en?'Enable':'चालू करें',stop:en?'Turn off OneSignal':'OneSignal बंद करें'}:c;};
+  const text=()=>{const en=document.documentElement.lang==='en',c=copy[en?'en':'hi'];return unified?{...c,title:en?'Be first to know new offers!':'नए ऑफ़र सबसे पहले पाएँ!',desc:en?'Enable shop notifications.':'दुकान की सूचनाएँ चालू करें।',policy:en?'OneSignal & Firebase · Privacy':'OneSignal व Firebase · गोपनीयता',allow:en?'Enable':'चालू करें',stop:en?'Turn off OneSignal':'OneSignal बंद करें',active:en?'OneSignal is enabled. Check Firebase in notification settings.':'OneSignal चालू है। Firebase की स्थिति सूचना सेटिंग में देखें।'}:c;};
   const supported=()=>!!(typeof window.Notification?.requestPermission==='function' && window.PushManager && navigator.serviceWorker);
   const online=()=>navigator.onLine!==false;
   let SDK=null, starting=false, attempted=false, busy=false, state='', consent=false, broken=false;
@@ -46,7 +46,7 @@
   const active=()=>deviceActive()&&(!separateMarketing||marketingReady);
   const permission=()=>window.Notification?.permission;
   let popup=false, interacted=false;
-  const promptKey=(unified?'ve-unified-offer-prompt-v1:':'ve-push-prompt:')+root.pathname;
+  const promptKey=unified?'ve-unified-offer-prompt-v1:'+root.pathname:'ve-push-prompt:'+root.pathname;
   const promptCooldown=7*24*60*60*1000;
   // Only a local display timestamp; no identity or subscription data.
   function rememberPrompt(){try{window.localStorage.setItem(promptKey,String(Date.now()));return true;}catch{return false;}}
@@ -73,7 +73,7 @@
     ui.test.hidden=env!=='test';
     ui.allow.hidden=active()&&(!unified||hasFcmRecord());
     // A previously opted-in visitor can stop without having to enable or connect again.
-    ui.stop.hidden=permission()!=='granted' || state==='stopped';
+    ui.stop.hidden=(unified&&popup)||permission()!=='granted' || state==='stopped';
     ui.allow.disabled=starting || busy || broken || !online() || !supported() || permission()==='denied';
     ui.stop.disabled=starting || busy || broken || !online() || !supported();
     const key=!supported()?'unsupported':!online()?'offline':starting?'loading':busy?(state==='permission'?'permission':'saving'):
