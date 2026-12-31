@@ -164,3 +164,12 @@ if(config&&location.origin===ORIGIN){
  addEventListener('pageshow',()=>{activePage=true;try{read();render();}catch{show('unavailable');}});
 }else show('disabled');
 render();
+// One-use handoff from the explicit unified homepage click; never auto-enroll a normal page visit.
+if(config&&config.ownerAcceptance!==true&&location.origin===ORIGIN&&storageReady){
+ let marker=null;try{const raw=sessionStorage.getItem('ve-fcm-home-consent-v1');sessionStorage.removeItem('ve-fcm-home-consent-v1');if(raw)marker=JSON.parse(raw);}catch{}
+ const now=Date.now();
+ if(marker&&Object.keys(marker).length===2&&Number.isSafeInteger(marker.at)&&marker.at>0&&now>=marker.at&&now-marker.at<=60000&&['ready','incomplete'].includes(marker.oneSignal)&&!record&&activePage&&document.visibilityState==='visible'&&window.isSecureContext&&navigator.locks&&navigator.serviceWorker&&'PushManager' in window&&online()&&window.Notification?.permission==='granted'){
+  if(marker.oneSignal==='incomplete'&&$('providerStatus')){$('providerStatus').hidden=false;}
+  run(()=>register(undefined));
+ }
+}
