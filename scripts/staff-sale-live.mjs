@@ -18,9 +18,12 @@ export function saleFileNames(ref,format,count,sample){
  throw Error('FILE');
 }
 function saleRuntime(){
- let saleCapable=false,saleDraft=blankPayment(),saleAttempt=null,saleAck=null,saleBusy=false,saleKey='',saleMessage='',shareReady=null,shareBusy=false,shareMessage='';
- function clearSale(){saleCapable=false;saleDraft=blankPayment();saleAttempt=null;saleAck=null;saleKey='';saleMessage='';shareReady=null;shareMessage='';}
+ let saleCapable=false,walkInCapable=false,saleDraft=blankPayment(),saleAttempt=null,saleAck=null,saleBusy=false,saleKey='',saleMessage='',shareReady=null,shareBusy=false,shareMessage='';
+ function clearSale(){saleCapable=false;walkInCapable=false;saleDraft=blankPayment();saleAttempt=null;saleAck=null;saleKey='';saleMessage='';shareReady=null;shareMessage='';}
  function saleEnabled(){return staff.active&&staffAllowed&&saleCapable;}
+ function walkInAllowed(){return saleEnabled()&&walkInCapable&&!delivery();}
+ function walkInSale(){return walkInAllowed()&&!details.name.trim()&&!String(details.mobile||'').trim()&&!details.pickupAddress.trim();}
+ function syncWalkInFields(){if(stage!==1)return;const optional=walkInAllowed();for(const id of ['customer-name','customer-mobile']){const el=$('#'+id);if(el)el.required=!optional;}for(const el of document.querySelectorAll('[data-walk-in-required]'))el.hidden=optional;const hint=$('#walk-in-hint');if(hint)hint.hidden=!optional;}
  function saleTotal(info=totals()){
   const fee=currentDeliveryQuote(info).feePaise,total=info.offer.netPaise+fee;
   return canProceed(info)&&!info.missing&&Number.isSafeInteger(fee)&&Number.isSafeInteger(total)&&total>0?total:null;
@@ -49,8 +52,8 @@ function saleRuntime(){
   const dis=locked?' disabled':'',names={cash:t('नकद','Cash'),upi:'UPI',bank:t('बैंक','Bank')};
   return '<section class="payment-review" aria-label="'+t('भुगतान','Payment')+'">'+
    '<div class="payment-head"><span class="payment-mark" aria-hidden="true">₹</span><div><h3>'+t('भुगतान','Payment')+'</h3><p>'+(confirmed?t('✓ बिक्री और भुगतान दर्ज','✓ Sale and payment recorded'):demo?t('केवल नमूना','Sample only'):t('ग्राहक की सहमति और वास्तविक जमा राशि','Customer agreement and actual amount received'))+'</p></div></div>'+
-   '<label for="sale-mode">'+t('भुगतान की स्थिति','Payment status')+'</label><select id="sale-mode"'+dis+'><option value="">'+t('चुनें','Choose')+'</option>'+
-   [['full',t('पूरा भुगतान','Fully paid')],['partial',t('कुछ भुगतान','Partially paid')],['unpaid',t('पूरा बाकी','Unpaid')]].map(([v,label])=>'<option value="'+v+'" '+(saleDraft.mode===v?'selected':'')+'>'+label+'</option>').join('')+'</select>'+
+   (walkInSale()?'<p class="payment-private">'+t('बिना ग्राहक विवरण केवल पूरा भुगतान। उधार के लिए नाम और मोबाइल भरें।','Walk-in sale: full payment only. For credit, enter name and mobile.')+'</p>':'')+'<label for="sale-mode">'+t('भुगतान की स्थिति','Payment status')+'</label><select id="sale-mode"'+dis+'><option value="">'+t('चुनें','Choose')+'</option>'+
+   [['full',t('पूरा भुगतान','Fully paid')],['partial',t('कुछ भुगतान','Partially paid')],['unpaid',t('पूरा बाकी','Unpaid')]].filter(([v])=>!walkInSale()||v==='full').map(([v,label])=>'<option value="'+v+'" '+(saleDraft.mode===v?'selected':'')+'>'+label+'</option>').join('')+'</select>'+
    '<div id="payment-methods" '+(['full','partial'].includes(saleDraft.mode)?'':'hidden')+'><p>'+t('एक या अधिक तरीकों से जमा राशि भरें।','Enter actual amounts by method.')+'</p>'+
    paymentMethods.map(m=>'<label class="payment-method">'+names[m]+'<input data-sale-method="'+m+'" inputmode="decimal" maxlength="12" placeholder="₹ 0" value="'+esc(saleDraft.amounts[m])+'"'+dis+'></label>').join('')+'</div>'+
    '<div class="payment-totals"><div><small>'+t('कुल राशि','Total')+'</small><strong>'+money(total)+'</strong></div><div><small>'+t('जमा','Paid')+'</small><strong id="sale-paid">'+(r.ok?money(r.paid):'—')+'</strong></div><div><small>'+t('बाकी','Due')+'</small><strong id="sale-due">'+(r.ok?money(r.due):'—')+'</strong></div></div>'+
@@ -66,7 +69,7 @@ function saleRuntime(){
   const r=evaluatePayment(saleTotal(),saleDraft);
   if($('#sale-paid'))$('#sale-paid').textContent=r.ok?money(r.paid):'—';
   if($('#sale-due'))$('#sale-due').textContent=r.ok?money(r.due):'—';
-  const btn=$('[data-sale-submit]');if(btn)btn.disabled=saleBusy||!r.ok;
+  const btn=$('[data-sale-submit]');if(btn)btn.disabled=saleBusy||!r.ok||(walkInSale()&&saleDraft.mode!=='full');
   const feedback=$('#sale-feedback');if(feedback)feedback.textContent=saleMessage||(!r.ok&&saleDraft.mode?t('भुगतान की स्थिति और राशि जाँचें।','Check payment status and amount.'):'');
   const paper=$('#sale-paper');if(paper){const lines=saleLines();paper.replaceChildren(...lines.map(line=>{const p=document.createElement('p');p.textContent=line;return p;}));paper.hidden=!lines.length;}
   updateShareUI();
@@ -74,7 +77,7 @@ function saleRuntime(){
  async function saveSale(){
   if(saleBusy||!saleEnabled()||stage!==2||saleConfirmed()||!canIssue()||!sameCart())return;
   const key=saleFingerprint(),total=saleTotal(),payload=salePaymentPayload(total,saleDraft);
-  if(!key||!payload)return;
+  if(!key||!payload||walkInSale()&&payload.mode!=='full')return;
   if(saleAttempt&&(saleAttempt.key!==key||JSON.stringify(saleAttempt.payment)!==JSON.stringify(payload))){saleMessage=t('पहली बिक्री रजिस्टर में जाँचें।','Check the earlier sale in Orders and Payments.');updateSaleUI();return;}
   if(!saleAttempt&&!window.confirm(saleDraft.mode==='unpaid'?t('ग्राहक सहमत है और कोई भुगतान नहीं मिला है?','Confirm customer agreement and that no payment was received.'):t('ग्राहक सहमत है और आपने दिखाई गई जमा राशि वास्तव में प्राप्त की है?','Confirm that the customer agrees and the shown amount has actually been received.')))return;
   saleAttempt={key,payment:payload,total};saleBusy=true;orderInFlight=true;saleMessage=t('वही बिक्री दर्ज की जा रही है…','Recording the same sale…');show();
@@ -168,7 +171,17 @@ export function enhanceSaleCheckout(source,once,{sample=false}={}){
  const model='const paymentMethods='+JSON.stringify(paymentMethods)+';\n'+[blankPayment,parsePaymentAmount,evaluatePayment,salePaymentPayload,validSaleAck,saleFileNames,shareCustomerNumber].map(f=>f.toString()).join('\n');
  source=once(source,'\nload();','\n'+model+'\n'+body+'\nload();');
  source=once(source,'function lockStaff(){handoff?.close();staff.lock();staffReference=null;}','function lockStaff(){handoff?.close();staff.lock();staffReference=null;clearSale();}');
- source=once(source,'staff.enable();staffReference=reference;','staff.enable();saleCapable=r.paymentAvailable===true;staffReference=reference;');
+ source=once(source,'staff.enable();staffReference=reference;','staff.enable();saleCapable=r.paymentAvailable===true;walkInCapable=r.walkInAvailable===true;staffReference=reference;');
+ source=once(source,"const base=contactIssues(details);","const base=walkInSale()?[]:contactIssues(details);");
+ source=once(source,"version:pricedDelivery?3:registrationVersion(details)","version:walkInSale()?4:pricedDelivery?3:registrationVersion(details)");
+ source=once(source,"mobile:normalizeMobile(details.mobile),address:deliveryAddress(details)","mobile:walkInSale()?'':normalizeMobile(details.mobile),address:walkInSale()?'':deliveryAddress(details)");
+ source=once(source,"details.mobile=normalizeMobile(details.mobile);","details.mobile=normalizeMobile(details.mobile)||'';");
+ source=once(source,"staff.active?await handoff.submit(payload,staff.overrides(list))","staff.active?await handoff.submit(payload,staff.overrides(list),walkInSale()?saleAttempt?.payment:undefined)");
+ source=once(source,"function deliveryLines(compact=false) {","function deliveryLines(compact=false) {\n  if(walkInSale())return [t('ग्राहक','Billed to'),t('दुकान ग्राहक','Walk-in Customer'),...(details.note.trim()?[t('खास बात – ','Note – ')+details.note.trim()]:[])];");
+ source=once(source,"<p class=\"required-hint\">${t('* ज़रूरी जानकारी','* Required information')}</p>","<p data-walk-in-required class=\"required-hint\">${t('* ज़रूरी जानकारी','* Required information')}</p><p id=\"walk-in-hint\" class=\"field-hint\" hidden>${t('पूरा भुगतान और दुकान से सामान लेने पर नाम और मोबाइल दोनों खाली छोड़ सकते हैं। उधार या डिलीवरी के लिए दोनों भरें।','For fully paid walk-in sales, leave both name and mobile blank. For delivery or credit, enter both.')}</p>");
+ source=once(source,"<label for=\"customer-name\">${t('पूरा नाम','Full name')} <span class=\"required-mark\"","<label for=\"customer-name\">${t('पूरा नाम','Full name')} <span data-walk-in-required class=\"required-mark\"");
+ source=once(source,"<label for=\"customer-mobile\">${t('मोबाइल नंबर','Mobile number')} <span class=\"required-mark\"","<label for=\"customer-mobile\">${t('मोबाइल नंबर','Mobile number')} <span data-walk-in-required class=\"required-mark\"");
+ source=once(source,"    $('#place').hidden = !delivery();","    syncWalkInFields();\n    $('#place').hidden = !delivery();");
  source=once(source,'function canExport(){return canIssue()','function canExport(){return (!saleEnabled()||saleConfirmed())&&canIssue()');
  source=once(source,'function orderButton(){','function orderButton(){\n  if(saleEnabled())return "";');
  source=once(source,'    ${orderButton()}','    ${salePanel(info)}\n    ${orderButton()}');
@@ -178,7 +191,7 @@ export function enhanceSaleCheckout(source,once,{sample=false}={}){
  source=once(source,"legal:demo?t('केवल नमूना — खरीदारी के लिए मान्य नहीं।'","legal:saleConfirmed()&&!demo?t('दुकान में दर्ज बिक्री का विवरण। यह टैक्स इनवॉइस नहीं है।','Shop-recorded sale statement. Not a tax invoice.'):demo?t('केवल नमूना — खरीदारी के लिए मान्य नहीं।'");
  source=once(source,'<div id="price-breakdown">${priceBreakdown(b)}</div>','<div id="price-breakdown">${priceBreakdown(b)}</div><section id="sale-paper" class="payment-paper" ${b.paymentLines.length?\'\':\'hidden\'}>${b.paymentLines.map(line=>\'<p>\'+esc(line)+\'</p>\').join(\'\')}</section>');
  source=once(source,"  const info = totals();\n  $('#paper').innerHTML","  const info = totals();\n  syncSale();\n  $('#paper').innerHTML");
- source=once(source,'}\n// The mobile shortcut only moves focus.','  updateSaleUI();\n}\n// The mobile shortcut only moves focus.');
+ source=once(source,'}\n// The mobile shortcut only moves focus.','  syncWalkInFields();\n  updateSaleUI();\n}\n// The mobile shortcut only moves focus.');
  source=once(source,'async function prepareExportReference(button){','async function prepareExportReference(button){\n  if(saleEnabled()&&!saleConfirmed()){notice(t(\'पहले बिक्री और भुगतान दर्ज करें।\',\'Record the sale and payment first.\'));return false;}');
  source=once(source,'      const snapshot=JSON.stringify(list);','      const snapshot=JSON.stringify(list),salePrintKey=JSON.stringify(saleLines());');
  source=once(source,'if (!button.isConnected || !canExport() || offerFingerprint(totals())!==displayedOffer','if (!button.isConnected || salePrintKey!==JSON.stringify(saleLines()) || !canExport() || offerFingerprint(totals())!==displayedOffer');
@@ -189,6 +202,9 @@ export function enhanceSaleCheckout(source,once,{sample=false}={}){
   source=once(source,'response=await demoRegistration(payload,catalogue,rules,deliverySettings,(storeControls?.minDelivery??0)*100);','const sampleCatalogue=catalogue.map(p=>({...p,sizes:p.sizes.map((s,i)=>{const occurrence=p.sizes.slice(0,i).filter(x=>x.name===s.name).length;const v=staff.overrides(list).find(x=>x.productId===p.id&&x.brand===p.brand&&x.size===s.name&&x.occurrence===occurrence&&x.unit===p.unit);return v?{...s,mrp:v.sellingPaise/100}:s;})}));\n    response=await demoRegistration(payload,sampleCatalogue,rules,deliverySettings,(storeControls?.minDelivery??0)*100);');
   // The generated sample must not contain a destination WhatsApp link at all.
   source=once(source,"'<a class=\"plain\" target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://wa.me/'+number.slice(1)+'\">'+t('ग्राहक का WhatsApp खोलें','Open customer WhatsApp')+'</a>'","''");
+ }else{
+  source=once(source,"./staff-price-handoff.js?v=24e1","./staff-price-handoff.js?v=28c2");
+  source=once(source,"./register-client.js?v=phase12a3b","./register-client.js?v=walkin1");
  }
  return source;
 }

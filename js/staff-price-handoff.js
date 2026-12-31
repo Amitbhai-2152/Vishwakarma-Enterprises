@@ -24,7 +24,7 @@ export function createStaffHandoff(){
       if(!popup)return Promise.resolve({ok:false,code:'POPUP'});
       return exchange({action:'unlock',code});
     },
-    submit(request,overrides){if(!authorized||!popup||popup.closed)return Promise.resolve({ok:false,code:'STAFF_DENIED'});return exchange({action:'submit',request,overrides});},
+    submit(request,overrides,walkInPayment){if(!authorized||!popup||popup.closed)return Promise.resolve({ok:false,code:'STAFF_DENIED'});return exchange({action:'submit',request,overrides,...(request.version===4?{walkInPayment}:{})});},
     close
   };
 }
