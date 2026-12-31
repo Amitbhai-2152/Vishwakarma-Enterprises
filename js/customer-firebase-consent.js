@@ -1,16 +1,20 @@
 import {ORIGIN,SCOPE,WORKER,STORAGE,newRecord,validOwnerCapability,readRecord,writeRecord,canForgetAfterRevoke,request,hasFidApi,obtainFid,completeProof,PROOF_WINDOW} from './customer-firebase-core.js';
-const $=id=>document.getElementById(id),config=globalThis.veCustomerFcmConfig?.(location.origin,location.pathname);
+const config=globalThis.veCustomerFcmConfig?.(location.origin,location.pathname);
+const home=!!config&&config.ownerAcceptance===false&&['/','/index.html'].includes(location.pathname)&&document.getElementById('ve-push-settings')?.dataset.unifiedFcm==='true';
+const $=id=>document.getElementById(home?'ve-fcm-home-'+id:id);
 const SDK='https://www.gstatic.com/firebasejs/13.5.1/';
 let activePage=true,busy=false,statusState='unknown',cancelProof=null,storageReady=false,withdrawRequested=false,record=null,captchaScript=null,captchaWidget=null,cancelCaptcha=null,identityStops=[],observedFid='';
 const copy={disabled:'Firebase सूचना सेवा अभी चालू नहीं है।',off:'ऑफ़र की Firebase सूचनाएँ अभी बंद हैं।',existing:'सेटअप की स्थिति जाँचें या जारी रखें।',reserved:'डिवाइस सेटअप अधूरा है। जारी रखने के लिए चालू करें दबाएँ।',pending:'अनुमति दर्ज है। अब नीचे डिवाइस की पुष्टि करें। अभी ऑफ़र की सूचनाएँ सक्रिय नहीं हैं।',verified:'डिवाइस की पुष्टि हो गई है। आपकी Firebase ऑफ़र सूचना की सहमति दर्ज है।',proofWaiting:'पुष्टि संदेश का इंतज़ार है। यह पेज और स्क्रीन खुली रखें।',proofBlocked:'पुष्टि शुरू नहीं हो सकी। अपने आप दोबारा प्रयास नहीं होगा। स्थिति जाँचें।',proofTimeout:'पुष्टि प्राप्त नहीं हुई। स्थिति जाँचें। फिर प्रयास करने के लिए अनुमति वापस लें और अगले दिन दोबारा चालू करें।',proofCheck:'पुष्टि का परिणाम स्पष्ट नहीं है। स्थिति जाँचें; कोई संदेश दोबारा अपने आप नहीं भेजा जाएगा।',revoked:'Firebase सूचनाएँ बंद हैं। दोबारा चालू करने के लिए नई अनुमति दें।',expired:'अनुमति की अवधि समाप्त हुई। पहले सूचनाएँ बंद करें।',withdrawing:'बंद करने का अनुरोध दर्ज है। इंटरनेट मिलने पर पुष्टि पूरी करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',denied:'अनुमति नहीं मिली। खरीदारी जारी रख सकते हैं।',unavailable:'कार्रवाई पूरी नहीं हुई। स्थिति जाँचें; अपने आप फिर प्रयास नहीं होगा।',captcha:'सुरक्षा जाँच पूरी करें।',unsupported:'इस ब्राउज़र में Firebase सूचना सेटअप उपलब्ध नहीं है।'};
 copy.ownerKeyRequired='मालिक की टेस्ट कुंजी डालें।';copy.ownerKeyRejected='टेस्ट कुंजी स्वीकार नहीं हुई। सही कुंजी डालकर फिर कोशिश करें।';
-const show=s=>{$('status').textContent=copy[s]||copy.unavailable;};
+const homeCopy={captcha:'सुरक्षा जाँच...',proofWaiting:'सूचनाएँ तैयार हो रही हैं…',permission:'ब्राउज़र में अनुमति दें।'};
+const show=s=>{const node=$('status');if(node){node.textContent=home?(homeCopy[s]||''):copy[s]||copy.unavailable;}};
 const online=()=>navigator.onLine!==false;
 function read(){record=readRecord(localStorage);return record;}
 function save(r){writeRecord(localStorage,r);record=r;}
 function fromStatus(s){statusState=s.state;if(s.state==='expired'||s.state==='revoked'){invalidate();show('withdrawing');}else show({not_registered:'off',reserved:'reserved',pending_verification:record?.proofAt?'proofCheck':'pending',verified:'verified'}[s.state]||'unavailable');}
 const lock=fn=>navigator.locks.request(STORAGE,fn);
 function render(){
+ if(home)return; // Homepage marketing controller owns buttons and combined status.
  if(config?.ownerAcceptance===true){$('ownerAccess').hidden=!!record;$('ownerKey').disabled=busy;}
  const allowed=!!config&&storageReady&&window.isSecureContext&&!!navigator.locks&&('Notification' in window)&&!!navigator.serviceWorker&&('PushManager' in window);
  $('allow').disabled=!allowed||busy||!online()||record?.intent==='off'||['pending_verification','verified'].includes(statusState)||Notification.permission==='denied';
@@ -105,7 +109,7 @@ async function register(ownerCapability){
  monitor(m,instance,fid);fromStatus(result);
 }
 
-// Called only from an explicit Verify/Check click while the foreground page is visible.
+// Called only from an explicit Verify/Check or homepage Enable click while the foreground page is visible.
 const proofActive=r=>sameOn(r)&&online()&&document.visibilityState==='visible';
 async function proof(dispatch){
  let r=read();if(!r||!proofActive(r))return;
@@ -143,6 +147,17 @@ async function run(fn){
 }
 if(config&&location.origin===ORIGIN){
  try{read();localStorage.setItem(STORAGE+'-check','1');localStorage.removeItem(STORAGE+'-check');storageReady=true;show(record?.intent==='off'?'withdrawing':record?.intent==='on'?'existing':'off');}catch{show('unavailable');}
+ if(home){
+  // The homepage click authorizes the same registration and one-time device proof.
+  // No launch on page entry, no second browser permission, no automatic proof retries.
+  window.veCustomerFcmEnroll=async()=>{
+   if(!activePage||!storageReady||!window.isSecureContext||!navigator.locks||!navigator.serviceWorker||!('PushManager' in window)||!online()||busy||document.visibilityState!=='visible'||Notification.permission!=='granted'||record?.intent==='off')return 'incomplete';
+   statusState='unknown';
+   await run(async()=>{await register(undefined);const r=read();if(statusState==='pending_verification'&&r&&proofActive(r)){if(r.proofAt===0)await proof(true);else await proof(false);}});
+   show('off');
+   return statusState==='verified'&&read()?.intent==='on'&&Notification.permission==='granted'?'verified':'incomplete';
+  };
+ }else{
  $('allow').addEventListener('click',async()=>{
   if(!activePage||!storageReady||!window.isSecureContext||!navigator.locks||!('Notification' in window)||busy||!online()||record?.intent==='off')return;
   const ownerCapability=config.ownerAcceptance===true&&!record?$('ownerKey').value.trim():undefined;
@@ -158,18 +173,10 @@ if(config&&location.origin===ORIGIN){
  });
  $('verify').addEventListener('click',()=>run(()=>proof(true)));
  $('check').addEventListener('click',()=>run(async()=>{const r=read();if(!r)return;if(r.intent==='off'||Notification.permission!=='granted'){await withdraw();return;}if(r.proofAt&&document.visibilityState==='visible'){await proof(false);return;}fromStatus(await call('status',r));}));
+ }
  addEventListener('online',()=>{render();try{if(read()?.intent==='off'&&!busy)run(withdraw);}catch{}});addEventListener('offline',()=>{cancelProof?.();render();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')cancelProof?.();else if(!busy&&record?.proofAt&&statusState==='pending_verification')show('proofCheck');render();});addEventListener('storage',e=>{if(e.key===STORAGE)try{if(read()?.intent==='off')scheduleWithdrawal();render();}catch{}});
  addEventListener('pagehide',()=>{activePage=false;cancelCaptcha?.();cancelProof?.();stopListeners();});
  addEventListener('pageshow',()=>{activePage=true;try{read();render();}catch{show('unavailable');}});
 }else show('disabled');
 render();
-// One-use handoff from the explicit unified homepage click; never auto-enroll a normal page visit.
-if(config&&config.ownerAcceptance!==true&&location.origin===ORIGIN&&storageReady){
- let marker=null;try{const raw=sessionStorage.getItem('ve-fcm-home-consent-v1');sessionStorage.removeItem('ve-fcm-home-consent-v1');if(raw)marker=JSON.parse(raw);}catch{}
- const now=Date.now();
- if(marker&&Object.keys(marker).length===2&&Number.isSafeInteger(marker.at)&&marker.at>0&&now>=marker.at&&now-marker.at<=60000&&['ready','incomplete'].includes(marker.oneSignal)&&!record&&activePage&&document.visibilityState==='visible'&&window.isSecureContext&&navigator.locks&&navigator.serviceWorker&&'PushManager' in window&&online()&&window.Notification?.permission==='granted'){
-  if(marker.oneSignal==='incomplete'&&$('providerStatus')){$('providerStatus').hidden=false;}
-  run(()=>register(undefined));
- }
-}

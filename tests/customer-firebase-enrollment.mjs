@@ -127,13 +127,16 @@ handlers['withdraw:click']();for(let i=0;i<20&&c.readRecord(ls);i++)await new Pr
 assert.equal(c.readRecord(ls),null);assert.equal(backend,'revoked');assert.equal(providerUnregister,1);assert.equal(e.verify.disabled,true);assert.equal(challengeCount,1);
 console.log('PASS: proof events and actual consent controller with mocked SDK, no repeat dispatch, foreground checks, capability-only acknowledgement, verified-but-ineligible, and withdrawal. No network.');
 
- // Test public entry from the explicit homepage consent, with no actual notification or network call.
-const sessionMap=new Map([['ve-fcm-home-consent-v1',JSON.stringify({at:Date.now(),oneSignal:'ready'})]]);
-const ss={getItem:k=>sessionMap.get(k)??null,setItem:(k,v)=>sessionMap.set(k,v),removeItem:k=>sessionMap.delete(k)};
-trace=[];backend='not_registered';notification.permission='granted';
-const makePublicContext=()=>vm.createContext({...c,request:fakeRequest,document,window,Notification:notification,localStorage:ls,sessionStorage:ss,location:{origin:c.ORIGIN,pathname:path},navigator:{onLine:true,locks:{request:async(k,fn)=>fn()},serviceWorker:{register:async()=>rreg,getRegistration:async()=>rreg}},veCustomerFcmConfig:()=>({vapidKey:'mock',turnstileSiteKey:'mock',ownerAcceptance:false}),fakeMessaging,addEventListener:(name,fn)=>{globalHandlers[name]=fn;},setTimeout,clearTimeout,queueMicrotask,Date,fetch:noFetch});
-vm.runInContext(controller,makePublicContext());for(let i=0;i<30&&backend!=='pending_verification';i++)await new Promise(r=>setTimeout(r,0));
-assert.deepEqual(trace,['status','begin','register']);assert.equal(sessionMap.size,0);assert.equal(backend,'pending_verification');assert.equal(challengeCount,1);assert.equal(e.verify.hidden,false);
-handlers['withdraw:click']();for(let i=0;i<25&&c.readRecord(ls);i++)await new Promise(r=>setTimeout(r,0));assert.equal(c.readRecord(ls),null);
-trace=[];backend='not_registered';sessionMap.set('ve-fcm-home-consent-v1',JSON.stringify({at:Date.now()-120000,oneSignal:'ready'}));vm.runInContext(controller,makePublicContext());assert.deepEqual(trace,[]);assert.equal(sessionMap.size,0);assert.equal(c.readRecord(ls),null);
-console.log('PASS: explicit joint consent one-use expiry, no automatic proof, no enrollment on a normal page visit.');
+// Explicit homepage Enable performs both registration and exactly one proof, without native permission or page navigation.
+trace=[];backend='not_registered';notification.permission='default';
+const homeNodes={'ve-push-settings':{dataset:{unifiedFcm:'true'}},'ve-fcm-home-status':e.status,'ve-fcm-home-challenge':e.challenge};
+const homeDocument={...document,getElementById:id=>homeNodes[id]};
+const publicContext=vm.createContext({...c,request:fakeRequest,document:homeDocument,window,Notification:notification,localStorage:ls,location:{origin:c.ORIGIN,pathname:'/'},navigator:{onLine:true,locks:{request:async(k,fn)=>fn()},serviceWorker:{register:async()=>rreg,getRegistration:async()=>rreg}},veCustomerFcmConfig:()=>({vapidKey:'mock',turnstileSiteKey:'mock',ownerAcceptance:false}),fakeMessaging,addEventListener:(name,fn)=>{globalHandlers[name]=fn;},setTimeout,clearTimeout,queueMicrotask,Date,fetch:noFetch});
+vm.runInContext(controller,publicContext);
+assert.deepEqual(trace,[]);assert.equal(c.readRecord(ls),null);
+assert.equal(await window.veCustomerFcmEnroll(),'incomplete');assert.equal(notification.permission,'default');assert.deepEqual(trace,[]);
+notification.permission='granted';
+assert.equal(await window.veCustomerFcmEnroll(),'verified');
+assert.deepEqual(trace,['status','begin','register','status','challenge','verify']);assert.equal(challengeCount,2);
+trace=[];assert.equal(await window.veCustomerFcmEnroll(),'verified');assert.deepEqual(trace,['status']);assert.equal(challengeCount,2);
+console.log('PASS: inline enrollment from explicit homepage consent, one proof only, no automatic enrollment or native prompt.');
