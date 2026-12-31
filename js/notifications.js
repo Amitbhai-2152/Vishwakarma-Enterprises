@@ -41,7 +41,8 @@
   const online=()=>navigator.onLine!==false;
   let SDK=null, starting=false, attempted=false, busy=false, state='', consent=false, broken=false;
   const separateMarketing=config.appId==='25d16bf7-106c-49c4-a728-ea011b943504';
-  let marketingReady=false;
+  let marketingReady=false,marketingWaiter=null;
+  const subscriptionChanged=()=>{marketingWaiter?.();render();};
   const deviceActive=()=>!!(window.Notification?.permission==='granted' && SDK?.Notifications?.permission && SDK?.User?.PushSubscription?.optedIn && SDK?.User?.PushSubscription?.token && SDK?.User?.PushSubscription?.id && !SDK.User.PushSubscription.id.startsWith('local-'));
   const active=()=>deviceActive()&&(!separateMarketing||marketingReady);
   const permission=()=>window.Notification?.permission;
@@ -96,6 +97,9 @@
   async function enable(){
     if(starting || busy || firebasePending || broken || !online() || !supported() || environment()!==env || (active()&&(!unified||firebaseResult==='verified')) || permission()==='denied')return;
     interacted=true;rememberPrompt();
+    // Footer and initial invitation use the same visible card and user gesture.
+    // Keep proof progress/security checks on-screen even when launched from below the fold.
+    if(unified){popup=true;render();}
     if(permission()!=='granted'){
       busy=true;state='permission';render();
       try{
@@ -148,8 +152,8 @@
         if(expired || environment()!==env || permission()!=='granted'){fail();return;}
         if(!sdk.Notifications.isPushSupported()){clearTimeout(timer);starting=false;state='unsupported';broken=true;render();return;}
         SDK=sdk;clearTimeout(timer);starting=false;
-        sdk.User.PushSubscription.addEventListener('change',render);
-        sdk.Notifications.addEventListener('permissionChange',render);
+        sdk.User.PushSubscription.addEventListener('change',subscriptionChanged);
+        sdk.Notifications.addEventListener('permissionChange',subscriptionChanged);
         render();
         if(!enableRequested || !active())await change(enableRequested);
       }catch{fail();}
@@ -164,7 +168,7 @@
     if(!SDK || busy || broken || !online() || environment()!==env)return;
     if(enable && (active() || permission()!=='granted'))return;
     busy=true;state='';render();
-    let timer, expired=false;
+    let timer, expired=false,cancelDeviceWait=null;
     try{
       const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('timeout'));},15000);});
       const action=async()=>{
@@ -180,7 +184,20 @@
         }
         // Explicit Cloudflare marketing enable also reaffirms cached opt-in with the SDK.
         if(!subscription.optedIn||separateMarketing)await subscription.optIn();
-        if(separateMarketing&&deviceActive()){await SDK.User.addTag('ve_marketing','1');const tags=await SDK.User.getTags();marketingReady=tags?.ve_marketing==='1';if(!marketingReady)throw Error('Marketing preference not confirmed');}
+        if(separateMarketing){
+          if(expired||environment()!==env||permission()!=='granted')throw Error('Subscription authorization changed');
+          // Subscription ID/token can arrive after optIn resolves. Do not leave the
+          // explicit enrollment incomplete just because the provider event is late.
+          if(!deviceActive())await new Promise((resolve,reject)=>{
+            const finish=ok=>{marketingWaiter=null;cancelDeviceWait=null;ok?resolve():reject(Error('Subscription not confirmed'));};
+            cancelDeviceWait=()=>finish(false);
+            marketingWaiter=()=>{if(deviceActive())finish(true);};marketingWaiter();
+          });
+          if(expired||environment()!==env||permission()!=='granted'||!deviceActive())throw Error('Subscription not confirmed');
+          await SDK.User.addTag('ve_marketing','1');const tags=await SDK.User.getTags();
+          if(expired||environment()!==env||permission()!=='granted'||!deviceActive())throw Error('Subscription not confirmed');
+          marketingReady=tags?.ve_marketing==='1';if(!marketingReady)throw Error('Marketing preference not confirmed');
+        }
       };
       await Promise.race([action(),deadline]);
       if(!enable && SDK.User.PushSubscription.optedIn===false){
@@ -189,7 +206,7 @@
       }else if(!enable){throw Error('Unsubscribe not confirmed');}
       else {state=active()?'active':'retry';}
     }catch(e){if(enable && e?.message!=='timeout'){state='retry';}else{broken=true;}}
-    finally{clearTimeout(timer);busy=false;render();}
+    finally{clearTimeout(timer);cancelDeviceWait?.();busy=false;render();}
   }
   ui.dismiss.addEventListener('click',dismissPopup);
   ui.allow.addEventListener('click',enable);
