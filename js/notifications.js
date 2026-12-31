@@ -129,8 +129,8 @@
       if(expired || environment()!==env)return;
       if(permission()!=='granted'){fail();return;}
       try{
-        sdk.setConsentRequired(true);
-        sdk.setConsentGiven(true);consent=true;
+        // SDK v16 may attempt delayed initialization when consent is granted before init.
+        await sdk.setConsentRequired(true);
         const scope=root.pathname+'push/onesignal/';
         await sdk.init({
           appId:config.appId,
@@ -143,7 +143,9 @@
           persistNotification:false,
           promptOptions:{slidedown:{prompts:[{type:'push',autoPrompt:false}]}}
         });
-        if(expired || environment()!==env)return;
+        if(expired || environment()!==env || permission()!=='granted'){fail();return;}
+        await sdk.setConsentGiven(true);consent=true;
+        if(expired || environment()!==env || permission()!=='granted'){fail();return;}
         if(!sdk.Notifications.isPushSupported()){clearTimeout(timer);starting=false;state='unsupported';broken=true;render();return;}
         SDK=sdk;clearTimeout(timer);starting=false;
         sdk.User.PushSubscription.addEventListener('change',render);
@@ -164,9 +166,10 @@
     busy=true;state='';render();
     let timer, expired=false;
     try{
-      if(enable && !consent){SDK.setConsentGiven(true);consent=true;}
       const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{expired=true;reject(Error('timeout'));},15000);});
       const action=async()=>{
+        if(enable && !consent){await SDK.setConsentGiven(true);consent=true;}
+        if(expired || environment()!==env || permission()!=='granted')throw Error('Subscription authorization changed');
         const subscription=SDK.User.PushSubscription;
         if(!enable){if(separateMarketing){await SDK.User.removeTag('ve_marketing');marketingReady=false;}await subscription.optOut();return;}
         // Already-granted browser permission and optIn alone do not create a push token.
@@ -175,13 +178,14 @@
           const registered=await SDK.Notifications.requestPermission();
           if(!registered || expired || environment()!==env || permission()!=='granted')throw Error('Registration not confirmed');
         }
-        if(!subscription.optedIn)await subscription.optIn();
+        // Explicit Cloudflare marketing enable also reaffirms cached opt-in with the SDK.
+        if(!subscription.optedIn||separateMarketing)await subscription.optIn();
         if(separateMarketing&&deviceActive()){await SDK.User.addTag('ve_marketing','1');const tags=await SDK.User.getTags();marketingReady=tags?.ve_marketing==='1';if(!marketingReady)throw Error('Marketing preference not confirmed');}
       };
       await Promise.race([action(),deadline]);
       if(!enable && SDK.User.PushSubscription.optedIn===false){
         // Stop SDK data collection after opting out. Existing provider records are not deleted.
-        SDK.setConsentGiven(false);consent=false;state='stopped';
+        await SDK.setConsentGiven(false);consent=false;state='stopped';
       }else if(!enable){throw Error('Unsubscribe not confirmed');}
       else {state=active()?'active':'retry';}
     }catch(e){if(enable && e?.message!=='timeout'){state='retry';}else{broken=true;}}
