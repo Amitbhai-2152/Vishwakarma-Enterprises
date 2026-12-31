@@ -27,3 +27,21 @@
 .ve-push-settings[data-unified-fcm="true"][data-popup="true"] h2::before{content:"🔔";margin-right:7px}
 .ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-actions button[data-push=allow]{flex:1.5;background:#a42124;border-color:#a42124}
 .ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-actions button[data-push=dismiss]{flex:1}
+
+/* Compact in-place invitation, progress and success. Only generated live marketing UI. */
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"]{padding:20px;text-align:center;border-radius:22px;border:1px solid #eadcc8;box-shadow:0 16px 48px #33251538;background:linear-gradient(150deg,#fffdf7,#fff);animation:ve-offer-in .3s cubic-bezier(.2,.8,.2,1) both}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] h2{font-size:1.17rem;line-height:1.45;color:#2b261d}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] h2::before{content:"🔔";display:grid;place-items:center;width:48px;height:48px;margin:0 auto 12px;background:#fff0cf;border-radius:50%;font-size:24px;animation:ve-bell-in .55s ease both}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] [data-push=desc]{color:#625b50;font-size:.91rem}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-disclosure{display:none}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-actions{flex-direction:column;gap:5px;margin-top:15px}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-actions button[data-push=allow]{background:#176a44;border:0;color:white;min-height:46px;box-shadow:0 4px 12px #176a4429;transition:transform .18s,background .18s}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-actions button[data-push=allow]:active{transform:scale(.98)}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-actions button[data-push=dismiss]{border:0;background:transparent;color:#6b6257;min-height:40px}
+.ve-push-settings[data-unified-fcm="true"] #ve-fcm-home-status:empty{display:none}
+.ve-push-settings[data-unified-fcm="true"] #ve-fcm-home-challenge{max-width:100%;overflow:auto;margin:8px auto}
+.ve-push-settings[data-unified-fcm="true"][data-success="true"] [data-push=status]{color:#176a44;font-weight:750}
+.ve-push-settings[data-unified-fcm="true"][data-success="true"][data-popup="true"] h2::before{content:"✓";color:#176a44;background:#e0f4e9;animation:ve-bell-in .35s ease both}
+@keyframes ve-offer-in{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes ve-bell-in{from{transform:scale(.75);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.ve-push-settings[data-unified-fcm="true"][data-popup="true"],.ve-push-settings[data-unified-fcm="true"][data-popup="true"] h2::before{animation:none}}
