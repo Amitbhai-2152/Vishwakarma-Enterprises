@@ -248,7 +248,7 @@ assert.equal(rows.length,beforeStaff);
 props.set('STAFF_PRICE_PROD_REGISTER_ENABLED','true');
 bookName='Vishwakarma Enterprises – Estimate Register (TEST)';assert.equal(post(prodEnvelope()).code,'STAFF_DENIED');bookName='Vishwakarma Enterprises – Estimate Register';
 props.set('STAFF_PRICE_TEST_ENABLED','true');assert.equal(post(prodEnvelope()).code,'STAFF_DENIED');props.delete('STAFF_PRICE_TEST_ENABLED');
-const probe=post(prodEnvelope({actor:'Amitbhai-2152'},now,productionEpoch,'staff-price-prod-probe'));assert.deepEqual(probe,{ok:true,service:'staff-price-prod',version:1});assert.equal(rows.length,beforeStaff);
+const probe=post(prodEnvelope({actor:'Amitbhai-2152'},now,productionEpoch,'staff-price-prod-probe'));assert.deepEqual(probe,{ok:true,service:'staff-price-prod',version:1,walkInAvailable:true});assert.equal(rows.length,beforeStaff);
 assert.equal(post(staffRequest).code,'PRICE_CHANGED','unsigned price rejected');
 assert.equal(post({...prodEnvelope(),signature:'0'.repeat(64)}).code,'STAFF_DENIED');
 assert.equal(post(prodEnvelope(staffBody,now-120001)).code,'STAFF_DENIED');
