@@ -30,6 +30,17 @@ function staffPriceExact(value,keys){
   return value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(value,k));
 }
 function staffPriceTokenText(e){return 'STAFF_PRICE_PROD_V1\n'+e.bridge+'\n'+e.epoch+'\n'+e.issuedAt+'\n'+e.nonce+'\n'+e.payload;}
+// Full payment declaration is signed with the anonymous estimate.
+function staffWalkInPayment(p,total){
+  if(!staffPriceExact(p,['mode','allocations','note'])||p.mode!=='full'||!boundedText(p.note,180)||/[\x00-\x1f\x7f]/.test(p.note)||!Array.isArray(p.allocations)||p.allocations.length<1||p.allocations.length>3||!Number.isSafeInteger(total)||total<=0)throw registerError('BAD_CONTACT');
+  const methods=['CASH','UPI','BANK'],seen=new Set();let paid=0;
+  const allocations=p.allocations.map(a=>{
+    if(!staffPriceExact(a,['method','amount'])||!methods.includes(a.method)||seen.has(a.method)||!Number.isSafeInteger(a.amount)||a.amount<=0)throw registerError('BAD_CONTACT');
+    seen.add(a.method);paid+=a.amount;return {method:a.method,amount:a.amount};
+  }).sort((a,b)=>methods.indexOf(a.method)-methods.indexOf(b.method));
+  if(!Number.isSafeInteger(paid)||paid!==total)throw registerError('BAD_CONTACT');
+  return {mode:'full',allocations,note:p.note.trim()};
+}
 function staffPriceAuthorize(e,now){
   const c=staffPriceConfig();
   if(!staffPriceExact(e,['bridge','epoch','issuedAt','nonce','payload','signature'])||!['staff-price-prod','staff-price-prod-probe'].includes(e.bridge)||
@@ -40,9 +51,11 @@ function staffPriceAuthorize(e,now){
   if(!rstEqual(e.signature,expected))throw registerError('STAFF_DENIED');
   let body;try{body=JSON.parse(e.payload);}catch{throw registerError('BAD_REQUEST');}
   if(e.bridge==='staff-price-prod-probe'){if(!staffPriceExact(body,['actor'])||body.actor!=='Amitbhai-2152')throw registerError('STAFF_DENIED');return {probe:true};}
-  if(!staffPriceExact(body,['actor','request','overrides'])||body.actor!=='Amitbhai-2152'||!Array.isArray(body.overrides)||
+  const walkIn=body?.request?.version===4;
+  if(!staffPriceExact(body,['actor','request','overrides',...(walkIn?['walkInPayment']:[])])||body.actor!=='Amitbhai-2152'||!Array.isArray(body.overrides)||
      body.overrides.length>REG_LIMITS.items)throw registerError('BAD_REQUEST');
-  const request=cleanRegistration(body.request),seen=new Set();
+  const request=cleanRegistration(body.request,{walkIn}),seen=new Set();
+  const walkInPayment=walkIn?staffWalkInPayment(body.walkInPayment,request.estimate.netItemsPaise):null;
   // Known TEST fixtures cannot be submitted to this production path.
   if(request.estimate.items.some(i=>i.productId.startsWith('DEMO-'))||/^TEST STAFF$/i.test(request.contact.name)||request.contact.mobile==='9000000000'||request.deliveryLocation?.pin==='123456'||['काल्पनिक गाँव','Fictional TEST village'].includes(request.deliveryLocation?.village))throw registerError('BAD_REQUEST');
   const identity=r=>JSON.stringify([r.productId,r.brand,r.size,r.occurrence,r.unit]);
@@ -58,7 +71,7 @@ function staffPriceAuthorize(e,now){
   });
   // Stable item order for exact retries even if the signer reorders overrides.
   overrides.sort((a,b)=>identity(a).localeCompare(identity(b)));
-  return {actor:body.actor,request,overrides};
+  return {actor:body.actor,request,overrides,...(walkIn?{walkInPayment}:{})};
 }
 function staffPriceVerify(auth,products,rules,now,delivery,globalMin){
   const request=auth.request,identity=r=>JSON.stringify([r.productId,r.brand,r.size,r.occurrence,r.unit]);

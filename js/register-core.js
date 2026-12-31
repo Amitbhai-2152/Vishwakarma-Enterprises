@@ -10,8 +10,8 @@ const plainObject=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const boundedText=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v);
 const isPaise=v=>v===null||Number.isSafeInteger(v)&&v>=0;
 const dateISO=v=>typeof v==='string'&&v.length<=30&&Number.isFinite(Date.parse(v));
-export function cleanRegistration(payload) {
-  if(!plainObject(payload)||![REGISTER_VERSION,2,3].includes(payload.version)||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
+export function cleanRegistration(payload,{walkIn=false}={}) {
+  if(!plainObject(payload)||!([REGISTER_VERSION,2,3].includes(payload.version)||walkIn===true&&payload.version===4)||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
   const e=payload.estimate,c=payload.contact;
   if(!plainObject(e)||e.schemaVersion!==2||typeof e.reference!=='string'||!/^VE-[0-9A-HJKMNP-TV-Z]{8}$/.test(e.reference)||
       !dateISO(e.createdAt)||!Array.isArray(e.items)||!e.items.length||e.items.length>REG_LIMITS.items||
@@ -22,7 +22,10 @@ export function cleanRegistration(payload) {
   if(payload.version===2&&(e.delivery.method!=='pickup'||!c.address.trim()))throw registerError('BAD_REQUEST');
   if(payload.version===3&&(e.delivery.method!=='delivery'||!validDeliveryLocation(payload.deliveryLocation)||c.address!==formattedDeliveryLocation(payload.deliveryLocation)||!isPaise(e.delivery.feePaise)))throw registerError('BAD_REQUEST');
   const contact={name:c.name.trim(),mobile:normalizeMobile(c.mobile),address:e.delivery.method==='delivery'||payload.version===2?c.address.trim():'',note:c.note.trim(),method:e.delivery.method};
-  if(contactIssues(contact).length)throw registerError('BAD_CONTACT');
+  if(payload.version===4){
+    if(walkIn!==true||e.delivery.method!=='pickup'||e.delivery.feePaise!==0||c.name!==''||c.mobile!==''||c.address!==''||payload.deliveryLocation!==undefined)throw registerError('BAD_CONTACT');
+    contact.mobile='';
+  }else if(contactIssues(contact).length)throw registerError('BAD_CONTACT');
   const keys=new Set();
   const items=e.items.map(r=>{
     if(!plainObject(r)||!boundedText(r.productId,80)||!r.productId||!boundedText(r.brand,120)||!boundedText(r.size,120)||
@@ -92,9 +95,9 @@ export function registerDecision(rows,request,keyHash,payloadHash,now,highWater=
   const fiveMinutes=now-300000;
   const burst=rows.filter(r=>Date.parse(r[3])>fiveMinutes);
   const samePhone=r=>String(r[6]).replace(/^'/,'')===matchPhone;
-  if(burst.filter(samePhone).length>=REG_LIMITS.perPhoneFiveMinutes||
+  if((request.version!==4&&(burst.filter(samePhone).length>=REG_LIMITS.perPhoneFiveMinutes||
      recent.length>=REG_LIMITS.perPhoneHour||
-     today.filter(samePhone).length>=REG_LIMITS.perPhoneDay||
+     today.filter(samePhone).length>=REG_LIMITS.perPhoneDay))||
      burst.length>=REG_LIMITS.globalFiveMinutes||
      today.length>=REG_LIMITS.perDay)throw registerError('RATE_LIMIT');
   if(!Number.isSafeInteger(highWater)||highWater<0)throw registerError('REGISTER_UNAVAILABLE');
@@ -110,11 +113,11 @@ export function makeRegisterRow(request,sequence,keyHash,payloadHash,now){
   const e=request.estimate,c=request.contact;
   const rupees=n=>n===null?'':n/100;
   const final=e.delivery.feePaise!==null&&!e.unpricedItems?rupees(e.netItemsPaise+e.delivery.feePaise):'Pending confirmation';
-  return [privateNumber(sequence),sequence,e.reference,new Date(now),new Date(e.createdAt),safeCell(c.name),safeCell(c.mobile),
+  return [privateNumber(sequence),sequence,e.reference,new Date(now),new Date(e.createdAt),safeCell(request.version===4?'Walk-in Customer':c.name),safeCell(c.mobile),
     c.method,safeCell(c.address),safeCell(c.note),rupees(e.knownSubtotalPaise),e.unpricedItems,rupees(e.discountPaise),rupees(e.netItemsPaise),
     e.delivery.feePaise===null?'Pending confirmation':rupees(e.delivery.feePaise),final,e.offer?.code||e.offer?.id||'','UNCONFIRMED',
     JSON.stringify(request.displayItems||e.items),keyHash,payloadHash];
 }
 export function publicAck(request){
-  return {ok:true,version:REGISTER_VERSION,status:'registered',reference:request.estimate.reference,requestId:request.requestId,...(request.version===2?{pickupAddressSaved:true}:request.version===3?{deliveryPricingSaved:true}:{})};
+  return {ok:true,version:REGISTER_VERSION,status:'registered',reference:request.estimate.reference,requestId:request.requestId,...(request.version===2?{pickupAddressSaved:true}:request.version===3?{deliveryPricingSaved:true}:request.version===4?{walkInSaved:true}:{})};
 }

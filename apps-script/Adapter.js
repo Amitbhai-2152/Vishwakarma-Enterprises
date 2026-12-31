@@ -98,7 +98,7 @@ function doPost(event){
     let body;try{body=JSON.parse(raw);}catch{throw registerError('BAD_REQUEST');}
     if(body?.bridge==='restrictions')return rstBridge(body);
     const staff=['staff-price-prod','staff-price-prod-probe'].includes(body?.bridge)?staffPriceAuthorize(body,Date.now()):null;
-    if(staff?.probe){registerSheet();return result({ok:true,service:'staff-price-prod',version:1});}
+    if(staff?.probe){registerSheet();return result({ok:true,service:'staff-price-prod',version:1,walkInAvailable:true});}
     const request=staff?staff.request:cleanRegistration(body);
     const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(staff?{source:'STAFF_PRODUCTION',...staff}:request));
     const verify=(published,deliverySettings,now)=>staff?
