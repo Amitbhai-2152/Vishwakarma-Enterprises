@@ -18,7 +18,9 @@ assert(home.includes('src="js/notifications.js?v=phase17c1"'));
 for(const path of ['products.html','product.html','cart.html','track.html','complaint.html','privacy.html','terms.html','delivery.html','returns.html','offline.html'])assert(!read(path).includes('js/notifications.js'));
 assert(!read('service-worker.js').includes('OneSignal'));
 assert.equal(read('push/onesignal/OneSignalSDKWorker.js').trim().split('\n').at(-1),'importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");');
-assert(!/\b(?:sessionStorage|indexedDB|fetch)\b/.test(original));assert(original.includes("'ve-push-prompt:'+root.pathname"));assert(home.includes('href="privacy.html#section-8"'));assert(!home.includes('data-push="provider"'));
+// Only the explicit, non-identifying one-use consent marker is allowed in session storage.
+const handoff="sessionStorage.setItem(FCM_HANDOFF,JSON.stringify({at:Date.now(),oneSignal:active()?'ready':'incomplete'}));";
+assert.equal(original.split(handoff).length,2);assert(!/\b(?:sessionStorage|indexedDB|fetch)\b/.test(original.replace(handoff,'')));assert(original.includes("'ve-push-prompt:'+root.pathname"));assert(home.includes('href="privacy.html#section-8"'));assert(!home.includes('data-push="provider"'));
 assert(!/\b(?:addEmail|addSms|login|trackEvent|sendOutcome)\s*\(/.test(original));
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
 function simulate({code=original,root='https://amitbhai-2152.github.io/Vishwakarma-Enterprises/',page='',secure=true,online=true,supported=true,lang='hi',denied=false,granted=false,permissionResult='granted',providerSupport=true,initFail=false,optOutFail=false,optInFail=false,registrationFail=false,alreadyOptedIn=false,existingToken=false,delayedId=false,existing=false,storage=new Map(),storageFail=false,overlay=false}={}){

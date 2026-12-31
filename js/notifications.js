@@ -24,6 +24,11 @@
      !validId(config.appId) || config.appId.toLowerCase()===SETTINGS[env==='production'?'test':'production'].appId.toLowerCase())return;
   const section=document.getElementById('ve-push-settings');
   if(!section)return;
+  // Unified marketing is generated only for the approved live Firebase storefront. Order pages never run this controller.
+  const unified=section.dataset.unifiedFcm==='true'&&location.origin==='https://vishwakarma-enterprises.navodaya2152.workers.dev'&&env==='production'&&config.appId==='25d16bf7-106c-49c4-a728-ea011b943504';
+  const FCM_RECORD='ve-customer-fid-consent-v1',FCM_HANDOFF='ve-fcm-home-consent-v1';
+  const hasFcmRecord=()=>{try{return localStorage.getItem(FCM_RECORD)!==null;}catch{return true;}};
+  let joinRequested=false;
   const keys=['title','desc','policy','allow','stop','dismiss','status','test'];
   const ui=Object.fromEntries(keys.map(key=>[key,section.querySelector('[data-push="'+key+'"]')]));
   if(Object.values(ui).some(x=>!x))return;
@@ -31,7 +36,7 @@
     hi:{title:'ऑफ़र की सूचना पाएँ',desc:'नए ऑफ़र और सामान की खबरें।',policy:'गोपनीयता नीति',dismiss:'अभी नहीं',allow:'सूचनाएँ चालू करें',stop:'सूचनाएँ बंद करें',test:'केवल परीक्षण — असली ग्राहकों को संदेश नहीं।',loading:'चालू हो रहा है…',ready:'',dismissed:'अनुमति नहीं मिली। जब चाहें सूचनाएँ चालू करें।',permission:'ब्राउज़र में अनुमति दें या रद्द करें।',retry:'सूचनाएँ चालू करने के लिए फिर दबाएँ।',active:'इस ब्राउज़र पर सूचनाएँ चालू हैं।',inactive:'',stopped:'इस ब्राउज़र पर सूचनाएँ बंद हैं।',blocked:'ब्राउज़र में इस साइट की सूचनाएँ बंद हैं। साइट की सेटिंग में सूचनाएँ Allow करें, फिर यहाँ लौटें।',unsupported:'इस ब्राउज़र में वेब सूचनाएँ उपलब्ध नहीं हैं।',offline:'इंटरनेट से जुड़कर फिर कोशिश करें।',saving:'सेटिंग बदल रहे हैं…',error:'सेवा पूरी नहीं हुई। फिर कोशिश करने के लिए पेज दोबारा खोलें; सूचनाएँ रोकने के लिए ब्राउज़र सेटिंग का उपयोग करें।'},
     en:{title:'Get shop updates',desc:'New offers and products.',policy:'Privacy policy',dismiss:'Not now',allow:'Enable notifications',stop:'Turn off notifications',test:'TEST only — no real customer messages.',loading:'Enabling…',ready:'',dismissed:'Permission was dismissed. Enable notifications whenever you want.',permission:'Allow or dismiss the browser permission request.',retry:'Tap enable again to complete notification setup.',active:'Notifications are enabled on this browser.',inactive:'',stopped:'Notifications are turned off on this browser.',blocked:'Notifications are blocked. In your browser site settings, allow notifications for this site, then return here.',unsupported:'Web notifications are not available in this browser.',offline:'Connect to the internet and try again.',saving:'Updating preferences…',error:'Could not complete the change. Reopen this page to retry; use browser settings to stop notifications.'}
   };
-  const text=()=>copy[document.documentElement.lang==='en'?'en':'hi'];
+  const text=()=>{const en=document.documentElement.lang==='en',c=copy[en?'en':'hi'];return unified?{...c,title:en?'Be first to know new offers!':'नए ऑफ़र सबसे पहले पाएँ!',desc:en?'Enable shop notifications.':'दुकान की सूचनाएँ चालू करें।',policy:en?'OneSignal & Firebase · Privacy':'OneSignal व Firebase · गोपनीयता',allow:en?'Enable':'चालू करें',stop:en?'Turn off OneSignal':'OneSignal बंद करें',active:en?'OneSignal is enabled. Check Firebase in notification settings.':'OneSignal चालू है। Firebase की स्थिति सूचना सेटिंग में देखें।'}:c;};
   const supported=()=>!!(typeof window.Notification?.requestPermission==='function' && window.PushManager && navigator.serviceWorker);
   const online=()=>navigator.onLine!==false;
   let SDK=null, starting=false, attempted=false, busy=false, state='', consent=false, broken=false;
@@ -41,12 +46,12 @@
   const active=()=>deviceActive()&&(!separateMarketing||marketingReady);
   const permission=()=>window.Notification?.permission;
   let popup=false, interacted=false;
-  const promptKey='ve-push-prompt:'+root.pathname;
+  const promptKey=unified?'ve-unified-offer-prompt-v1:'+root.pathname:'ve-push-prompt:'+root.pathname;
   const promptCooldown=7*24*60*60*1000;
   // Only a local display timestamp; no identity or subscription data.
   function rememberPrompt(){try{window.localStorage.setItem(promptKey,String(Date.now()));return true;}catch{return false;}}
   function maybeShowPopup(attempt=0){
-    if(interacted || environment()!==env || !supported() || !online() || permission()!=='default')return;
+    if(interacted || environment()!==env || !supported() || !online() || (unified?(permission()==='denied'||hasFcmRecord()):permission()!=='default'))return;
     if(document.hidden || document.getElementById('ve-intro-overlay')?.hidden===false || document.getElementById('ve-release-notice')?.hidden===false){
       if(attempt<3)setTimeout(()=>maybeShowPopup(attempt+1),4000);
       return;
@@ -60,15 +65,15 @@
     if(environment()!==env){section.hidden=true;return;}
     const c=text();
     section.hidden=false;
-    if(active() || permission()==='denied' || state==='dismissed')popup=false;
+    if((active()&&(!unified||hasFcmRecord())) || permission()==='denied' || state==='dismissed')popup=false;
     section.dataset.popup=String(popup);
     ui.dismiss.hidden=!popup;
     ui.dismiss.disabled=busy || starting;
     for(const key of ['title','desc','policy','allow','stop','dismiss','test'])ui[key].textContent=c[key];
     ui.test.hidden=env!=='test';
-    ui.allow.hidden=active();
+    ui.allow.hidden=active()&&(!unified||hasFcmRecord());
     // A previously opted-in visitor can stop without having to enable or connect again.
-    ui.stop.hidden=permission()!=='granted' || state==='stopped';
+    ui.stop.hidden=(unified&&popup)||permission()!=='granted' || state==='stopped';
     ui.allow.disabled=starting || busy || broken || !online() || !supported() || permission()==='denied';
     ui.stop.disabled=starting || busy || broken || !online() || !supported();
     const key=!supported()?'unsupported':!online()?'offline':starting?'loading':busy?(state==='permission'?'permission':'saving'):
@@ -76,8 +81,16 @@
       active()?'active':state || (permission()==='granted'?'ready':'inactive');
     ui.status.textContent=c[key]||'';
   }
+  // Only an explicit click can authorize both promotional subscriptions. Store no FID or subscriber ID in the handoff.
+  function finishUnified(){
+    if(!joinRequested)return;joinRequested=false;
+    if(!unified||permission()!=='granted'||hasFcmRecord()||environment()!==env)return;
+    try{sessionStorage.setItem(FCM_HANDOFF,JSON.stringify({at:Date.now(),oneSignal:active()?'ready':'incomplete'}));}
+    catch{ /* The compact page retains its explicit Enable control if storage is unavailable. */ }
+    location.assign('firebase-notifications.html');
+  }
   async function enable(){
-    if(starting || busy || broken || !online() || !supported() || environment()!==env || active() || permission()==='denied')return;
+    if(starting || busy || broken || !online() || !supported() || environment()!==env || (active()&&(!unified||hasFcmRecord())) || permission()==='denied')return;
     interacted=true;rememberPrompt();
     if(permission()!=='granted'){
       busy=true;state='permission';render();
@@ -90,6 +103,8 @@
       finally{busy=false;render();}
     }
     if(environment()!==env || !online() || permission()!=='granted')return;
+    if(unified&&!hasFcmRecord())joinRequested=true;
+    if(active()){finishUnified();return;}
     if(SDK)await change(true);else connect(true);
   }
   function stop(){
@@ -98,13 +113,13 @@
     if(SDK)change(false);else connect(false);
   }
   function connect(enableRequested){
-    if(attempted || !online() || !supported() || environment()!==env || permission()!=='granted')return;
+    if(attempted || !online() || !supported() || environment()!==env || permission()!=='granted'){if(enableRequested)finishUnified();return;}
     attempted=true;starting=true;render();
     // Only explicit enable or stop after browser permission can load the third-party SDK.
-    if(window.OneSignalDeferred){starting=false;broken=true;render();return;}
+    if(window.OneSignalDeferred){starting=false;broken=true;render();if(enableRequested)finishUnified();return;}
     let expired=false;
-    const timer=setTimeout(()=>{expired=true;starting=false;broken=true;render();},15000);
-    const fail=()=>{expired=true;clearTimeout(timer);starting=false;broken=true;render();};
+    const timer=setTimeout(()=>{expired=true;starting=false;broken=true;render();if(enableRequested)finishUnified();},15000);
+    const fail=()=>{expired=true;clearTimeout(timer);starting=false;broken=true;render();if(enableRequested)finishUnified();};
     window.OneSignalDeferred=[];
     window.OneSignalDeferred.push(async sdk=>{
       if(expired || environment()!==env)return;
@@ -125,12 +140,12 @@
           promptOptions:{slidedown:{prompts:[{type:'push',autoPrompt:false}]}}
         });
         if(expired || environment()!==env)return;
-        if(!sdk.Notifications.isPushSupported()){clearTimeout(timer);starting=false;state='unsupported';broken=true;render();return;}
+        if(!sdk.Notifications.isPushSupported()){clearTimeout(timer);starting=false;state='unsupported';broken=true;render();if(enableRequested)finishUnified();return;}
         SDK=sdk;clearTimeout(timer);starting=false;
         sdk.User.PushSubscription.addEventListener('change',render);
         sdk.Notifications.addEventListener('permissionChange',render);
         render();
-        if(!enableRequested || !active())await change(enableRequested);
+        if(!enableRequested || !active())await change(enableRequested);else finishUnified();
       }catch{fail();}
     });
     const tag=document.createElement('script');
@@ -166,7 +181,7 @@
       }else if(!enable){throw Error('Unsubscribe not confirmed');}
       else {state=active()?'active':'retry';}
     }catch(e){if(enable && e?.message!=='timeout'){state='retry';}else{broken=true;}}
-    finally{clearTimeout(timer);busy=false;render();}
+    finally{clearTimeout(timer);busy=false;render();if(enable)finishUnified();}
   }
   ui.dismiss.addEventListener('click',dismissPopup);
   ui.allow.addEventListener('click',enable);

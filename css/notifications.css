@@ -20,3 +20,10 @@
 .ve-push-settings[data-popup="true"] .ve-push-actions{margin-top:9px}
 .ve-push-settings[data-popup="true"] .ve-push-actions button{font-size:.88rem;flex:1 1 auto}
 @media(max-width:576px){.ve-push-settings[data-popup="true"]{bottom:calc(142px + env(safe-area-inset-bottom,0px));width:min(338px,calc(100vw - 24px))}}
+
+/* Unified offer invitation: scoped to the existing marketing popup, not order notifications. */
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"]{padding:18px;border:1px solid #eadbd4;border-radius:18px;box-shadow:0 12px 36px #39241d33;color:#34221e}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] h2{font-size:1.13rem;color:#2c201c;font-weight:800}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] h2::before{content:"🔔";margin-right:7px}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-actions button[data-push=allow]{flex:1.5;background:#a42124;border-color:#a42124}
+.ve-push-settings[data-unified-fcm="true"][data-popup="true"] .ve-push-actions button[data-push=dismiss]{flex:1}
