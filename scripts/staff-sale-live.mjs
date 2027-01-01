@@ -205,7 +205,7 @@ export function enhanceSaleCheckout(source,once,{sample=false}={}){
   // The generated sample must not contain a destination WhatsApp link at all.
   source=once(source,"'<a class=\"plain\" target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://wa.me/'+number.slice(1)+'\">'+t('ग्राहक का WhatsApp खोलें','Open customer WhatsApp')+'</a>'","''");
  }else{
-  source=once(source,"./staff-price-handoff.js?v=24e1","./staff-price-handoff.js?v=selfclose1");
+  source=once(source,"./staff-price-handoff.js?v=24e1","./staff-price-handoff.js?v=selfclose2");
   source=once(source,"./register-client.js?v=phase12a3b","./register-client.js?v=walkin1");
  }
  return source;
