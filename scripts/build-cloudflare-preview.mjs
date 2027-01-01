@@ -5,12 +5,15 @@ import { fileURLToPath } from 'node:url';
 import {enhancePaymentReview} from './shop-payment-review.mjs';
 import {enhanceShareReview,enhanceSharePDF} from './shop-share-review.mjs';
 import {enhanceSaleCheckout,enhanceSalePDF,enhanceSaleHandoff} from './staff-sale-live.mjs';
+import {enhanceApprovedBill,enhanceApprovedHandoff} from './staff-device-live-build.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.cloudflare-preview');
 const live = process.env.VE_CLOUDFLARE_LIVE === 'PUBLISH LIVE STOREFRONT' &&
   process.env.WORKERS_CI === '1' && process.env.WORKERS_CI_BRANCH === 'main';
 // Deliberately separate, explicit activation for the unlinked one-owner acceptance page.
+const approvedDeviceLive=live&&process.env.VE_STAFF_APPROVED_DEVICE_LIVE==='ENABLE APPROVED BILLING DEVICES';
+if(approvedDeviceLive&&process.env.VE_STAFF_SALE_PAYMENT_LIVE!=='ENABLE STAFF SALE PAYMENT')throw Error('Approved devices require the existing staff sale payment release');
 const ownerFcmAcceptance=live&&process.env.VE_CUSTOMER_FCM_OWNER_ACCEPTANCE==='ENABLE OWNER FCM ACCEPTANCE';
 const publicFcmRelease=live&&process.env.VE_CUSTOMER_FCM_PUBLIC_RELEASE==='ENABLE CUSTOMER FCM CONSENT';
 if(ownerFcmAcceptance&&publicFcmRelease)throw Error('Choose exactly one Firebase release mode');
@@ -105,11 +108,19 @@ if (live) {
     writeFileSync(join(out,'js/bill-sale-pdf.js'),enhanceSalePDF(readFileSync(join(root,'js/bill-pdf.js'),'utf8'),once));
     copyFileSync(join(root,'scripts/shop-payment-review.css'),join(out,'css/staff-sale.css'));
     edit('cart.html',s=>once(once(s,'js/bill.js?v=24e1','js/bill.js?v=selfclose2'),'</head>','<link rel="stylesheet" href="css/staff-sale.css?v=28c1"></head>'));
+    if(approvedDeviceLive){
+      edit('js/staff-price-handoff.js',s=>enhanceApprovedHandoff(s,once));
+      edit('js/bill.js',s=>enhanceApprovedBill(s,once));
+      edit('cart.html',s=>once(once(once(s,'js/bill.js?v=selfclose2','js/bill.js?v=approveddevice1'),'<div id="alerts" role="status"></div>','<div id="alerts" role="status"></div><a id="staff-device-setup" class="staff-setup-link" href="staff-device-settings.html" hidden>दुकान डिवाइस सेटिंग / Billing device settings</a>'),'</head>','<link rel="stylesheet" href="css/staff-device-settings.css"></head>'));
+      for(const [src,dst] of [['staff-approved-client.mjs','js/staff-approved-client.js'],['staff-device-settings.mjs','js/staff-device-settings.js'],['staff-device-settings.html','staff-device-settings.html'],['staff-device-settings.css','css/staff-device-settings.css']]){
+        copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
+      }
+    }
     // The version detector compares the embedded page marker to the manifest.
     // Derive a mode-specific release from the base release so future updates still propagate.
     const baseRelease=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
     const versionPattern=/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[a-z0-9][a-z0-9.-]{0,39}$/;
-    const staffRelease=baseRelease+'.staff4';
+    const staffRelease=baseRelease+(approvedDeviceLive?'.staff5':'.staff4');
     if(typeof baseRelease!=='string'||!versionPattern.test(baseRelease)||!versionPattern.test(staffRelease))throw Error('Invalid staff release marker');
     for(const page of ['index.html','products.html'])edit(page,html=>{
       const matches=[...html.matchAll(/(<script defer src="js\/app-updates\.js\?[^"]+" data-release=")([^"]+)("><\/script>)/g)];
