@@ -1,8 +1,126 @@
+/* Scoped to the isolated QR checkout: no global shop or live billing styles. */
 @media screen {
-.ve-bill .ve-upi-review{border:1px solid #9bcbb8;background:linear-gradient(150deg,#fff,#edf9f3);border-radius:16px;padding:15px;display:grid;gap:12px;min-width:0}
-.ve-upi-head{display:flex;gap:11px;align-items:center}.ve-upi-symbol{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:12px;background:#115943;color:#fff;font-size:26px;font-weight:800}.ve-upi-head h4{margin:0;font-size:19px;color:#124e3c}.ve-upi-review p{font-size:14px;line-height:1.55;margin:0;color:#365b4b}
-.ve-upi-amount{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;background:#e2f2e9;border-radius:11px;color:#154e3b}.ve-upi-amount strong{font-size:23px;font-weight:800;font-variant-numeric:tabular-nums}
-.ve-upi-toggle{min-height:48px;width:100%;border:0;border-radius:12px;color:white;background:#135b45;font-size:16px;font-weight:750;cursor:pointer;transition:background .16s,transform .16s}.ve-upi-toggle:hover:not(:disabled){background:#0e4937}.ve-upi-toggle:active:not(:disabled){transform:scale(.985)}.ve-upi-toggle:focus-visible{outline:3px solid #217753;outline-offset:3px}.ve-upi-toggle:disabled{opacity:.55;cursor:not-allowed}
-.ve-upi-code{display:grid;justify-items:center;gap:8px;background:#fff;border:1px solid #c7ddd1;border-radius:13px;padding:12px;margin:0 0 10px}.ve-upi-code canvas{display:block;width:min(100%,246px);height:auto;image-rendering:pixelated;border:0;aspect-ratio:1}.ve-upi-code span{font-size:12px;color:#7d4d05;background:#fff2d7;border-radius:8px;padding:5px 9px;font-weight:700;text-align:center}.ve-upi-review [hidden]{display:none!important}.ve-upi-review [data-qr-status]:empty{display:none}.ve-upi-review [data-qr-body]:not([hidden]){animation:ve-upi-in .2s ease-out}@keyframes ve-upi-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}@media(prefers-reduced-motion:reduce){.ve-upi-review *{animation:none!important;transition:none!important}}
+  .ve-bill .payment-review:has(.ve-upi-review) {
+    container: ve-payment / inline-size;
+    --upi-ink:#142c29;
+    --upi-green:#145849;
+    --upi-muted:#526863;
+    background:#fff;
+    color:var(--upi-ink);
+    border:1px solid #d8e4df;
+    border-radius:22px;
+    padding:clamp(13px,2vw,22px);
+    gap:16px;
+    box-shadow:0 14px 36px #173e2f0b,0 2px 5px #173e2f08;
+  }
+  .ve-bill .payment-review:has(.ve-upi-review) > .payment-head {
+    padding:0 0 13px;
+    border-bottom:1px solid #e7eee9;
+    gap:12px;
+  }
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-head h3 {
+    color:#192f2b;font-size:24px;letter-spacing:-.02em;font-weight:800;
+  }
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-mark {
+    width:48px;height:48px;background:#eef5f1;color:#175847;border-radius:15px;
+    border:1px solid #d8e9e0;box-shadow:none;
+  }
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-head p {color:#65756e;font-size:14px}
+  .ve-bill .ve-upi-review {
+    position:relative;isolation:isolate;
+    display:grid;grid-template-columns:minmax(0,1fr);
+    align-items:stretch;gap:14px;min-width:0;
+    padding:clamp(14px,3vw,20px);
+    margin:0;
+    background:linear-gradient(135deg,#f5faf7 0%,#fff 68%);
+    border:1px solid #b3d4c3;
+    border-radius:18px;
+    box-shadow:0 3px 9px #164b3510;
+  }
+  .ve-upi-head {display:flex;align-items:center;gap:12px;min-width:0}
+  .ve-upi-symbol {
+    display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;
+    position:relative;color:transparent;background:#1a604e;border-radius:14px;
+    box-shadow:0 5px 12px #16514124;font-size:0;
+  }
+  .ve-upi-symbol::before {
+    content:"";position:absolute;width:9px;height:9px;border:2px solid #fff;border-radius:2px;
+    top:11px;left:11px;box-sizing:border-box;
+    box-shadow:15px 0 0 -2px #1a604e,15px 0 0 0 #fff,0 15px 0 -2px #1a604e,0 15px 0 0 #fff;
+  }
+  .ve-upi-symbol::after {
+    content:"";position:absolute;width:3px;height:3px;background:#fff;left:14px;top:14px;
+    box-shadow:15px 0 #fff,0 15px #fff,12px 12px #fff,17px 12px #fff,12px 17px #fff,17px 17px #fff;
+  }
+  .ve-upi-head h4 {margin:0 0 3px;font-size:clamp(19px,3vw,22px);line-height:1.25;letter-spacing:-.025em;color:#173d33;font-weight:850}
+  .ve-bill .ve-upi-review p {margin:0;font-size:14px;line-height:1.55;color:#52665e}
+  .ve-upi-review .ve-upi-head p {font-size:13px;line-height:1.45}
+  .ve-upi-amount {
+    display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;
+    min-width:0;padding:14px 17px;min-height:82px;
+    border-radius:13px;background:#123d33;color:#fff;
+    box-shadow:inset 0 0 0 1px #ffffff1c;
+  }
+  .ve-upi-amount small {color:#cde6d9;font-weight:600;font-size:13px;line-height:1.4}
+  .ve-upi-amount strong {
+    color:#fff;font-size:clamp(26px,4vw,34px);line-height:1.2;font-weight:850;
+    letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;max-width:100%;
+  }
+  .ve-bill .ve-upi-toggle {
+    display:flex;align-items:center;justify-content:center;gap:11px;
+    min-height:55px;width:100%;padding:12px 17px;
+    border:1px solid #165747;border-radius:12px;color:#fff!important;
+    background:#17644e!important;box-shadow:0 5px 10px #14584121;
+    font-size:16px;font-weight:800;text-align:center;
+    transition:background .18s,box-shadow .18s,transform .18s;
+    white-space:normal;cursor:pointer;
+  }
+  .ve-upi-toggle::after {content:"";width:8px;height:8px;border-width:0 2px 2px 0;border-style:solid;border-color:currentColor;transform:rotate(45deg) translateY(-2px);transition:transform .18s}
+  .ve-upi-review:has([data-qr-body]:not([hidden])) .ve-upi-toggle::after {transform:rotate(225deg) translateY(-2px)}
+  .ve-bill .ve-upi-toggle:hover:not(:disabled) {background:#0f513e!important;box-shadow:0 6px 15px #14584140}
+  .ve-bill .ve-upi-toggle:active:not(:disabled) {transform:scale(.985)}
+  .ve-bill .ve-upi-toggle:focus-visible {outline:3px solid #299077;outline-offset:3px}
+  .ve-bill .ve-upi-toggle:disabled {opacity:.5;cursor:not-allowed;box-shadow:none}
+  .ve-upi-review [data-qr-body] {min-width:0;display:grid;gap:11px}
+  .ve-upi-code {
+    display:grid;justify-items:center;gap:10px;
+    background:#fff;border:1px solid #d2e4da;border-radius:15px;
+    padding:12px 10px 15px;box-shadow:inset 0 0 0 4px #f7faf7;
+  }
+  .ve-upi-code canvas {display:block;width:min(100%,276px);height:auto;image-rendering:pixelated;border:0;aspect-ratio:1;background:#fff}
+  .ve-upi-code span {font-size:12px;color:#734408;background:#fff3d8;border:1px solid #f0d9ae;border-radius:999px;padding:5px 11px;font-weight:750;text-align:center}
+  .ve-upi-review [data-qr-body]>p {padding:10px 12px;background:#edf5f0;color:#345b4a;border:1px solid #dcebe2;border-radius:11px}
+  .ve-upi-review [hidden] {display:none!important}
+  .ve-upi-review [data-qr-status]:empty {display:none}
+  .ve-upi-review [data-qr-status]:not(:empty) {padding:9px 11px;background:#fff7e7;border-radius:9px;color:#775019}
+  .ve-upi-review [data-qr-body]:not([hidden]) {animation:ve-upi-reveal .28s cubic-bezier(.22,.78,.26,1)}
+  @keyframes ve-upi-reveal {from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+  .ve-bill .payment-review:has(.ve-upi-review) > label:not(.payment-print-choice) {font-size:15px;color:#253d35;margin-bottom:-8px}
+  .ve-bill .payment-review:has(.ve-upi-review) #payment-methods {
+    padding:11px;border:1px solid #e1ebe5;border-radius:12px;background:#f8fbf9;gap:9px;
+  }
+  .ve-bill .payment-review:has(.ve-upi-review) #payment-methods[hidden] {display:none!important}
+  .ve-bill .payment-review:has(.ve-upi-review) #payment-methods>p {font-size:13px;padding-bottom:3px}
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-method {grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:10px}
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-totals {
+    border:1px solid #dce9e0;border-radius:13px;padding:6px;gap:5px;background:#f2f7f4;
+  }
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-totals>div {background:#fff;border-radius:9px;padding:10px 7px}
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-totals>div:last-child {background:#fff2d9;color:#754719}
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-totals strong {font-size:clamp(14px,2.5vw,18px);font-weight:850;line-height:1.25}
+  .ve-bill .payment-review:has(.ve-upi-review) .payment-totals small {font-weight:650;line-height:1.4}
+  .ve-bill .payment-review:has(.ve-upi-review) [data-sale-submit] {
+    min-height:54px;border-radius:12px;font-weight:800;white-space:normal;line-height:1.45;
+  }
+  @container ve-payment (min-width:460px) {
+    .ve-bill .ve-upi-review {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center}
+    .ve-upi-head,.ve-upi-review [data-qr-body],.ve-upi-review [data-qr-status] {grid-column:1/-1}
+    .ve-upi-amount {min-height:82px}
+    .ve-bill .ve-upi-toggle {min-height:62px;align-self:center}
+    .ve-upi-code {padding:14px}
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .ve-upi-review * {animation:none!important;transition:none!important}
+  }
 }
-@media print{.ve-upi-review{display:none!important}}
+@media print {.ve-upi-review{display:none!important}}
