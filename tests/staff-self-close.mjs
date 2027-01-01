@@ -3,9 +3,10 @@ import {webcrypto,createPublicKey,verify} from 'node:crypto';
 import {createStaffHandoff} from '../js/staff-price-handoff.js';
 const ADMIN='https://leafy-panda-558fad.netlify.app',SHOP='https://vishwakarma-enterprises.navodaya2152.workers.dev',reference='VE-ABCDEFGH';
 globalThis.location={origin:SHOP,pathname:'/cart.html'};
+const realNow=Date.now.bind(Date);
 let listener,popup,mode='new',messages=[],calls=[],failCheck=false;
 const scope=()=>{let c;const p={closed:false,close(){this.closed=true;},postMessage(m,target){assert.equal(target,ADMIN);messages.push(m.action);c=m.channel;
- if(m.action==='unlock')queueMicrotask(()=>listener({origin:ADMIN,source:p,data:{channel:c,id:m.id,ok:true,paymentAvailable:true,walkInAvailable:true,...(m.publicKey?{returnOffer:{grant:'a'.repeat(64),reference:m.reference,expiresAt:Date.now()+300000}}:{})}}));
+ if(m.action==='unlock')queueMicrotask(()=>listener({origin:ADMIN,source:p,data:{channel:c,id:m.id,ok:true,paymentAvailable:true,walkInAvailable:true,...(m.publicKey?{returnOffer:{grant:'a'.repeat(64),reference:m.reference,expiresAt:realNow()+600000}}:{})}}));
  if(m.action==='returnAck')p.close();
  if(m.action==='returnReject')queueMicrotask(()=>listener({origin:ADMIN,source:p,data:{channel:c,id:m.id,ok:true,paymentAvailable:true}}));
  if(m.action==='submit')queueMicrotask(()=>listener({origin:ADMIN,source:p,data:{channel:c,id:m.id,ok:true,reference:m.request.estimate.reference,requestId:m.request.requestId}}));
@@ -23,5 +24,6 @@ const r=await h.submit(request,[]);assert(r.ok);assert(!Object.hasOwn(r,'payment
 assert.equal((await h.submit({...request,estimate:{reference:'VE-ABCDEFGJ'}},[])).ok,false);h.close();assert.equal((await h.submit(request,[])).ok,false);
 failCheck=true;messages=[];assert((await h.unlock('STAFF-23456789',reference)).ok);assert.deepEqual(messages,['unlock','returnReject']);assert.equal(popup.closed,false);assert((await h.submit(request,[])).ok);h.close();
 mode='old';failCheck=false;messages=[];assert((await h.unlock('STAFF-23456789',reference)).ok);assert.deepEqual(messages,['unlock']);assert.equal(popup.closed,false);h.close();
+mode='new';for(const drift of [-1200000,1200000]){Date.now=()=>realNow()+drift;assert((await h.unlock('STAFF-23456789',reference)).ok);assert.equal(popup.closed,true);assert((await h.submit(request,[])).ok);h.close();}Date.now=realNow;
 console.log('PASS: actual storefront handoff, check then close, ephemeral signature, ticket isolation, fallback on denied direct access and legacy popup.');
 

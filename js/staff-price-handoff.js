@@ -12,9 +12,11 @@ export function createStaffHandoff(){
  async function signedRequest(c,extra,timeout=45000){
   const payload=JSON.stringify({...extra,origin:SHOP,channel:c.channel,grant:c.grant,expiresAt:c.expiresAt});
   const bytes=new TextEncoder().encode('VE_STAFF_RETURN_REQUEST_V1\n'+c.reference+'\n'+payload);
-  const signature=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},c.privateKey,bytes));
-  const r=await fetch(ADMIN+'/api/admin-staff-return',{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference:c.reference,publicKey:c.publicKey,payload,signature}),signal:AbortSignal.timeout(timeout)});
-  const d=await r.json();return d?.ok===true&&r.ok?d:{ok:false,code:typeof d?.code==='string'?d.code:'RETRY'};
+  let signature;
+  try{signature=b64(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},c.privateKey,bytes));}catch{throw Error('SIGN_FAILED');}
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeout);
+  try{const r=await fetch(ADMIN+'/api/admin-staff-return',{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({reference:c.reference,publicKey:c.publicKey,payload,signature}),signal:controller.signal});
+  const d=await r.json();return d?.ok===true&&r.ok?d:{ok:false,code:typeof d?.code==='string'?d.code:'RETRY'};}finally{clearTimeout(timer);}
  }
  window.addEventListener('message',async e=>{
   const b=e.data;if(e.origin!==ADMIN||e.source!==popup||b?.channel!==channel||!pending)return;
@@ -22,16 +24,18 @@ export function createStaffHandoff(){
   if(b.id!==pending.message.id)return;
   if(pending.message.action==='unlock'&&b.returnOffer){
    if(pending.checking)return;pending.checking=true;const p=pending,generation=epoch,offer=b.returnOffer;
-   let c=null,result=null;
-   if(newProtocol&&prepared&&offer.reference===prepared.reference&&/^[a-f0-9]{64}$/.test(offer.grant||'')&&Number.isSafeInteger(offer.expiresAt)&&offer.expiresAt>Date.now()&&offer.expiresAt<=Date.now()+600000){
+   let c=null,result=null,reason='OFFER_INVALID';
+   if(newProtocol&&prepared&&offer.reference===prepared.reference&&/^[a-f0-9]{64}$/.test(offer.grant||'')&&Number.isSafeInteger(offer.expiresAt)&&offer.expiresAt>0){
     c={...prepared,channel,grant:offer.grant,expiresAt:offer.expiresAt};
-    try{result=await signedRequest(c,{action:'check'},10000);}catch{}
+    // Expiry is enforced against the server clock, not the phone's wall clock.
+    try{result=await signedRequest(c,{action:'check'},10000);reason=result?.ok?'REFERENCE_MISMATCH':'CHECK_DENIED';}catch(e){reason=e?.message==='SIGN_FAILED'?'SIGN_FAILED':'CHECK_UNAVAILABLE';}
    }
    if(epoch!==generation||pending!==p)return;
    if(result?.ok===true&&result.reference===c?.reference){
     credential=c;prepared=null;authorized=true;const destination=popup;try{destination.postMessage({action:'returnAck',id:p.message.id,channel},ADMIN);}catch{};setTimeout(()=>{if(credential===c&&popup===destination&&!destination.closed)try{destination.close();}catch{}},350);finish({ok:true,paymentAvailable:b.paymentAvailable===true,walkInAvailable:b.walkInAvailable===true});return;
    }
    // No sale has been attempted. The existing popup authorization is still available.
+   console.warn('STAFF_RETURN_FALLBACK: '+reason);
    prepared=false;try{popup.postMessage({action:'returnReject',id:p.message.id,channel},ADMIN);}catch{finish({ok:false,code:'RETRY'});}return;
   }
   if(pending.message.action==='unlock'){authorized=b.ok===true;prepared=null;finish({ok:authorized,...(authorized?{paymentAvailable:b.paymentAvailable===true,walkInAvailable:b.walkInAvailable===true}:{code:b.code||'STAFF_DENIED'})});return;}
@@ -44,7 +48,7 @@ export function createStaffHandoff(){
   if(ready){if(message.action==='unlock')sendUnlock();else popup.postMessage(full,ADMIN);}
  });}
  async function direct(extra){
-  const c=credential;if(!authorized||!c||Date.now()>=c.expiresAt||requestBusy)return {ok:false,code:'STAFF_DENIED'};
+  const c=credential;if(!authorized||!c||requestBusy)return {ok:false,code:'STAFF_DENIED'};
   requestBusy=true;const generation=epoch;
   try{const r=await signedRequest(c,extra);return generation===epoch&&credential===c?r:{ok:false,code:'STAFF_DENIED'};}catch{return {ok:false,code:'RETRY'};}finally{if(generation===epoch)requestBusy=false;}
  }
