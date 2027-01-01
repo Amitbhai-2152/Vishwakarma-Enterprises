@@ -111,7 +111,7 @@ if (live) {
     if(approvedDeviceLive){
       edit('js/staff-price-handoff.js',s=>enhanceApprovedHandoff(s,once));
       edit('js/bill.js',s=>enhanceApprovedBill(s,once));
-      edit('cart.html',s=>once(once(once(s,'js/bill.js?v=selfclose2','js/bill.js?v=approveddevice1'),'<div id="alerts" role="status"></div>','<div id="alerts" role="status"></div><a id="staff-device-setup" class="staff-setup-link" href="staff-device-settings.html" hidden>दुकान डिवाइस सेटिंग / Billing device settings</a>'),'</head>','<link rel="stylesheet" href="css/staff-device-settings.css"></head>'));
+      edit('cart.html',s=>once(once(once(s,'js/bill.js?v=selfclose2','js/bill.js?v=approveddevice2'),'<div id="alerts" role="status"></div>','<div id="alerts" role="status"></div><a id="staff-device-setup" class="staff-setup-link" href="staff-device-settings.html" hidden>दुकान डिवाइस सेटिंग / Billing device settings</a>'),'</head>','<link rel="stylesheet" href="css/staff-device-settings.css?v=2"></head>'));
       for(const [src,dst] of [['staff-approved-client.mjs','js/staff-approved-client.js'],['staff-device-settings.mjs','js/staff-device-settings.js'],['staff-device-settings.html','staff-device-settings.html'],['staff-device-settings.css','css/staff-device-settings.css']]){
         copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
       }
@@ -120,7 +120,7 @@ if (live) {
     // Derive a mode-specific release from the base release so future updates still propagate.
     const baseRelease=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
     const versionPattern=/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[a-z0-9][a-z0-9.-]{0,39}$/;
-    const staffRelease=baseRelease+(approvedDeviceLive?'.staff5':'.staff4');
+    const staffRelease=baseRelease+(approvedDeviceLive?'.staff5ui2':'.staff4');
     if(typeof baseRelease!=='string'||!versionPattern.test(baseRelease)||!versionPattern.test(staffRelease))throw Error('Invalid staff release marker');
     for(const page of ['index.html','products.html'])edit(page,html=>{
       const matches=[...html.matchAll(/(<script defer src="js\/app-updates\.js\?[^"]+" data-release=")([^"]+)("><\/script>)/g)];
@@ -288,6 +288,8 @@ copyFileSync(join(root,'scripts/staff-device-review.mjs'),join(out,'js/staff-dev
 copyFileSync(join(root,'scripts/device-owner-review.mjs'),join(out,'js/device-owner-review.js'));
 copyFileSync(join(root,'scripts/device-owner-review.html'),join(out,'device-owner-review.html'));
 copyFileSync(join(root,'scripts/staff-device-review.css'),join(out,'css/staff-device-review.css'));
+copyFileSync(join(root,'scripts/staff-device-settings.css'),join(out,'css/staff-device-settings-review.css'));
+files.push('css/staff-device-settings-review.css');
 files.push('cart-device-review.html','js/cart-device-review.js','js/offer-demo-device-review.js','js/staff-device-review.js','js/device-owner-review.js','device-owner-review.html','css/staff-device-review.css');
 
 

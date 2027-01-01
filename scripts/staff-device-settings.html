@@ -1,1 +1,24 @@
-<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://leafy-panda-558fad.netlify.app; base-uri 'none'; form-action 'none'; object-src 'none'"><title>दुकान डिवाइस सेटिंग · Vishwakarma Enterprises</title><link rel="stylesheet" href="css/staff-device-settings.css"><script type="module" src="js/staff-device-settings.js"></script></head><body class="staff-device-settings"><main class="device-card"><a class="back" href="cart.html">← पर्ची / Checkout</a><p class="eyebrow">VISHWAKARMA ENTERPRISES</p><h1>दुकान डिवाइस सेटिंग</h1><p>Billing device setup · केवल दुकान के लिए।</p><p>इस ब्राउज़र को एक बार मंज़ूरी दें। फिर पर्ची में केवल दुकान का कोड लगाएँ।</p><p id="status" role="status">डिवाइस जाँच रहे हैं…</p><button id="create" disabled>डिवाइस तैयार करें / Set up device</button><section id="pairing" hidden><h2>एक बार मंज़ूरी / One-time approval</h2><p>यह सार्वजनिक pairing key अपने एडमिन के Shop price code → Approved billing devices में डालें।</p><p>डिवाइस पहचान: <strong id="fingerprint"></strong></p><details><summary>Pairing key देखें</summary><textarea id="key" readonly rows="3" spellcheck="false" aria-label="Public pairing key"></textarea></details><button id="copy">Pairing key कॉपी करें</button><button id="check" class="secondary">मंज़ूरी जाँचें / Check approval</button></section><a class="return" href="cart.html">पर्ची पर लौटें / Return to checkout</a><p class="note">ब्राउज़र डेटा साफ़ करने या नया ब्राउज़र इस्तेमाल करने पर नई मंज़ूरी चाहिए। किसी अनजान डिवाइस को मंज़ूरी न दें।</p></main></body></html>
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://leafy-panda-558fad.netlify.app; base-uri 'none'; form-action 'none'; object-src 'none'"><title>दुकान डिवाइस सेटिंग · Vishwakarma Enterprises</title><link rel="stylesheet" href="css/staff-device-settings.css?v=2"><script type="module" src="js/staff-device-settings.js"></script></head><body class="staff-device-settings">
+<main class="device-card">
+  <a class="back" href="cart.html">← पर्ची पर लौटें</a>
+  <header class="device-heading">
+    <span class="device-symbol" aria-hidden="true"></span>
+    <div><h1>दुकान डिवाइस सेटिंग</h1><p lang="en">Billing device settings</p></div>
+  </header>
+  <div class="device-body">
+    <p class="device-intro">केवल दुकान के लिए। एक बार मंज़ूरी दें, फिर हर बिक्री में सिर्फ़ दुकान का कोड लगाएँ।</p>
+    <p id="status" class="device-status" role="status" aria-live="polite">डिवाइस जाँच रहे हैं…</p>
+    <button id="create" class="device-primary" disabled>डिवाइस तैयार करें <span lang="en">Set up device</span></button>
+    <section id="pairing" class="device-pairing" hidden>
+      <div class="device-section-heading"><h2>एक बार मंज़ूरी</h2><p lang="en">One-time approval</p></div>
+      <p>यह key एडमिन में <strong lang="en">Shop price code → Approved billing devices</strong> में डालें।</p>
+      <div class="device-fingerprint"><span>डिवाइस पहचान</span><strong id="fingerprint"></strong></div>
+      <button id="copy" class="device-primary">Pairing key कॉपी करें</button>
+      <details class="device-details"><summary>Pairing key देखें</summary><textarea id="key" readonly rows="3" spellcheck="false" aria-label="Public pairing key"></textarea></details>
+      <button id="check" class="secondary">मंज़ूरी जाँचें <span lang="en">Check approval</span></button>
+    </section>
+    <a class="return" href="cart.html">पर्ची पर लौटें <span lang="en">Return to checkout</span></a>
+    <details class="device-help"><summary>मंज़ूरी दोबारा कब चाहिए?</summary><p>ब्राउज़र डेटा साफ़ करने या नया ब्राउज़र इस्तेमाल करने पर नई मंज़ूरी चाहिए। किसी अनजान डिवाइस को मंज़ूरी न दें।</p></details>
+  </div>
+</main>
+</body></html>

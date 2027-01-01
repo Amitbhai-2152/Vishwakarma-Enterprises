@@ -126,7 +126,7 @@ try {
 
 
   const deviceHtml=readFileSync(join(out,'cart-device-review.html'),'utf8'),deviceJs=readFileSync(join(out,'js/cart-device-review.js'),'utf8'),ownerHtml=readFileSync(join(out,'device-owner-review.html'),'utf8');
-  assert.match(deviceHtml,/connect-src 'none'/);assert.match(ownerHtml,/connect-src 'none'/);assert.match(deviceHtml,/Billing device settings/);assert(!deviceHtml.includes("device-review-id"));assert(!deviceHtml.includes("device-request"));assert.match(ownerHtml,/Request test device approval/);assert.match(ownerHtml,/Technical device details/);assert.match(deviceJs,/createDeviceReviewHandoff/);assert(!deviceJs.includes('await handoff.submit('));assert(!deviceJs.includes('await sendRegistration('));assert(!deviceJs.includes('https://wa.me/'));assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:deviceJs,encoding:'utf8'}).status,0);
+  assert.match(deviceHtml,/connect-src 'none'/);assert.match(ownerHtml,/connect-src 'none'/);assert.match(deviceHtml,/Billing device settings/);assert(!deviceHtml.includes("device-review-id"));assert(!deviceHtml.includes("device-request"));assert.match(ownerHtml,/Request test device approval/);assert.match(ownerHtml,/Technical device details/);assert.match(ownerHtml,/staff-device-settings-review.css/);assert.match(deviceJs,/createDeviceReviewHandoff/);assert(!deviceJs.includes('await handoff.submit('));assert(!deviceJs.includes('await sendRegistration('));assert(!deviceJs.includes('https://wa.me/'));assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:deviceJs,encoding:'utf8'}).status,0);
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-device-review.html"/);
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-review.html"/);
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);
@@ -274,11 +274,11 @@ try {
   assert.equal(run(deviceSwitch).status,0);for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);
   assert.notEqual(run({...live,...deviceSwitch}).status,0);
   const deviceLive=run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT',...deviceSwitch});assert.equal(deviceLive.status,0,deviceLive.stderr);
-  checkRelease(sourceRelease+'.staff5');
+  checkRelease(sourceRelease+'.staff5ui2');
   for(const p of approvedAssets)assert(existsSync(join(out,p)),p);
   const deviceHandoff=readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),deviceBill=readFileSync(join(out,'js/bill.js'),'utf8'),deviceCart=readFileSync(join(out,'cart.html'),'utf8');
   assert.match(deviceHandoff,/unlockApprovedDevice\(code,reference\)/);assert(!deviceHandoff.includes('window.open('));assert.match(deviceHandoff,/action:'completeSale'/);
-  assert.match(deviceBill,/staff-device-setup/);assert.match(deviceCart,/id="staff-device-setup"[^>]*hidden/);assert(!deviceCart.includes('Pairing key'));
+  assert.match(deviceBill,/staff-device-setup/);assert.match(deviceBill,/setup.hidden=true/);assert.match(deviceBill,/setup.hidden=false/);assert.match(deviceCart,/id="staff-device-setup"[^>]*hidden/);assert(!deviceCart.includes('Pairing key'));
   for(const path of ['js/staff-price-handoff.js','js/bill.js','js/staff-approved-client.js','js/staff-device-settings.js'])assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:readFileSync(join(out,path),'utf8'),encoding:'utf8'}).status,0,path);
   assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);checkRelease(sourceRelease+'.staff4');for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/window\.open\(/);
   assert.equal(run(live).status,0,'disable staff payment restores base release');
