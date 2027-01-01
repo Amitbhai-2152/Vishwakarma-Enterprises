@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {webcrypto,createPublicKey,verify} from 'node:crypto';
+import {createStaffHandoff} from '../js/staff-price-handoff.js';
+const ADMIN='https://leafy-panda-558fad.netlify.app',SHOP='https://vishwakarma-enterprises.navodaya2152.workers.dev',reference='VE-ABCDEFGH';
+globalThis.location={origin:SHOP,pathname:'/cart.html'};
+let listener,popup,mode='new',messages=[],calls=[],failCheck=false;
+const scope=()=>{let c;const p={closed:false,close(){this.closed=true;},postMessage(m,target){assert.equal(target,ADMIN);messages.push(m.action);c=m.channel;
+ if(m.action==='unlock')queueMicrotask(()=>listener({origin:ADMIN,source:p,data:{channel:c,id:m.id,ok:true,paymentAvailable:true,walkInAvailable:true,...(m.publicKey?{returnOffer:{grant:'a'.repeat(64),reference:m.reference,expiresAt:Date.now()+300000}}:{})}}));
+ if(m.action==='returnAck')p.close();
+ if(m.action==='returnReject')queueMicrotask(()=>listener({origin:ADMIN,source:p,data:{channel:c,id:m.id,ok:true,paymentAvailable:true}}));
+ if(m.action==='submit')queueMicrotask(()=>listener({origin:ADMIN,source:p,data:{channel:c,id:m.id,ok:true,reference:m.request.estimate.reference,requestId:m.request.requestId}}));
+ }};return p;};
+globalThis.window={addEventListener(n,f){listener=f;},open(url){const c=new URLSearchParams(url.split('#')[1]).get('channel');popup=scope();const p=popup;queueMicrotask(()=>listener({origin:ADMIN,source:p,data:{channel:c,ready:true,selfClose:mode==='new'}}));return p;}};
+if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:webcrypto});
+globalThis.fetch=async(url,options)=>{assert.equal(url,ADMIN+'/api/admin-staff-return');assert.equal(options.credentials,'omit');const e=JSON.parse(options.body),p=JSON.parse(e.payload);assert(verify('sha256',Buffer.from('VE_STAFF_RETURN_REQUEST_V1\n'+e.reference+'\n'+e.payload),{key:createPublicKey({key:{kty:'EC',crv:'P-256',...e.publicKey},format:'jwk'}),dsaEncoding:'ieee-p1363'},Buffer.from(e.signature,'base64url')));calls.push(p.action);
+ if(p.action==='check')return Response.json(failCheck?{ok:false,code:'RETURN_DISABLED'}:{ok:true,reference});
+ if(p.action==='submit')return Response.json({ok:true,reference,requestId:p.request.requestId,paymentTicket:'sample-ticket'});
+ assert.equal(p.ticket,'sample-ticket');assert.equal(p.confirm,true);return Response.json({ok:true,reference,totalPaise:100,paidPaise:100,duePaise:0});
+};
+const h=createStaffHandoff(),request={version:1,estimate:{reference},requestId:'b'.repeat(32)};
+assert.equal((await h.unlock('STAFF-23456789',reference)).ok,true);assert.equal(popup.closed,true);assert.deepEqual(messages,['unlock','returnAck']);assert.deepEqual(calls,['check']);
+const r=await h.submit(request,[]);assert(r.ok);assert(!Object.hasOwn(r,'paymentTicket'));assert((await h.completeSale(reference,{})).ok);assert.deepEqual(calls,['check','submit','completeSale']);
+assert.equal((await h.submit({...request,estimate:{reference:'VE-ABCDEFGJ'}},[])).ok,false);h.close();assert.equal((await h.submit(request,[])).ok,false);
+failCheck=true;messages=[];assert((await h.unlock('STAFF-23456789',reference)).ok);assert.deepEqual(messages,['unlock','returnReject']);assert.equal(popup.closed,false);assert((await h.submit(request,[])).ok);h.close();
+mode='old';failCheck=false;messages=[];assert((await h.unlock('STAFF-23456789',reference)).ok);assert.deepEqual(messages,['unlock']);assert.equal(popup.closed,false);h.close();
+console.log('PASS: actual storefront handoff, check then close, ephemeral signature, ticket isolation, fallback on denied direct access and legacy popup.');
+

@@ -172,6 +172,7 @@ export function enhanceSaleCheckout(source,once,{sample=false}={}){
  source=once(source,'\nload();','\n'+model+'\n'+body+'\nload();');
  source=once(source,'function lockStaff(){handoff?.close();staff.lock();staffReference=null;}','function lockStaff(){handoff?.close();staff.lock();staffReference=null;clearSale();}');
  source=once(source,'staff.enable();staffReference=reference;','staff.enable();saleCapable=r.paymentAvailable===true;walkInCapable=r.walkInAvailable===true;staffReference=reference;');
+ source=once(source,'handoff.unlock(code).then','handoff.unlock(code,reference).then');
  source=once(source,"const base=contactIssues(details);","const base=walkInSale()?[]:contactIssues(details);");
  source=once(source,"version:pricedDelivery?3:registrationVersion(details)","version:walkInSale()?4:pricedDelivery?3:registrationVersion(details)");
  source=once(source,"mobile:normalizeMobile(details.mobile),address:deliveryAddress(details)","mobile:walkInSale()?'':normalizeMobile(details.mobile),address:walkInSale()?'':deliveryAddress(details)");
@@ -204,7 +205,7 @@ export function enhanceSaleCheckout(source,once,{sample=false}={}){
   // The generated sample must not contain a destination WhatsApp link at all.
   source=once(source,"'<a class=\"plain\" target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://wa.me/'+number.slice(1)+'\">'+t('ग्राहक का WhatsApp खोलें','Open customer WhatsApp')+'</a>'","''");
  }else{
-  source=once(source,"./staff-price-handoff.js?v=24e1","./staff-price-handoff.js?v=28c2");
+  source=once(source,"./staff-price-handoff.js?v=24e1","./staff-price-handoff.js?v=selfclose1");
   source=once(source,"./register-client.js?v=phase12a3b","./register-client.js?v=walkin1");
  }
  return source;
@@ -214,6 +215,6 @@ export function enhanceSalePDF(source,once){
  return once(source,'  const terms=b.terms.map(term=>wrap(term,WIDTH-27,14));','  for(const line of b.paymentLines||[]){for(const part of wrap(line,WIDTH-14,14)){await space(19);text(part,PAD+6,y+10,14,ink,false,false,WIDTH-14);y+=19;}}\n  const terms=b.terms.map(term=>wrap(term,WIDTH-27,14));');
 }
 export function enhanceSaleHandoff(source,once){
- source=once(source,"    close\n  };","    completeSale(reference,payment){if(!authorized||!popup||popup.closed)return Promise.resolve({ok:false,code:'STAFF_DENIED'});return exchange({action:'completeSale',reference,payment,confirm:true});},\n    close\n  };");
- return once(source,"code:'RETRY'}),20000)","code:'RETRY'}),45000)");
+ if(!source.includes("returnOffer")||!source.includes("completeSale(reference,payment)"))throw Error('Expected self-closing staff handoff missing');
+ return source;
 }
