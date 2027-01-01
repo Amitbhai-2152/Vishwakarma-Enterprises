@@ -104,7 +104,7 @@ if (live) {
     edit('js/staff-price-handoff.js',s=>enhanceSaleHandoff(s,once));
     writeFileSync(join(out,'js/bill-sale-pdf.js'),enhanceSalePDF(readFileSync(join(root,'js/bill-pdf.js'),'utf8'),once));
     copyFileSync(join(root,'scripts/shop-payment-review.css'),join(out,'css/staff-sale.css'));
-    edit('cart.html',s=>once(once(s,'js/bill.js?v=24e1','js/bill.js?v=28c2'),'</head>','<link rel="stylesheet" href="css/staff-sale.css?v=28c1"></head>'));
+    edit('cart.html',s=>once(once(s,'js/bill.js?v=24e1','js/bill.js?v=selfclose1'),'</head>','<link rel="stylesheet" href="css/staff-sale.css?v=28c1"></head>'));
     // The version detector compares the embedded page marker to the manifest.
     // Derive a mode-specific release from the base release so future updates still propagate.
     const baseRelease=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
