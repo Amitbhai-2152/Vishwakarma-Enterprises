@@ -47,7 +47,7 @@ try {
     assert(!existsSync(join(out,'images/order-motion/unapproved.json')));
   };
   const original=readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8');
-  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_STAFF_APPROVED_DEVICE_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'',VE_CUSTOMER_FCM_PUBLIC_RELEASE:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
+  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_STAFF_APPROVED_DEVICE_LIVE:'',VE_STAFF_UPI_LIVE:'',VE_STAFF_UPI_VPA:'',VE_STAFF_UPI_PAYEE_NAME:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'',VE_CUSTOMER_FCM_PUBLIC_RELEASE:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
   const run=(extra={})=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8',env:{...env,...extra}});
   const out=join(fixture,'.cloudflare-preview');
   const releaseFiles=['index.html','products.html','app-release.json'];
@@ -302,6 +302,33 @@ try {
   assert.match(deviceHandoff,/unlockApprovedDevice\(code,reference\)/);assert(!deviceHandoff.includes('window.open('));assert.match(deviceHandoff,/action:'completeSale'/);
   assert.match(deviceBill,/staff-device-setup/);assert.match(deviceBill,/setup.hidden=true/);assert.match(deviceBill,/setup.hidden=false/);assert.match(deviceCart,/id="staff-device-setup"[^>]*hidden/);assert(!deviceCart.includes('Pairing key'));
   for(const path of ['js/staff-price-handoff.js','js/bill.js','js/staff-approved-client.js','js/staff-device-settings.js'])assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:readFileSync(join(out,path),'utf8'),encoding:'utf8'}).status,0,path);
+  const deviceEnv={...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT',...deviceSwitch};
+  const upiSwitch={VE_STAFF_UPI_LIVE:'ENABLE UPI QR'};
+  const fakeMerchant={VE_STAFF_UPI_VPA:'fixture@merchantbank',VE_STAFF_UPI_PAYEE_NAME:'Fixture Shop'};
+  assert(!existsSync(join(out,'js/upi-qr-live.mjs')));
+  // A preview build ignores both the merchant settings and activation switch.
+  assert.equal(run({...upiSwitch,...fakeMerchant,...deviceSwitch}).status,0);
+  assert(!existsSync(join(out,'js/upi-qr-live.mjs')));
+  assert(!readFileSync(join(out,'js/upi-qr-review.mjs'),'utf8').includes('fixture@merchantbank'));
+  // Refuse live activation without approved device support or valid complete merchant values.
+  assert.notEqual(run({...live,...upiSwitch,...fakeMerchant}).status,0);
+  assert.notEqual(run({...deviceEnv,...upiSwitch}).status,0);
+  assert.notEqual(run({...deviceEnv,...upiSwitch,...fakeMerchant,VE_STAFF_UPI_VPA:'invalid&am=1'}).status,0);
+  const enabled=run({...deviceEnv,...upiSwitch,...fakeMerchant});assert.equal(enabled.status,0,enabled.stderr);
+  assert(!enabled.stdout.includes('fixture@merchantbank'));assert(!enabled.stdout.includes('Fixture Shop'));
+  const merchantJs=readFileSync(join(out,'js/upi-qr-live.mjs'),'utf8');
+  assert.match(merchantJs,/const MERCHANT=Object\.freeze\(\{"vpa":"fixture@merchantbank","name":"Fixture Shop"\}\)/);
+  assert.match(merchantJs,/location\.origin===SHOP_ORIGIN/);assert.match(merchantJs,/location\.pathname==='\/cart\.html'/);
+  assert.match(merchantJs,/crypto\.getRandomValues/);assert.match(merchantJs,/buildUpiUri\(\{\.\.\.MERCHANT/);
+  assert.match(readFileSync(join(out,'js/bill.js'),'utf8'),/!locked&&!confirmed&&!demo\?qrPanel\(t\)/);
+  assert.match(readFileSync(join(out,'js/bill.js'),'utf8'),/reference:estimate\?\.number/);
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:merchantJs,encoding:'utf8'}).status,0);
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:readFileSync(join(out,'js/bill.js'),'utf8'),encoding:'utf8'}).status,0);
+  assert(existsSync(join(out,'css/upi-qr-live.css')));assert(!existsSync(join(out,'cart-upi-review.html')));
+  const version=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
+  assert.match(version,/\.staff5ui2\.upi1\.[a-f0-9]{8}$/);checkRelease(version);
+  assert.equal(run({...deviceEnv,...fakeMerchant}).status,0);
+  assert(!existsSync(join(out,'js/upi-qr-live.mjs')));assert(!existsSync(join(out,'js/upi-qr-encoder.mjs')));checkRelease(sourceRelease+'.staff5ui2');
   assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);checkRelease(sourceRelease+'.staff4');for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/window\.open\(/);
   assert.equal(run(live).status,0,'disable staff payment restores base release');
   for(const p of ['cart-upi-review.html','js/cart-upi-review.js','js/upi-qr-review.mjs','js/upi-qr-encoder.mjs','css/upi-qr-review.css'])assert(!existsSync(join(out,p)),p+' must not be in live build');

@@ -2,6 +2,8 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {createHash} from 'node:crypto';
+import {buildUpiUri} from './upi-qr-review.mjs';
 import {enhancePaymentReview} from './shop-payment-review.mjs';
 import {enhanceShareReview,enhanceSharePDF} from './shop-share-review.mjs';
 import {enhanceSaleCheckout,enhanceSalePDF,enhanceSaleHandoff} from './staff-sale-live.mjs';
@@ -14,6 +16,18 @@ const live = process.env.VE_CLOUDFLARE_LIVE === 'PUBLISH LIVE STOREFRONT' &&
 // Deliberately separate, explicit activation for the unlinked one-owner acceptance page.
 const approvedDeviceLive=live&&process.env.VE_STAFF_APPROVED_DEVICE_LIVE==='ENABLE APPROVED BILLING DEVICES';
 if(approvedDeviceLive&&process.env.VE_STAFF_SALE_PAYMENT_LIVE!=='ENABLE STAFF SALE PAYMENT')throw Error('Approved devices require the existing staff sale payment release');
+// Owner-controlled public merchant configuration. Preview builds never read it.
+const upiLive=live&&process.env.VE_STAFF_UPI_LIVE==='ENABLE UPI QR';
+let upiMerchant=null,upiVersion='';
+if(upiLive){
+  if(!approvedDeviceLive)throw Error('UPI QR requires approved billing devices');
+  const vpa=process.env.VE_STAFF_UPI_VPA||'',name=process.env.VE_STAFF_UPI_PAYEE_NAME||'';
+  try{buildUpiUri({vpa,name,reference:'VE-ABCDEFGH-0123456789abcdef',amount:1});}
+  catch{throw Error('Invalid or missing owner merchant UPI configuration');}
+  if(vpa!==vpa.trim()||name!==name.trim()||/@(?:invalid|example|test)$/i.test(vpa))throw Error('Invalid or missing owner merchant UPI configuration');
+  upiMerchant=Object.freeze({vpa,name});
+  upiVersion=createHash('sha256').update(JSON.stringify(upiMerchant)).digest('hex').slice(0,8);
+}
 const ownerFcmAcceptance=live&&process.env.VE_CUSTOMER_FCM_OWNER_ACCEPTANCE==='ENABLE OWNER FCM ACCEPTANCE';
 const publicFcmRelease=live&&process.env.VE_CUSTOMER_FCM_PUBLIC_RELEASE==='ENABLE CUSTOMER FCM CONSENT';
 if(ownerFcmAcceptance&&publicFcmRelease)throw Error('Choose exactly one Firebase release mode');
@@ -116,11 +130,26 @@ if (live) {
         copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
       }
     }
+    if(upiLive){
+      // Separate fixed module, no merchant editable fields or runtime URL inputs.
+      const model=readFileSync(join(root,'scripts/upi-qr-review.mjs'),'utf8');
+      writeFileSync(join(out,'js/upi-qr-live.mjs'),once(model,'const MERCHANT=null;','const MERCHANT=Object.freeze('+JSON.stringify(upiMerchant)+');'));
+      for(const [src,dst] of [['upi-qr-encoder.mjs','js/upi-qr-encoder.mjs'],['upi-qr-encoder-LICENSE.txt','js/upi-qr-encoder-LICENSE.txt'],['upi-qr-review.css','css/upi-qr-live.css']]){
+        copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
+      }
+      edit('js/bill.js',s=>{
+        s="import {qrPanel,syncQrPanel} from './upi-qr-live.mjs?v="+upiVersion+"';\n"+s;
+        s=once(s,"+'<label for=\"sale-mode\">'","+(!locked&&!confirmed&&!demo?qrPanel(t):'')+'<label for=\"sale-mode\">'");
+        return once(s,"  const r=evaluatePayment(saleTotal(),saleDraft);","  syncQrPanel(document.querySelector('.ve-upi-review'),{total:saleTotal(),amounts:saleDraft.amounts,mode:saleDraft.mode,key:saleFingerprint(),locked:!!saleAttempt||saleBusy,reference:estimate?.number,t,money});\n  const r=evaluatePayment(saleTotal(),saleDraft);");
+      });
+      edit('cart.html',s=>once(once(s,'js/bill.js?v=approveddevice2','js/bill.js?v=upi-'+upiVersion),'</head>','<link rel="stylesheet" href="css/upi-qr-live.css?v=1"></head>'));
+      files.push('js/upi-qr-live.mjs');
+    }
     // The version detector compares the embedded page marker to the manifest.
     // Derive a mode-specific release from the base release so future updates still propagate.
     const baseRelease=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
     const versionPattern=/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[a-z0-9][a-z0-9.-]{0,39}$/;
-    const staffRelease=baseRelease+(approvedDeviceLive?'.staff5ui2':'.staff4');
+    const staffRelease=baseRelease+(approvedDeviceLive?'.staff5ui2':'.staff4')+(upiLive?'.upi1.'+upiVersion:'');
     if(typeof baseRelease!=='string'||!versionPattern.test(baseRelease)||!versionPattern.test(staffRelease))throw Error('Invalid staff release marker');
     for(const page of ['index.html','products.html'])edit(page,html=>{
       const matches=[...html.matchAll(/(<script defer src="js\/app-updates\.js\?[^"]+" data-release=")([^"]+)("><\/script>)/g)];
