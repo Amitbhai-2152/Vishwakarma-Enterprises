@@ -17,5 +17,7 @@ export function enhanceApprovedHandoff(source,once){
 }
 export function enhanceApprovedBill(source,once){
  source=once(source,"./staff-price-handoff.js?v=selfclose2","./staff-price-handoff.js?v=approveddevice1");
+ source=once(source,"if(r.ok&&estimate?.number===reference){staff.enable();","if(r.ok&&estimate?.number===reference){const setup=$('#staff-device-setup');if(setup)setup.hidden=true;staff.enable();");
  return once(source,"notice(t('दुकान मोड नहीं खुला। नया कोड, एडमिन लॉगिन और पॉपअप जाँचें।','Shop mode unavailable. Check current code, admin sign-in and popup permission.'));","notice(t('दुकान मोड नहीं खुला। नया कोड और डिवाइस की मंज़ूरी जाँचें।','Shop mode unavailable. Check the current code and device approval.'));const setup=$('#staff-device-setup');if(setup)setup.hidden=false;");
 }
+
