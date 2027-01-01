@@ -267,9 +267,21 @@ const saleHtml=paymentHtml.replaceAll('cart-payment-review.html','cart-sale-revi
   .replace('अंतिम चरण में भुगतान, वैकल्पिक नोट और नोट छापने का विकल्प जाँचें।','अंतिम चरण में बिक्री और भुगतान दर्ज करें, फिर नमूना PDF/JPG या प्रिंट लें। असली भुगतान नहीं होगा।');
 writeFileSync(join(out,'cart-sale-review.html'),saleHtml);
 files.push('cart-sale-review.html','js/cart-sale-review.js','js/offer-demo-sale-review.js','js/bill-sale-pdf.js');
+// Only review builds emit the approved-device simulation.
+const deviceSample=once(saleSample,"const createStaffHandoff=()=>({unlock:async code=>({ok:code==='STAFF-23456789',paymentAvailable:code==='STAFF-23456789'}),close(){},completeSale:async(reference,payment)=>{const total=saleTotal(),paid=payment.allocations.reduce((n,a)=>n+a.amount,0);return {ok:true,reference,totalPaise:total,paidPaise:paid,duePaise:total-paid};}});","import {createDeviceReviewHandoff,wire} from './staff-device-review.js';\nconst createStaffHandoff=()=>createDeviceReviewHandoff(()=>saleTotal());\nwire();").replaceAll('cart-sale-review.html','cart-device-review.html').replaceAll('ve-sale-review-','ve-device-checkout-review-').replace("from './offer-demo-sale-review.js';","from './offer-demo-device-review.js';");
+writeFileSync(join(out,'js/cart-device-review.js'),deviceSample);
+writeFileSync(join(out,'js/offer-demo-device-review.js'),demoSource.replaceAll('ve-offer-demo-','ve-device-checkout-review-'));
+const deviceHtml=once(saleHtml.replaceAll('cart-sale-review.html','cart-device-review.html').replace('js/cart-sale-review.js?v=28c1','js/cart-device-review.js?v=device1'),'<main class="shell">',"<main class=\"shell\"><section class=\"device-panel\"><p class=\"device-warning\">FICTIONAL PREVIEW · NO REAL ORDERS</p><h2>Billing device approval</h2><p>Request approval once, copy the test ID and approve it in the owner simulator. Then enter the sample staff code in checkout.</p><div class=\"device-actions\"><button type=\"button\" id=\"device-request\" class=\"primary-device\">Request test device approval</button><button type=\"button\" id=\"device-refresh\">Check approval</button></div><label for=\"device-review-id\">Test device ID</label><input id=\"device-review-id\" readonly><div class=\"device-actions\"><button type=\"button\" id=\"device-copy\">Copy test device ID</button><a href=\"device-owner-review.html\">Open owner approval simulator</a></div><p id=\"device-review-status\" role=\"status\">Checking test device…</p><p>Sample code: <strong>STAFF-23456789</strong></p></section>").replace('</head>','<link rel="stylesheet" href="css/staff-device-review.css"></head>');
+writeFileSync(join(out,'cart-device-review.html'),deviceHtml);
+copyFileSync(join(root,'scripts/staff-device-review.mjs'),join(out,'js/staff-device-review.js'));
+copyFileSync(join(root,'scripts/device-owner-review.mjs'),join(out,'js/device-owner-review.js'));
+copyFileSync(join(root,'scripts/device-owner-review.html'),join(out,'device-owner-review.html'));
+copyFileSync(join(root,'scripts/staff-device-review.css'),join(out,'css/staff-device-review.css'));
+files.push('cart-device-review.html','js/cart-device-review.js','js/offer-demo-device-review.js','js/staff-device-review.js','js/device-owner-review.js','device-owner-review.html','css/staff-device-review.css');
 
 
-edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a></p>'));
+
+edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a> · <a href="cart-device-review.html">Approved-device billing preview</a></p>'));
 // Phase 35I: review-only consent UX. No source homepage change or live output.
 copyFileSync(join(root,'scripts/firebase-consent-review.html'),join(out,'firebase-consent-review.html'));
 copyFileSync(join(root,'scripts/firebase-consent-review.mjs'),join(out,'js/firebase-consent-review.js'));
