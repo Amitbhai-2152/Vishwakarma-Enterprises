@@ -278,6 +278,24 @@ const saleHtml=paymentHtml.replaceAll('cart-payment-review.html','cart-sale-revi
   .replace('अंतिम चरण में भुगतान, वैकल्पिक नोट और नोट छापने का विकल्प जाँचें।','अंतिम चरण में बिक्री और भुगतान दर्ज करें, फिर नमूना PDF/JPG या प्रिंट लें। असली भुगतान नहीं होगा।');
 writeFileSync(join(out,'cart-sale-review.html'),saleHtml);
 files.push('cart-sale-review.html','js/cart-sale-review.js','js/offer-demo-sale-review.js','js/bill-sale-pdf.js');
+// UPI QR review uses the same fictional sale renderer. It never emits a real payment URI.
+let upiSample=saleSample.replaceAll('cart-sale-review.html','cart-upi-review.html')
+  .replaceAll('ve-sale-review-','ve-upi-review-')
+  .replace("from './offer-demo-sale-review.js';","from './offer-demo-upi-review.js';");
+upiSample="import {qrPanel,syncQrPanel} from './upi-qr-review.mjs';\n"+upiSample;
+upiSample=once(upiSample,"+'<label for=\"sale-mode\">'","+(!locked&&!confirmed?qrPanel(t):'')+'<label for=\"sale-mode\">'");
+upiSample=once(upiSample,"  const r=evaluatePayment(saleTotal(),saleDraft);","  syncQrPanel(document.querySelector('.ve-upi-review'),{total:saleTotal(),amounts:saleDraft.amounts,mode:saleDraft.mode,key:saleFingerprint(),locked:!!saleAttempt||saleBusy,t,money});\n  const r=evaluatePayment(saleTotal(),saleDraft);");
+writeFileSync(join(out,'js/cart-upi-review.js'),upiSample);
+writeFileSync(join(out,'js/offer-demo-upi-review.js'),demoSource.replaceAll('ve-offer-demo-','ve-upi-review-'));
+const upiHtml=saleHtml.replaceAll('cart-sale-review.html','cart-upi-review.html')
+  .replace('js/cart-sale-review.js?v=28c1','js/cart-upi-review.js?v=upi1')
+  .replace('</head>','<link rel="stylesheet" href="css/upi-qr-review.css"></head>')
+  .replace('अंतिम चरण में बिक्री और भुगतान दर्ज करें, फिर नमूना PDF/JPG या प्रिंट लें। असली भुगतान नहीं होगा।','अंतिम चरण में वैकल्पिक UPI QR देखें। QR केवल नमूना है, असली भुगतान नहीं होगा।');
+writeFileSync(join(out,'cart-upi-review.html'),upiHtml);
+for(const [src,dst] of [['upi-qr-review.mjs','js/upi-qr-review.mjs'],['upi-qr-encoder.mjs','js/upi-qr-encoder.mjs'],['upi-qr-encoder-LICENSE.txt','js/upi-qr-encoder-LICENSE.txt'],['upi-qr-review.css','css/upi-qr-review.css']]){
+ copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
+}
+files.push('cart-upi-review.html','js/cart-upi-review.js','js/offer-demo-upi-review.js');
 // Only review builds emit the approved-device simulation.
 const deviceSample=once(saleSample,"const createStaffHandoff=()=>({unlock:async code=>({ok:code==='STAFF-23456789',paymentAvailable:code==='STAFF-23456789'}),close(){},completeSale:async(reference,payment)=>{const total=saleTotal(),paid=payment.allocations.reduce((n,a)=>n+a.amount,0);return {ok:true,reference,totalPaise:total,paidPaise:paid,duePaise:total-paid};}});","import {createDeviceReviewHandoff,wire} from './staff-device-review.js';\nconst createStaffHandoff=()=>createDeviceReviewHandoff(()=>saleTotal());\nwire();").replaceAll('cart-sale-review.html','cart-device-review.html').replaceAll('ve-sale-review-','ve-device-checkout-review-').replace("from './offer-demo-sale-review.js';","from './offer-demo-device-review.js';");
 writeFileSync(join(out,'js/cart-device-review.js'),deviceSample);
@@ -294,7 +312,7 @@ files.push('cart-device-review.html','js/cart-device-review.js','js/offer-demo-d
 
 
 
-edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a> · <a href="cart-device-review.html">Approved-device billing preview</a></p>'));
+edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a> · <a href="cart-device-review.html">Approved-device billing preview</a> · <a href="cart-upi-review.html">UPI QR checkout preview</a></p>'));
 // Phase 35I: review-only consent UX. No source homepage change or live output.
 copyFileSync(join(root,'scripts/firebase-consent-review.html'),join(out,'firebase-consent-review.html'));
 copyFileSync(join(root,'scripts/firebase-consent-review.mjs'),join(out,'js/firebase-consent-review.js'));

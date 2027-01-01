@@ -1,4 +1,19 @@
 import assert from 'node:assert/strict';
+import {remainingUpiPaise,rupees,buildUpiUri,previewQrText,qrMatrix} from '../scripts/upi-qr-review.mjs';
+const blank={cash:'',upi:'',bank:''};
+assert.equal(remainingUpiPaise(125001,blank),125001);
+assert.equal(remainingUpiPaise(100000,{cash:'400',upi:'0',bank:''}),60000);
+assert.equal(remainingUpiPaise(100000,{cash:'400.01',upi:'99.99',bank:''}),50000);
+for(const cash of ['-1','1e3','5.555','1000','1001','NaN'])assert.equal(remainingUpiPaise(100000,{...blank,cash}),null,cash);
+assert.equal(remainingUpiPaise(0,blank),null);assert.equal(remainingUpiPaise(100.5,blank),null);
+assert.equal(rupees(125001),'1250.01');
+const uri=buildUpiUri({vpa:'test@invalid',name:'VE Demo & Test',reference:'VE-ABCDEFGH-0123456789abcdef',amount:125001});
+assert.equal(uri,'upi://pay?pa=test%40invalid&pn=VE%20Demo%20%26%20Test&tr=VE-ABCDEFGH-0123456789abcdef&am=1250.01&cu=INR');
+assert.throws(()=>buildUpiUri({vpa:'test@invalid&am=1',name:'Demo',reference:'VE-ABCDEFGH-0123456789abcdef',amount:1}));
+assert.throws(()=>buildUpiUri({vpa:'test@invalid',name:'Demo',reference:'wrong',amount:1}));
+const demo=previewQrText(125001);assert(!demo.includes('upi:'));assert(demo.includes('1250.01'));
+const matrix=qrMatrix(demo);assert(matrix.length>=21);assert(matrix.every(row=>row.length===matrix.length&&row.every(v=>typeof v==='boolean')));assert.notDeepEqual(matrix,qrMatrix(previewQrText(125002)));
+
 import vm from 'node:vm';
 import { mkdtempSync, mkdirSync, copyFileSync, cpSync, readFileSync, writeFileSync, existsSync, rmSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +34,7 @@ try {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
-  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css','staff-device-review.mjs','device-owner-review.mjs','device-owner-review.html','staff-device-review.css','staff-device-live-build.mjs','staff-approved-client.mjs','staff-device-settings.mjs','staff-device-settings.html','staff-device-settings.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
+  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css','staff-device-review.mjs','device-owner-review.mjs','device-owner-review.html','staff-device-review.css','staff-device-live-build.mjs','staff-approved-client.mjs','staff-device-settings.mjs','staff-device-settings.html','staff-device-settings.css','upi-qr-review.mjs','upi-qr-encoder.mjs','upi-qr-encoder-LICENSE.txt','upi-qr-review.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -125,6 +140,13 @@ try {
 
 
 
+  const upiHtml=readFileSync(join(out,'cart-upi-review.html'),'utf8'),upiJs=readFileSync(join(out,'js/cart-upi-review.js'),'utf8');
+  assert.match(upiHtml,/connect-src 'none'/);assert.match(upiHtml,/STAFF-23456789/);assert.match(upiHtml,/upi-qr-review.css/);
+  assert.match(upiJs,/qrPanel\(t\)/);assert.match(upiJs,/syncQrPanel\(document\.querySelector/);
+  assert(!upiJs.includes('await handoff.submit('));assert(!upiJs.includes('await sendRegistration('));assert(!upiJs.includes('https://wa.me/'));
+  assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:upiJs,encoding:'utf8'}).status,0);
+  assert(!readFileSync(join(out,'js/bill.js'),'utf8').includes('qrPanel'));
+  assert(existsSync(join(out,'js/upi-qr-encoder.mjs')));
   const deviceHtml=readFileSync(join(out,'cart-device-review.html'),'utf8'),deviceJs=readFileSync(join(out,'js/cart-device-review.js'),'utf8'),ownerHtml=readFileSync(join(out,'device-owner-review.html'),'utf8');
   assert.match(deviceHtml,/connect-src 'none'/);assert.match(ownerHtml,/connect-src 'none'/);assert.match(deviceHtml,/Billing device settings/);assert(!deviceHtml.includes("device-review-id"));assert(!deviceHtml.includes("device-request"));assert.match(ownerHtml,/Request test device approval/);assert.match(ownerHtml,/Technical device details/);assert.match(ownerHtml,/staff-device-settings-review.css/);assert.match(deviceJs,/createDeviceReviewHandoff/);assert(!deviceJs.includes('await handoff.submit('));assert(!deviceJs.includes('await sendRegistration('));assert(!deviceJs.includes('https://wa.me/'));assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:deviceJs,encoding:'utf8'}).status,0);
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-device-review.html"/);
@@ -282,6 +304,7 @@ try {
   for(const path of ['js/staff-price-handoff.js','js/bill.js','js/staff-approved-client.js','js/staff-device-settings.js'])assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:readFileSync(join(out,path),'utf8'),encoding:'utf8'}).status,0,path);
   assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);checkRelease(sourceRelease+'.staff4');for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/window\.open\(/);
   assert.equal(run(live).status,0,'disable staff payment restores base release');
+  for(const p of ['cart-upi-review.html','js/cart-upi-review.js','js/upi-qr-review.mjs','js/upi-qr-encoder.mjs','css/upi-qr-review.css'])assert(!existsSync(join(out,p)),p+' must not be in live build');
   checkRelease(sourceRelease);
   // A changed page marker must fail closed rather than deploy an endless update prompt.
   writeFileSync(join(fixture,'products.html'),originalReleaseFiles[1].replace('data-release="'+sourceRelease+'"','data-release="2026.12.28-mismatch"'));
