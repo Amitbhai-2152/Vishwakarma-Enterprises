@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 const base = join(dirname(fileURLToPath(import.meta.url)), '..');
 const customerTest=spawnSync(process.execPath,[join(base,'tests/customer-firebase-enrollment.mjs')],{encoding:'utf8'});
 assert.equal(customerTest.status,0,customerTest.stdout+customerTest.stderr);
+const deviceClientTest=spawnSync(process.execPath,[join(base,'tests/staff-approved-client.mjs')],{encoding:'utf8'});
+assert.equal(deviceClientTest.status,0,deviceClientTest.stdout+deviceClientTest.stderr);
 const fixture = mkdtempSync(join(tmpdir(),'ve-preview-'));
 try {
   for (const path of ['js','css','data','intro','push','images','vendor','fonts']) cpSync(join(base,path),join(fixture,path),{recursive:true});
@@ -17,7 +19,7 @@ try {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
-  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
+  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css','staff-device-review.mjs','device-owner-review.mjs','device-owner-review.html','staff-device-review.css','staff-device-live-build.mjs','staff-approved-client.mjs','staff-device-settings.mjs','staff-device-settings.html','staff-device-settings.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -30,7 +32,7 @@ try {
     assert(!existsSync(join(out,'images/order-motion/unapproved.json')));
   };
   const original=readFileSync(join(fixture,'data/catalogue-controls.json'),'utf8');
-  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'',VE_CUSTOMER_FCM_PUBLIC_RELEASE:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
+  const env={...process.env,VE_CLOUDFLARE_LIVE:'',VE_STAFF_SALE_PAYMENT_LIVE:'',VE_STAFF_APPROVED_DEVICE_LIVE:'',VE_CLOUDFLARE_ONESIGNAL_APP_ID:'',VE_CUSTOMER_FCM_OWNER_ACCEPTANCE:'',VE_CUSTOMER_FCM_PUBLIC_RELEASE:'',WORKERS_CI:'',WORKERS_CI_BRANCH:''};
   const run=(extra={})=>spawnSync(process.execPath,[join(fixture,'scripts/build-cloudflare-preview.mjs')],{encoding:'utf8',env:{...env,...extra}});
   const out=join(fixture,'.cloudflare-preview');
   const releaseFiles=['index.html','products.html','app-release.json'];
@@ -123,6 +125,9 @@ try {
 
 
 
+  const deviceHtml=readFileSync(join(out,'cart-device-review.html'),'utf8'),deviceJs=readFileSync(join(out,'js/cart-device-review.js'),'utf8'),ownerHtml=readFileSync(join(out,'device-owner-review.html'),'utf8');
+  assert.match(deviceHtml,/connect-src 'none'/);assert.match(ownerHtml,/connect-src 'none'/);assert.match(deviceHtml,/Billing device settings/);assert(!deviceHtml.includes("device-review-id"));assert(!deviceHtml.includes("device-request"));assert.match(ownerHtml,/Request test device approval/);assert.match(ownerHtml,/Technical device details/);assert.match(deviceJs,/createDeviceReviewHandoff/);assert(!deviceJs.includes('await handoff.submit('));assert(!deviceJs.includes('await sendRegistration('));assert(!deviceJs.includes('https://wa.me/'));assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:deviceJs,encoding:'utf8'}).status,0);
+  assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-device-review.html"/);
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-review.html"/);
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);
   assert.match(readFileSync(join(out,'_redirects'),'utf8'),/^\/ \/index\.html 302/);
@@ -260,8 +265,22 @@ try {
   const liveSale=readFileSync(join(out,'js/bill.js'),'utf8');
   assert.match(liveSale,/saleCapable=r.paymentAvailable===true/);assert.match(liveSale,/handoff.completeSale/);assert.match(liveSale,/https:\/\/wa.me\//);
   assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/action:'completeSale'/);
+  for(const p of ['cart-device-review.html','device-owner-review.html','js/staff-device-review.js','js/cart-device-review.js','js/device-owner-review.js','js/offer-demo-device-review.js','css/staff-device-review.css'])assert(!existsSync(join(out,p)),p);
   assert(!existsSync(join(out,'cart-sale-review.html')));assert(!existsSync(join(out,'cart-payment-review.html')));
   assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:liveSale,encoding:'utf8'}).status,0);
+  const approvedAssets=['staff-device-settings.html','js/staff-device-settings.js','js/staff-approved-client.js','css/staff-device-settings.css'];
+  for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);
+  const deviceSwitch={VE_STAFF_APPROVED_DEVICE_LIVE:'ENABLE APPROVED BILLING DEVICES'};
+  assert.equal(run(deviceSwitch).status,0);for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);
+  assert.notEqual(run({...live,...deviceSwitch}).status,0);
+  const deviceLive=run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT',...deviceSwitch});assert.equal(deviceLive.status,0,deviceLive.stderr);
+  checkRelease(sourceRelease+'.staff5');
+  for(const p of approvedAssets)assert(existsSync(join(out,p)),p);
+  const deviceHandoff=readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),deviceBill=readFileSync(join(out,'js/bill.js'),'utf8'),deviceCart=readFileSync(join(out,'cart.html'),'utf8');
+  assert.match(deviceHandoff,/unlockApprovedDevice\(code,reference\)/);assert(!deviceHandoff.includes('window.open('));assert.match(deviceHandoff,/action:'completeSale'/);
+  assert.match(deviceBill,/staff-device-setup/);assert.match(deviceCart,/id="staff-device-setup"[^>]*hidden/);assert(!deviceCart.includes('Pairing key'));
+  for(const path of ['js/staff-price-handoff.js','js/bill.js','js/staff-approved-client.js','js/staff-device-settings.js'])assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:readFileSync(join(out,path),'utf8'),encoding:'utf8'}).status,0,path);
+  assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);checkRelease(sourceRelease+'.staff4');for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/window\.open\(/);
   assert.equal(run(live).status,0,'disable staff payment restores base release');
   checkRelease(sourceRelease);
   // A changed page marker must fail closed rather than deploy an endless update prompt.
@@ -274,3 +293,4 @@ try {
   assert.notEqual(run().status,0,'missing asset must fail before deploy');
   console.log('PASS review build, isolation, repeat build, source preservation, missing asset guard');
 } finally {rmSync(fixture,{recursive:true,force:true});}
+
