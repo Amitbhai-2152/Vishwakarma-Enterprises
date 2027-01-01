@@ -124,7 +124,7 @@ try {
 
 
   const deviceHtml=readFileSync(join(out,'cart-device-review.html'),'utf8'),deviceJs=readFileSync(join(out,'js/cart-device-review.js'),'utf8'),ownerHtml=readFileSync(join(out,'device-owner-review.html'),'utf8');
-  assert.match(deviceHtml,/connect-src 'none'/);assert.match(ownerHtml,/connect-src 'none'/);assert.match(deviceHtml,/Request test device approval/);assert.match(deviceJs,/createDeviceReviewHandoff/);assert(!deviceJs.includes('await handoff.submit('));assert(!deviceJs.includes('await sendRegistration('));assert(!deviceJs.includes('https://wa.me/'));assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:deviceJs,encoding:'utf8'}).status,0);
+  assert.match(deviceHtml,/connect-src 'none'/);assert.match(ownerHtml,/connect-src 'none'/);assert.match(deviceHtml,/Billing device settings/);assert(!deviceHtml.includes("device-review-id"));assert(!deviceHtml.includes("device-request"));assert.match(ownerHtml,/Request test device approval/);assert.match(ownerHtml,/Technical device details/);assert.match(deviceJs,/createDeviceReviewHandoff/);assert(!deviceJs.includes('await handoff.submit('));assert(!deviceJs.includes('await sendRegistration('));assert(!deviceJs.includes('https://wa.me/'));assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:deviceJs,encoding:'utf8'}).status,0);
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-device-review.html"/);
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-review.html"/);
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/X-Robots-Tag: noindex/);
@@ -278,3 +278,4 @@ try {
   assert.notEqual(run().status,0,'missing asset must fail before deploy');
   console.log('PASS review build, isolation, repeat build, source preservation, missing asset guard');
 } finally {rmSync(fixture,{recursive:true,force:true});}
+

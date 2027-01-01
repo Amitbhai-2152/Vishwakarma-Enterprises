@@ -20,20 +20,35 @@ async function keyRead(){const db=await openDB();try{return await new Promise((r
 async function keyWrite(key){const db=await openDB();try{await new Promise((res,rej)=>{const tx=db.transaction('keys','readwrite');tx.objectStore('keys').put(key,'device');tx.oncomplete=res;tx.onerror=tx.onabort=()=>rej(Error('STORAGE'));});}finally{db.close();}}
 const $=id=>document.getElementById(id),reg=()=>authority(localStorage);
 function note(v){if($('device-review-status'))$('device-review-status').textContent=v;}
-async function refresh(){try{const k=await keyRead();$('device-review-id').value=k?.id||'';const state=k?reg().status(k.id):'unknown';note(state==='approved'?'Test device approved. Apply sample code STAFF-23456789.':'Test device: '+state+'. Request approval if needed.');}catch{note('Test browser storage unavailable. Shop mode blocked.');}}
+async function refresh(){
+ try{
+  const k=await keyRead(),state=k?reg().status(k.id):'unknown';
+  if(location.pathname==='/cart-device-review.html'){
+   note(state==='approved'?'Billing device ready':'Staff billing requires one-time device setup.');
+   return;
+  }
+  $('device-review-id').value=k?.id||'';
+  $('owner-id').value=k?.id||'';
+  $('device-request').disabled=state==='approved'||state==='pending'||state==='revoked';
+  $('device-copy').disabled=!k;
+  $('owner-approve').disabled=state!=='pending';
+  $('owner-revoke').disabled=state!=='approved';
+  note(state==='approved'?'Approved. No further approval is necessary on this browser.':state==='pending'?'Awaiting owner approval.':state==='revoked'?'Device revoked. Shop mode blocked.':state==='expired'?'Request expired. Request approval again.':'This device has not been set up.');
+ }catch{note('Test browser storage unavailable. Shop mode blocked.');}
+}
 export function wire(){
  if(!allowed())return;
- if(location.pathname==='/cart-device-review.html'){
-  $('device-request').addEventListener('click',async()=>{const b=$('device-request');b.disabled=true;try{let k=await keyRead();if(!k){k=await createKey();await keyWrite(k);}await reg().request(k);await refresh();}catch{note('Test registration failed.');}finally{b.disabled=false;}});
-  $('device-copy').addEventListener('click',async()=>{const e=$('device-review-id');if(!e.value)return;try{await navigator.clipboard.writeText(e.value);note('Test device ID copied.');}catch{e.select();note('Copy the selected ID.');}});
-  $('device-refresh').addEventListener('click',refresh);window.addEventListener('pageshow',refresh);refresh();
- }else{
-  const run=action=>{try{const a=reg(),id=$('owner-id').value.trim(),ok=a[action](id);$('owner-result').textContent=ok?'Test device state: '+a.status(id):'No change. Check test device ID.';}catch{$('owner-result').textContent='Preview storage unavailable.';}};
+ if(location.pathname==='/device-owner-review.html'){
+  $('device-request').addEventListener('click',async()=>{const b=$('device-request');b.disabled=true;try{let k=await keyRead();if(!k){k=await createKey();await keyWrite(k);}await reg().request(k);}catch{$('owner-result').textContent='Test registration failed.';}finally{await refresh();}});
+  $('device-copy').addEventListener('click',async()=>{const e=$('device-review-id');if(!e.value)return;try{await navigator.clipboard.writeText(e.value);$('owner-result').textContent='Test device ID copied.';}catch{e.select();$('owner-result').textContent='Copy the selected ID.';}});
+  const run=async action=>{try{const a=reg(),id=$('owner-id').value.trim(),ok=a[action](id);$('owner-result').textContent=ok?'Test device state: '+a.status(id):'No change. Check test device ID.';}catch{$('owner-result').textContent='Preview storage unavailable.';}await refresh();};
   $('owner-approve').addEventListener('click',()=>run('approve'));$('owner-revoke').addEventListener('click',()=>run('revoke'));
  }
+ window.addEventListener('pageshow',refresh);window.addEventListener('storage',e=>{if(e.key===KEY)refresh();});refresh();
 }
 export function createDeviceReviewHandoff(totalForSale){
  let active=null;
  async function proof(k,action,reference,code){const a=reg(),c=a.challenge(k.id,action,reference,code);return !!c&&await a.verify(c,await sign(k,c));}
- return {async unlock(code,reference){active=null;if(!allowed())return {ok:false,code:'REVIEW_ONLY'};try{const k=await keyRead();if(!k||!await proof(k,'unlock',reference,code)){note('Blocked. Approve this test device and enter the sample code.');return {ok:false,code:'DEVICE_DENIED'};}active={k,reference};note('Shop mode unlocked on this approved test device. No tab opened.');return {ok:true,paymentAvailable:true,walkInAvailable:true};}catch{note('Test authorization failed.');return {ok:false,code:'DEVICE_DENIED'};}},close(){active=null;},async completeSale(reference,payment){try{if(!allowed()||!active||active.reference!==reference||!await proof(active.k,'sale',reference))return {ok:false,code:'DEVICE_DENIED'};const total=totalForSale(),paid=payment.allocations.reduce((n,a)=>n+a.amount,0);if(!Number.isSafeInteger(total)||!Number.isSafeInteger(paid)||paid<0||paid>total)return {ok:false,code:'BAD_REQUEST'};return {ok:true,reference,totalPaise:total,paidPaise:paid,duePaise:total-paid};}catch{return {ok:false,code:'DEVICE_DENIED'};}}};
+ return {async unlock(code,reference){active=null;if(!allowed())return {ok:false,code:'REVIEW_ONLY'};try{const k=await keyRead();if(!k||!await proof(k,'unlock',reference,code)){note('Staff code or device not authorized. Check device settings.');return {ok:false,code:'DEVICE_DENIED'};}active={k,reference};note('Shop mode active.');return {ok:true,paymentAvailable:true,walkInAvailable:true};}catch{note('Test authorization failed.');return {ok:false,code:'DEVICE_DENIED'};}},close(){active=null;},async completeSale(reference,payment){try{if(!allowed()||!active||active.reference!==reference||!await proof(active.k,'sale',reference))return {ok:false,code:'DEVICE_DENIED'};const total=totalForSale(),paid=payment.allocations.reduce((n,a)=>n+a.amount,0);if(!Number.isSafeInteger(total)||!Number.isSafeInteger(paid)||paid<0||paid>total)return {ok:false,code:'BAD_REQUEST'};return {ok:true,reference,totalPaise:total,paidPaise:paid,duePaise:total-paid};}catch{return {ok:false,code:'DEVICE_DENIED'};}}};
 }
+
