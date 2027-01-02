@@ -71,7 +71,7 @@ try {
   for(const p of serviceAssets)assert(existsSync(join(out,p)),p+' review only');
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-service-review.html"/);
   assert.match(readFileSync(join(out,'cart-service-review.html'),'utf8'),/connect-src 'none'; worker-src 'none'/);
-  assert.match(readFileSync(join(out,'cart-service-checkout-review.html'),'utf8'),/connect-src 'none'; worker-src 'none'/);
+  assert.match(readFileSync(join(out,'cart-service-checkout-review.html'),'utf8'),/connect-src 'none'; base-uri 'none'; form-action 'none'/);
   assert.match(readFileSync(join(out,'cart-service-checkout-review.html'),'utf8'),/js\/cart-service-checkout-review.js/);
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-service-checkout-review.html"/);
   assert.equal(run().status,0,'repeat build should be safe');
