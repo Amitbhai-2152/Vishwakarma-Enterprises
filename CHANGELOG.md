@@ -2,6 +2,9 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2027-01-02 — Service billing Phase 3A counterpart
+- [Admin draft PR #79](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/79) prepares the signed Admin submission, typed Orders details and service-bound initial-payment ticket. Mock Admin regressions passed; public register release lock remains false, no public code or external settings changed in this documentation update. Inventory, analytics, finance, invoice archive and actual staff cart integration remain required. Rollback: revert this documentation commit; no live migration.
+
 ## Unreleased — 2027-01-02 — Smart Service Billing Phase 2B: release-locked signed register protocol
 - Add distinct staff-service-prod HMAC bridge, hard-coded release lock plus prospective independent script property, shared fixed/whole-unit service validator, separate service-only or mixed pickup totals, existing product verifier/no-offer rules, canonical typed Items JSON, bound register and exact retry acknowledgement. Existing 21-column schema and regular customer/old staff flows unchanged; no live setup or Admin counterpart yet. Local generated-code, register smoke, foundation and preview tests passed (mock-only service write and retry, hard lock even with property true, payment declaration/discount/price/quantity/tamper guards). Full CI pending; Admin signer/payment, inventory, finance/archive and actual cart integration/activation remain required. [Contract and gates](docs/SERVICE-BILLING-PHASE-2B.md). Rollback: revert reviewed commit; no external settings/data altered.
 
