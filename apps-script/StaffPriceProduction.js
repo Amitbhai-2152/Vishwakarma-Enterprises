@@ -43,7 +43,7 @@ function staffWalkInPayment(p,total){
 }
 function staffPriceAuthorize(e,now){
   const c=staffPriceConfig();
-  if(!staffPriceExact(e,['bridge','epoch','issuedAt','nonce','payload','signature'])||!['staff-price-prod','staff-price-prod-probe'].includes(e.bridge)||
+  if(!staffPriceExact(e,['bridge','epoch','issuedAt','nonce','payload','signature'])||!['staff-price-prod','staff-price-prod-probe','staff-service-prod'].includes(e.bridge)||
     e.epoch!==c.epoch||!Number.isSafeInteger(e.issuedAt)||e.issuedAt>now+5000||now-e.issuedAt>120000||
     typeof e.nonce!=='string'||! /^[a-f0-9]{32}$/.test(e.nonce)||typeof e.payload!=='string'||e.payload.length>REG_LIMITS.body||
     typeof e.signature!=='string'||! /^[a-f0-9]{64}$/.test(e.signature))throw registerError('STAFF_DENIED');
@@ -51,10 +51,16 @@ function staffPriceAuthorize(e,now){
   if(!rstEqual(e.signature,expected))throw registerError('STAFF_DENIED');
   let body;try{body=JSON.parse(e.payload);}catch{throw registerError('BAD_REQUEST');}
   if(e.bridge==='staff-price-prod-probe'){if(!staffPriceExact(body,['actor'])||body.actor!=='Amitbhai-2152')throw registerError('STAFF_DENIED');return {probe:true};}
+  if(e.bridge==='staff-service-prod')return staffServiceAuthorize(body);
+  return staffPriceCleanBody(body);
+}
+// Shared strict staff request/override parser; empty products are only valid
+// after the distinct signed service bridge has passed its release gate.
+function staffPriceCleanBody(body,{allowEmptyItems=false}={}){
   const walkIn=body?.request?.version===4;
   if(!staffPriceExact(body,['actor','request','overrides',...(walkIn?['walkInPayment']:[])])||body.actor!=='Amitbhai-2152'||!Array.isArray(body.overrides)||
      body.overrides.length>REG_LIMITS.items)throw registerError('BAD_REQUEST');
-  const request=cleanRegistration(body.request,{walkIn}),seen=new Set();
+  const request=cleanRegistration(body.request,{walkIn,allowEmptyItems}),seen=new Set();
   const walkInPayment=walkIn?staffWalkInPayment(body.walkInPayment,request.estimate.netItemsPaise):null;
   // Known TEST fixtures cannot be submitted to this production path.
   if(request.estimate.items.some(i=>i.productId.startsWith('DEMO-'))||/^TEST STAFF$/i.test(request.contact.name)||request.contact.mobile==='9000000000'||request.deliveryLocation?.pin==='123456'||['काल्पनिक गाँव','Fictional TEST village'].includes(request.deliveryLocation?.village))throw registerError('BAD_REQUEST');

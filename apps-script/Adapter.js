@@ -97,11 +97,13 @@ function doPost(event){
     if(typeof raw!=='string'||raw.length>REG_LIMITS.body)throw registerError('BAD_REQUEST');
     let body;try{body=JSON.parse(raw);}catch{throw registerError('BAD_REQUEST');}
     if(body?.bridge==='restrictions')return rstBridge(body);
-    const staff=['staff-price-prod','staff-price-prod-probe'].includes(body?.bridge)?staffPriceAuthorize(body,Date.now()):null;
+    const staff=['staff-price-prod','staff-price-prod-probe','staff-service-prod'].includes(body?.bridge)?staffPriceAuthorize(body,Date.now()):null;
     if(staff?.probe){registerSheet();return result({ok:true,service:'staff-price-prod',version:1,walkInAvailable:true});}
     const request=staff?staff.request:cleanRegistration(body);
-    const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(staff?{source:'STAFF_PRODUCTION',...staff}:request));
-    const verify=(published,deliverySettings,now)=>staff?
+    const service=staff?.serviceSchemaVersion===1;
+    const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(staff?{source:service?'STAFF_SERVICE_PRODUCTION':'STAFF_PRODUCTION',...staff}:request));
+    const ack=()=>({...publicAck(request),...(service?{serviceBillingSaved:true}:{})});
+    const verify=(published,deliverySettings,now)=>service?staffServiceVerify(staff,published.products,now):staff?
       staffPriceVerify(staff,published.products,published.controls.offers?published.rules:[],now,deliverySettings,published.controls.minDelivery*100):
       verifyRegistration(request,published.products,published.rules,now,deliverySettings,published.controls.minDelivery*100);
     // A lost response can be retried even after MRP changes; only the exact
@@ -113,7 +115,7 @@ function doPost(event){
       if(!decision.existing)rstOrderCheck(request.contact.mobile,now);
       return decision.existing;
     });
-    if(already)return result(publicAck(request));
+    if(already)return result(ack());
     const published=loadPublishedData();
     const deliverySettings=loadDeliverySettings(request.estimate.delivery.method);
     verify(published,deliverySettings,Date.now());
@@ -139,7 +141,7 @@ function doPost(event){
         // will not cause reuse if the owner kept this script's properties.
         PropertiesService.getScriptProperties().setProperty(REG_SEQ_PROPERTY,String(decision.sequence));
       }
-      return result(publicAck(request));
+      return result(ack());
     });
   }catch(err){
     const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','DELIVERY_CHANGED','PIN_MISMATCH','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE','STAFF_DENIED','STAFF_INCOMPLETE'];

@@ -1,0 +1,116 @@
+/* Integrated service checkout only. Existing screen/print/PDF templates stay intact. */
+@media screen {
+  .ve-service-checkout {
+    --svc-forest: #124b3b;
+    --svc-forest-deep: #0c382d;
+    --svc-mint: #e7f4ed;
+    --svc-edge: #bdd7c8;
+    --svc-plum: #542038;
+    --svc-gold: #c99351;
+    --svc-paper: #fffefa;
+    background: radial-gradient(ellipse at 100% 0%, #e3eadd 0, transparent 36rem),
+                radial-gradient(ellipse at 0 0%, #efdac1 0, transparent 33rem), #f5f2eb;
+  }
+  .ve-service-checkout .shell {width:min(1250px,calc(100% - 40px))}
+  .ve-service-checkout .bar {border-bottom:1px solid #dfd2c4}
+  .ve-service-checkout .cart-review-note {
+    border-color:#d7bd91;background:#fff7e7;border-radius:14px;padding:14px 18px;
+    font-size:14px;line-height:1.65;
+  }
+  .ve-service-checkout .cart-review-note strong {color:#704410;font-weight:800}
+  .ve-service-checkout .cart-review-note p {margin:3px 0 0}
+  .ve-service-checkout .cart-intro h1 {color:var(--svc-plum);letter-spacing:-.035em}
+  .ve-service-checkout #steps {background:rgba(255,254,250,.94);border-radius:18px;padding:9px;box-shadow:0 4px 14px #35252209}
+  .ve-service-checkout #steps [aria-current] {background:#e4f0e9;color:var(--svc-forest);box-shadow:inset 0 0 0 1px #b7d4c4}
+  .ve-service-checkout #steps [aria-current] span {background:var(--svc-forest);color:white}
+  .ve-service-checkout #paper {border:1px solid #d8c8b8;border-radius:20px;box-shadow:0 12px 35px #42263912}
+  .ve-service-checkout .mast {background:linear-gradient(125deg,#472033 0%,#642940 62%,#784048);border-bottom:4px solid #d5ac71}
+  .ve-service-checkout #paper .heads {background:#f0e8de;border-radius:10px;color:#513c35}
+  .ve-service-checkout #paper .line:not(.heads) {border-color:#ece4da}
+  .ve-service-checkout #paper .line.service-line {
+    background:linear-gradient(105deg,#eaf5ee,#f8fcf8);border:1px solid #c3dbca;
+    border-radius:12px;padding:14px 10px;margin:9px 0;
+  }
+  .ve-service-checkout #paper .service-line .item strong {color:var(--svc-forest);font-weight:800}
+  .ve-service-checkout #paper .service-line .item small {
+    width:fit-content;color:var(--svc-forest);background:#d8eadf;
+    border-radius:6px;padding:2px 8px;font-size:13px;font-weight:750;
+  }
+  .ve-service-checkout #paper .service-line .rate,.ve-service-checkout #paper .service-line .count {color:#3c5c4a}
+  .ve-service-checkout #paper .service-line .amount {color:var(--svc-forest-deep);font-size:19px}
+  .ve-service-checkout #paper .service-line .adjust {justify-content:flex-start}
+  .ve-service-checkout #paper .summary .sum {background:linear-gradient(125deg,#472033,#722d45);border-color:#472033;border-radius:13px;box-shadow:0 7px 16px #54203814}
+  .ve-service-checkout #actions>section {background:var(--svc-paper);border-radius:20px;box-shadow:0 12px 30px #42263912}
+  .ve-service-checkout #actions .intro {margin-bottom:15px}
+  .ve-service-checkout #actions .service-panel {
+    background:linear-gradient(150deg,#ecf6ef,#fffefa)!important;
+    border:1px solid var(--svc-edge)!important;border-top:4px solid var(--svc-forest)!important;
+    border-radius:18px!important;padding:18px!important;margin:15px 0!important;
+    box-shadow:0 6px 18px #124b3b0c!important;gap:12px;color:var(--svc-forest-deep);
+  }
+  .ve-service-checkout .service-panel h3 {font-size:22px;line-height:1.35;margin:0;color:var(--svc-forest-deep);font-weight:800}
+  .ve-service-checkout #service-form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+  .ve-service-checkout .service-field {display:grid;gap:5px;min-width:0}
+  .ve-service-checkout .service-field-wide,.ve-service-checkout #service-form>button,.ve-service-checkout #service-form>small {grid-column:1/-1}
+  .ve-service-checkout #service-form label {font-size:14px;font-weight:750;color:#264c3d;line-height:1.4}
+  .ve-service-checkout #service-form input,.ve-service-checkout #service-form select {
+    display:block;box-sizing:border-box;min-width:0;width:100%;min-height:50px;
+    border:1px solid #a7c8b6;border-radius:11px;background:white;color:#193d30;
+    padding:10px 11px;line-height:1.4;font-family:inherit;font-size:16px;font-weight:700;
+  }
+  .ve-service-checkout #service-form input[readonly] {background:#eef3ee;color:#536758}
+  .ve-service-checkout #service-form input:focus,.ve-service-checkout #service-form select:focus {outline:2px solid #237353;outline-offset:2px}
+  .ve-service-checkout #service-form .service-save {
+    background:linear-gradient(120deg,#0c382d,#17674c);color:white;border:1px solid #124b3b;
+    min-height:54px;font-size:16px;margin:3px 0 0;border-radius:12px;box-shadow:0 5px 13px #124b3b22;
+  }
+  .ve-service-checkout #service-form small {font-size:13px;line-height:1.55;color:#486255}
+  .ve-service-checkout [data-service-start],.ve-service-checkout [data-service-sample-start] {
+    background:#e7f3eb;color:var(--svc-forest-deep);border:1px solid #a7c8b6;
+    border-radius:12px;font-weight:800;min-height:52px;white-space:normal;
+  }
+  .ve-service-checkout #steps [data-service-start] {grid-column:1/-1;max-width:420px;justify-self:center}
+  .ve-service-checkout #actions .payment-review {border-radius:17px;border-color:#b5d2c2;background:linear-gradient(150deg,#ecf6ef,#fffefa);box-shadow:0 5px 16px #124b3b0b;gap:13px}
+  .ve-service-checkout .payment-head h3 {font-size:23px;color:var(--svc-forest-deep)}
+  .ve-service-checkout .payment-mark {background:var(--svc-forest);border-radius:12px}
+  .ve-service-checkout .payment-totals {gap:6px}
+  .ve-service-checkout .payment-totals>div {background:#dcefe3;border:1px solid #bdd7c8;padding:12px 7px}
+  .ve-service-checkout .payment-totals>div:last-child {background:#fff0d6;border-color:#ecd2a2;color:#75430d}
+  .ve-service-checkout .payment-totals strong {font-size:clamp(15px,1.7vw,19px)}
+  .ve-service-checkout [data-sale-submit] {background:linear-gradient(120deg,#0c382d,#17674c);border-color:#124b3b}
+  .ve-service-checkout :is(button,select,input,textarea,a):focus-visible {outline:3px solid #a56a26;outline-offset:3px}
+  .ve-service-checkout #jump {border-radius:14px}
+}
+@media screen and (min-width:931px) {
+  .ve-service-checkout #desk {grid-template-columns:minmax(0,1.65fr) minmax(350px,1fr);gap:clamp(20px,2.4vw,30px)}
+}
+@media screen and (max-width:930px) {
+  .ve-service-checkout #desk {grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-width:570px) {
+  .ve-service-checkout .shell {width:calc(100% - 24px)}
+  .ve-service-checkout .cart-review-note {padding:12px 13px}
+  .ve-service-checkout #paper,.ve-service-checkout #actions>section {border-radius:15px}
+  .ve-service-checkout .mast {border-radius:14px 14px 0 0}
+  .ve-service-checkout #actions .service-panel {padding:14px!important}
+  .ve-service-checkout #paper .line.service-line {padding:13px 10px}
+  .ve-service-checkout .payment-totals strong {font-size:16px}
+  .ve-service-checkout #service-form {gap:10px}
+}
+@media screen and (max-width:355px) {
+  .ve-service-checkout .shell {width:calc(100% - 16px)}
+  .ve-service-checkout #service-form {grid-template-columns:minmax(0,1fr)}
+  .ve-service-checkout .payment-totals {grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .ve-service-checkout #service-form :is(input,select,button),.ve-service-checkout [data-service-start],.ve-service-checkout [data-service-sample-start] {
+    transition:background-color .17s ease,border-color .17s ease,box-shadow .17s ease,transform .17s ease;
+  }
+  .ve-service-checkout #service-form .service-save:hover:enabled {box-shadow:0 8px 20px #124b3b30;transform:translateY(-1px)}
+  .ve-service-checkout #service-form .service-save:active:enabled {transform:translateY(0)}
+  .ve-service-checkout .service-line {animation:service-row-in .24s ease-out both}
+  @keyframes service-row-in {from{opacity:.75;transform:translateY(3px)}to{opacity:1;transform:none}}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ve-service-checkout .service-panel,.ve-service-checkout .service-line,.ve-service-checkout #service-form * {animation:none!important;transition:none!important}
+}

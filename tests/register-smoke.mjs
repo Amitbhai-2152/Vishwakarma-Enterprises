@@ -277,3 +277,77 @@ props.set('STAFF_PRICE_PROD_EPOCH','f'.repeat(32));assert.equal(post(prodEnvelop
 props.delete('STAFF_PRICE_PROD_REGISTER_ENABLED');assert.equal(post(prodEnvelope(staffBody,now,'f'.repeat(32))).code,'STAFF_DENIED');
 assert.equal(rows.length,beforeStaff+3);assert.deepEqual(post(request),a,'normal exact retry remains compatible');
 console.log('PASS: production binding, disabled default, read-only probe, TEST denial, signed staff subtotal and offer, delivery verification, untouched normal retry, sequence and audit.');
+
+
+// Phase 2B: service bridge is HARD LOCKED in the shipped bundle. Exercise
+// release behavior and then activate ONLY the in-memory mocked VM function.
+// No external network/sheet is used; do not deploy this mock.
+now+=86400000;mrp=450;operational=defaults;
+props.set('STAFF_PRICE_PROD_EPOCH',productionEpoch);
+props.set('STAFF_PRICE_PROD_REGISTER_ENABLED','true');
+const sev=(body,time=now)=>prodEnvelope(body,time,productionEpoch,'staff-service-prod');
+const serviceBody=clone(staffBody);
+serviceBody.request.requestId='b1'.repeat(16);serviceBody.request.estimate.reference='VE-SVC2027A';
+serviceBody.request.contact={name:'Mock service buyer',mobile:'9876543212',address:'',note:''};
+serviceBody.request.requestedCode='';Object.assign(serviceBody.request.estimate,{offer:null,discountPaise:0,knownSubtotalPaise:410000,netItemsPaise:410000});
+serviceBody.services=[{kind:'service',serviceId:'SVC-BOREWELL',unit:'foot',quantity:100,unitPricePaise:2500}];
+const beforeService=rows.length;
+assert.equal(post(sev(serviceBody)).code,'STAFF_DENIED','default release gate');
+props.set('STAFF_SERVICE_PROD_REGISTER_ENABLED','true');
+assert.equal(post(sev(serviceBody)).code,'STAFF_DENIED','hard release lock survives property activation');
+assert.equal(post(prodEnvelope(serviceBody)).code,'BAD_REQUEST','old signed staff bridge rejects new service fields');
+assert.equal(rows.length,beforeService);
+vm.runInContext('staffServiceReleaseReady=()=>true;',ctx); // mock ONLY
+props.delete('STAFF_SERVICE_PROD_REGISTER_ENABLED');
+assert.equal(post(sev(serviceBody)).code,'STAFF_DENIED','property still required');
+props.set('STAFF_SERVICE_PROD_REGISTER_ENABLED','true');
+assert.equal(post({...sev(serviceBody),signature:'0'.repeat(64)}).code,'STAFF_DENIED');
+assert.equal(post(sev(serviceBody,now-120001)).code,'STAFF_DENIED');
+const tamperService=sev(serviceBody);tamperService.payload=tamperService.payload.replace('"quantity":100','"quantity":101');assert.equal(post(tamperService).code,'STAFF_DENIED');
+const serviceChange=(fn)=>{const b=clone(serviceBody);fn(b);return post(sev(b));};
+assert.equal(serviceChange(b=>b.services[0].serviceId='SVC-UNKNOWN').code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.services.push(clone(b.services[0]))).code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.services[0].quantity=1.5).code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.services[0].name='Forged').code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.services[0].unit='day').code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.services[0].quantity=101).code,'PRICE_CHANGED');
+assert.equal(serviceChange(b=>b.request.estimate.netItemsPaise=409999).code,'PRICE_CHANGED');
+assert.equal(serviceChange(b=>b.request.estimate.discountPaise=1).code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.request.requestedCode='MOCK10').code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.request.estimate.delivery={method:'delivery',feePaise:0}).code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.overrides[0].expectedMrpPaise=45100).code,'PRICE_CHANGED');
+assert.equal(serviceChange(b=>b.request.estimate.items[0].productId='SVC-BOREWELL').code,'BAD_REQUEST');
+assert.equal(serviceChange(b=>b.request.contact.name='TEST STAFF').code,'BAD_REQUEST');
+operational={...defaults,maxQuantity:99};assert.equal(post(sev(serviceBody)).code,'QUANTITY_LIMIT');operational=defaults;
+assert.equal(rows.length,beforeService);
+const mixedAck=post(sev(serviceBody));assert(mixedAck.ok,JSON.stringify(mixedAck));assert.equal(mixedAck.serviceBillingSaved,true);
+assert.equal(rows.length,beforeService+1);assert.equal(rows.at(-1)[15],4100);
+const mixedAudit=JSON.parse(rows.at(-1)[18]);
+assert.equal(mixedAudit[0].kind,'product');assert.equal(mixedAudit[0].priceSource,'STAFF_OVERRIDE');assert.equal(mixedAudit[0].sellingPricePaise,40000);
+assert.equal(mixedAudit[1].kind,'service');assert.equal(mixedAudit[1].name,'Borewell service');assert.equal(mixedAudit[1].priceSource,'STAFF_SERVICE');assert.equal(mixedAudit[1].amountPaise,250000);
+assert(!Object.hasOwn(mixedAudit[1],'productId'),'no fake catalogue ID');assert.equal(rows.at(-1).length,21);
+mrp=475;assert.deepEqual(post(sev(serviceBody)),mixedAck,'exact retry survives changed MRP');mrp=450;
+assert.equal(rows.length,beforeService+1);
+assert.equal(serviceChange(b=>b.request.contact.note='Changed').code,'REQUEST_CONFLICT');
+assert.equal(serviceChange(b=>b.request.requestId='b5'.repeat(16)).code,'REFERENCE_CONFLICT');
+
+const only=clone(serviceBody);only.request.requestId='b2'.repeat(16);only.request.estimate.reference='VE-SVC2027B';
+only.request.contact.mobile='9876543213';only.request.estimate.items=[];only.overrides=[];
+only.services=[{kind:'service',serviceId:'SVC-RENTAL',unit:'day',quantity:2,unitPricePaise:80000}];
+Object.assign(only.request.estimate,{knownSubtotalPaise:160000,netItemsPaise:160000});
+assert.equal(post(only.request).code,'BAD_REQUEST','ordinary public empty products remain denied');
+failProperty=true;
+assert.equal(post(sev(only)).code,'REGISTER_UNAVAILABLE','lost acknowledgement after mocked append');
+assert.equal(rows.length,beforeService+2);
+const onlyAck=post(sev(only));assert(onlyAck.ok,JSON.stringify(onlyAck));assert.equal(onlyAck.serviceBillingSaved,true);
+assert.equal(rows.length,beforeService+2);assert.equal(rows.at(-1)[15],1600);
+assert.equal(JSON.parse(rows.at(-1)[18]).length,1);
+const walk=clone(only);walk.request.version=4;walk.request.requestId='b3'.repeat(16);walk.request.estimate.reference='VE-SVC2027C';
+walk.request.contact={name:'',mobile:'',address:'',note:''};walk.walkInPayment={mode:'full',allocations:[{method:'CASH',amount:160000}],note:''};
+const wrongPaid=clone(walk);wrongPaid.walkInPayment.allocations[0].amount=159999;assert.equal(post(sev(wrongPaid)).code,'BAD_CONTACT');
+const walkAck=post(sev(walk));assert(walkAck.ok,JSON.stringify(walkAck));assert.equal(walkAck.walkInSaved,true);
+assert.equal(rows.at(-1)[5],"'Walk-in Customer");assert.equal(rows.length,beforeService+3);
+props.delete('STAFF_SERVICE_PROD_REGISTER_ENABLED');assert.equal(post(sev(only)).code,'STAFF_DENIED','pause blocks even exact retry');
+vm.runInContext('staffServiceReleaseReady=()=>false;',ctx);
+props.delete('STAFF_PRICE_PROD_REGISTER_ENABLED');
+console.log('PASS: hard release lock, distinct signed service bridge, tampering/discount/quantity/stale price rejection, service-only + mixed canonical rows, walk-in full payment declaration, lost ack and exact retry, no fake SKU or schema changes');
