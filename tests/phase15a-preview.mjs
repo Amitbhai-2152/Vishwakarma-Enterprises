@@ -131,7 +131,7 @@ try {
   assert.match(readFileSync(join(out,'js/bill-payment-review-pdf.js'),'utf8'),/format==='jpg'\?sheets/);
   assert(!cartSample.includes('billSharePanel'));
   const saleHtml=readFileSync(join(out,'cart-sale-review.html'),'utf8'),saleJs=readFileSync(join(out,'js/cart-sale-review.js'),'utf8');
-  assert.match(saleHtml,/connect-src 'none'/);assert.match(saleJs,/SAMPLE PAYMENT/);
+  assert.match(saleHtml,/connect-src 'none'/);assert.match(saleJs,/SAMPLE PAYMENT/);assert.match(saleJs,/saleShareText/);assert.match(saleJs,/data-sale-copy-caption/);assert.match(saleJs,/navigator\.share\(payload\)/);
   assert.match(saleJs,/staffAllowed=true/);assert.match(saleJs,/paymentAvailable:code==='STAFF-23456789'/);
   assert(!saleJs.includes('https://wa.me/'));assert(!saleJs.includes('await handoff.submit('));assert(!saleJs.includes('await sendRegistration('));assert(!saleJs.includes('staff-price-handoff.js'));
   assert.match(saleJs,/validSaleAck\(result,estimate.number,total,paid\)/);
@@ -283,9 +283,9 @@ try {
   assert.match(readFileSync(join(out,'js/order-push-device.js'),'utf8'),/ORDER_DEVICE_LIVE=false/);
   assert.match(readFileSync(join(out,'index.html'),'utf8'),/REVIEW ONLY/);
   assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);
-  checkRelease(sourceRelease+'.staff4');
+  checkRelease(sourceRelease+'.staff4share1');
   const liveSale=readFileSync(join(out,'js/bill.js'),'utf8');
-  assert.match(liveSale,/saleCapable=r.paymentAvailable===true/);assert.match(liveSale,/handoff.completeSale/);assert.match(liveSale,/https:\/\/wa.me\//);
+  assert.match(liveSale,/saleCapable=r.paymentAvailable===true/);assert.match(liveSale,/handoff.completeSale/);assert.match(liveSale,/https:\/\/wa.me\//);assert.match(liveSale,/saleShareChatUrl/);assert.match(liveSale,/data-sale-copy-caption/);assert.match(liveSale,/navigator\.share\(payload\)/);
   assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/action:'completeSale'/);
   for(const p of ['cart-device-review.html','device-owner-review.html','js/staff-device-review.js','js/cart-device-review.js','js/device-owner-review.js','js/offer-demo-device-review.js','css/staff-device-review.css'])assert(!existsSync(join(out,p)),p);
   assert(!existsSync(join(out,'cart-sale-review.html')));assert(!existsSync(join(out,'cart-payment-review.html')));
@@ -296,7 +296,7 @@ try {
   assert.equal(run(deviceSwitch).status,0);for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);
   assert.notEqual(run({...live,...deviceSwitch}).status,0);
   const deviceLive=run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT',...deviceSwitch});assert.equal(deviceLive.status,0,deviceLive.stderr);
-  checkRelease(sourceRelease+'.staff5ui2');
+  checkRelease(sourceRelease+'.staff5ui3');
   for(const p of approvedAssets)assert(existsSync(join(out,p)),p);
   const deviceHandoff=readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),deviceBill=readFileSync(join(out,'js/bill.js'),'utf8'),deviceCart=readFileSync(join(out,'cart.html'),'utf8');
   assert.match(deviceHandoff,/unlockApprovedDevice\(code,reference\)/);assert(!deviceHandoff.includes('window.open('));assert.match(deviceHandoff,/action:'completeSale'/);
@@ -326,10 +326,10 @@ try {
   assert.equal(spawnSync(process.execPath,['--check','--input-type=module'],{input:readFileSync(join(out,'js/bill.js'),'utf8'),encoding:'utf8'}).status,0);
   assert(existsSync(join(out,'css/upi-qr-live.css')));assert(!existsSync(join(out,'cart-upi-review.html')));
   const version=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
-  assert.match(version,/\.staff5ui2\.upi1\.[a-f0-9]{8}$/);checkRelease(version);
+  assert.match(version,/\.staff5ui3\.upi1\.[a-f0-9]{8}$/);checkRelease(version);
   assert.equal(run({...deviceEnv,...fakeMerchant}).status,0);
-  assert(!existsSync(join(out,'js/upi-qr-live.mjs')));assert(!existsSync(join(out,'js/upi-qr-encoder.mjs')));checkRelease(sourceRelease+'.staff5ui2');
-  assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);checkRelease(sourceRelease+'.staff4');for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/window\.open\(/);
+  assert(!existsSync(join(out,'js/upi-qr-live.mjs')));assert(!existsSync(join(out,'js/upi-qr-encoder.mjs')));checkRelease(sourceRelease+'.staff5ui3');
+  assert.equal(run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT'}).status,0);checkRelease(sourceRelease+'.staff4share1');for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);assert.match(readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),/window\.open\(/);
   assert.equal(run(live).status,0,'disable staff payment restores base release');
   for(const p of ['cart-upi-review.html','js/cart-upi-review.js','js/upi-qr-review.mjs','js/upi-qr-encoder.mjs','css/upi-qr-review.css'])assert(!existsSync(join(out,p)),p+' must not be in live build');
   checkRelease(sourceRelease);

@@ -17,6 +17,22 @@ export function saleFileNames(ref,format,count,sample){
  if(format==='jpg')return Array.from({length:count},(_,i)=>stem+(count>1?'-page-'+(i+1):'')+'.jpg');
  throw Error('FILE');
 }
+// Fixed public shop address only: no private reference, prices, contact details or tracking tokens.
+export function saleShareText(t,sample=false){
+ const message=t('विश्वकर्मा एंटरप्राइजेज में खरीदारी के लिए धन्यवाद!\nनए सामान और ऑफ़र के लिए हमारी वेबसाइट देखें:', 'Thank you for shopping at Vishwakarma Enterprises!\nVisit our website for products and offers:');
+ return (sample?t('नमूना बिल — ','SAMPLE BILL — '):'')+message+'\nhttps://vishwakarma-enterprises.navodaya2152.workers.dev/';
+}
+export function saleShareChoice(nav,files,t,sample=false){
+ if(!files?.length||typeof nav?.share!=='function'||typeof nav.canShare!=='function')return null;
+ const title=sample?'Vishwakarma Enterprises — DEMO':'Vishwakarma Enterprises',full={files,title,text:saleShareText(t,sample)},fileOnly={files,title};
+ try{if(nav.canShare(full))return full;}catch{}
+ try{if(nav.canShare(fileOnly))return fileOnly;}catch{}
+ return null;
+}
+export function saleShareChatUrl(number,t){
+ if(typeof number!=='string'||!/^\+91[6-9]\d{9}$/.test(number))return '';
+ return 'https://wa.me/'+number.slice(1)+'?text='+encodeURIComponent(saleShareText(t));
+}
 function saleRuntime(){
  let saleCapable=false,walkInCapable=false,saleDraft=blankPayment(),saleAttempt=null,saleAck=null,saleBusy=false,saleKey='',saleMessage='',shareReady=null,shareBusy=false,shareMessage='';
  function clearSale(){saleCapable=false;walkInCapable=false;saleDraft=blankPayment();saleAttempt=null;saleAck=null;saleKey='';saleMessage='';shareReady=null;shareMessage='';}
@@ -107,8 +123,9 @@ function saleRuntime(){
   return '<section class="payment-review bill-share"><div class="payment-head"><span class="payment-mark" aria-hidden="true">↗</span><div><h3>'+t('बिल भेजें','Send bill')+'</h3><p>'+t('ग्राहक का मोबाइल','Customer mobile')+': <strong>'+esc(number)+'</strong></p></div></div>'+
    '<div class="bill-share-actions"><button class="plain" type="button" data-sale-format="pdf">PDF</button><button class="plain" type="button" data-sale-format="jpg">'+t('तस्वीर (JPG)','Image (JPG)')+'</button></div>'+
    '<p id="sale-share-status" role="status"></p><div id="sale-share-files" hidden><button type="button" class="primary" data-sale-share>'+t('फ़ाइल शेयर करें','Share file')+'</button><div id="sale-downloads"></div></div>'+
-   (demo?'<button type="button" class="plain" disabled>'+t('ग्राहक का WhatsApp · TEST में बंद','Customer WhatsApp · disabled in TEST')+'</button>':'<a class="plain" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+number.slice(1)+'">'+t('ग्राहक का WhatsApp खोलें','Open customer WhatsApp')+'</a>')+
-   '<p>'+t('WhatsApp में डाउनलोड किया बिल लगाएँ या शेयर में ग्राहक चुनें।','Attach the downloaded bill in the chat, or choose the customer in Share.')+'</p></section>';
+   (demo?'<button type="button" class="plain" disabled>'+t('ग्राहक का WhatsApp · TEST में बंद','Customer WhatsApp · disabled in TEST')+'</button>':'<a class="plain" target="_blank" rel="noopener noreferrer" href="'+esc(saleShareChatUrl(number,t))+'">'+t('ग्राहक का WhatsApp खोलें','Open customer WhatsApp')+'</a>')+
+   '<details class="bill-share-caption"><summary>'+t('बिल के साथ भेजा जाने वाला संदेश','Message with the bill')+'</summary><textarea id="sale-caption" rows="4" readonly aria-label="'+t('बिल का संदेश','Bill message')+'">'+esc(saleShareText(t,demo))+'</textarea><button class="plain" type="button" data-sale-copy-caption>'+t('संदेश कॉपी करें','Copy message')+'</button><p id="sale-caption-status" role="status"></p></details>'+
+   '<p>'+t('शेयर में ग्राहक चुनें। यदि संदेश न दिखे, उसे कॉपी करके बिल के साथ भेजें।','Choose the customer in Share. If the message is missing, copy it and send with the bill.')+'</p></section>';
  }
  function updateShareUI(){
   const key=shareSnapshot();if(shareReady&&shareReady.key!==key){shareReady=null;shareMessage='';}
@@ -116,8 +133,10 @@ function saleRuntime(){
   for(const b of document.querySelectorAll('[data-sale-format]'))b.disabled=shareBusy||!key;
   status.textContent=shareMessage;files.hidden=!shareReady;
   if(!shareReady)return;
-  const native=$('[data-sale-share]');try{native.disabled=typeof navigator.canShare!=='function'||typeof navigator.share!=='function'||!navigator.canShare({files:shareReady.files});}catch{native.disabled=true;}
+  const native=$('[data-sale-share]'),payload=saleShareChoice(navigator,shareReady.files,t,demo);native.disabled=!payload;
+  native.textContent=payload?.text?t('बिल और संदेश शेयर करें','Share bill & message'):t('फ़ाइल शेयर करें','Share file');
   if(native.disabled)status.textContent=t('फ़ाइल डाउनलोड करके भेजें।','Download the file to send it.');
+  else if(!payload.text)status.textContent=t('इस डिवाइस पर संदेश अलग से कॉपी करें।','Copy the message separately on this device.');
   $('#sale-downloads').replaceChildren(...shareReady.files.map((file,i)=>{const b=document.createElement('button');b.type='button';b.className='plain';b.dataset.saleDownload=String(i);b.textContent=t('डाउनलोड ','Download ')+file.name;return b;}));
  }
  async function makeSaleShare(format){
@@ -158,9 +177,21 @@ function saleRuntime(){
   }
   if(saleAttempt&&!saleAck&&'confirmNew' in b.dataset&&!window.confirm(t('क्या आपने पुराने ऑर्डर और जमा राशि रजिस्टर में जाँच ली है?','Have you checked the previous order and collection in the register?'))){e.stopImmediatePropagation();return;}
   if(b.dataset.saleFormat){e.stopImmediatePropagation();await makeSaleShare(b.dataset.saleFormat);return;}
+  if('saleCopyCaption' in b.dataset){
+   e.stopImmediatePropagation();if(!shareSnapshot())return;
+   const field=$('#sale-caption'),feedback=$('#sale-caption-status');
+   try{await navigator.clipboard.writeText(saleShareText(t,demo));if(feedback)feedback.textContent=t('संदेश कॉपी हो गया।','Message copied.');}
+   catch{if(field){field.focus();field.select();}if(feedback)feedback.textContent=t('चुना गया संदेश कॉपी करें।','Copy the selected message.');}
+   return;
+  }
   if(!('saleShare' in b.dataset)&&!('saleDownload' in b.dataset))return;
   e.stopImmediatePropagation();if(!shareReady||shareReady.key!==shareSnapshot()){updateShareUI();return;}
-  if('saleShare' in b.dataset){try{await navigator.share({files:shareReady.files,title:demo?'Vishwakarma Enterprises — DEMO':'Vishwakarma Enterprises'});shareMessage=t('शेयर अनुरोध पूरा हुआ।','Share request completed.');}catch(error){if(error.name!=='AbortError')shareMessage=t('फ़ाइल डाउनलोड करके भेजें।','Download the file to send it.');}updateShareUI();return;}
+  if('saleShare' in b.dataset){
+   const payload=saleShareChoice(navigator,shareReady.files,t,demo);if(!payload){updateShareUI();return;}
+   try{await navigator.share(payload);shareMessage=payload.text?t('यदि ऐप में संदेश न दिखे, उसे अलग से कॉपी करें।','If the app omits the message, copy it separately.'):t('संदेश अलग से कॉपी करके भेजें।','Copy the message to send separately.');}
+   catch(error){if(error.name!=='AbortError')shareMessage=t('फ़ाइल डाउनलोड करके भेजें।','Download the file to send it.');}
+   updateShareUI();return;
+  }
   const file=shareReady.files[Number(b.dataset.saleDownload)];if(!file)return;
   const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  },true);
@@ -168,7 +199,7 @@ function saleRuntime(){
 export function enhanceSaleCheckout(source,once,{sample=false}={}){
  // Insert after all existing lexical declarations are initialized, before load().
  const runtime=saleRuntime.toString(),body=runtime.slice(runtime.indexOf('{')+1,runtime.lastIndexOf('}'));
- const model='const paymentMethods='+JSON.stringify(paymentMethods)+';\n'+[blankPayment,parsePaymentAmount,evaluatePayment,salePaymentPayload,validSaleAck,saleFileNames,shareCustomerNumber].map(f=>f.toString()).join('\n');
+ const model='const paymentMethods='+JSON.stringify(paymentMethods)+';\n'+[blankPayment,parsePaymentAmount,evaluatePayment,salePaymentPayload,validSaleAck,saleFileNames,shareCustomerNumber,saleShareText,saleShareChoice,...(sample?[]:[saleShareChatUrl])].map(f=>f.toString()).join('\n');
  source=once(source,'\nload();','\n'+model+'\n'+body+'\nload();');
  source=once(source,'function lockStaff(){handoff?.close();staff.lock();staffReference=null;}','function lockStaff(){handoff?.close();staff.lock();staffReference=null;clearSale();}');
  source=once(source,'staff.enable();staffReference=reference;','staff.enable();saleCapable=r.paymentAvailable===true;walkInCapable=r.walkInAvailable===true;staffReference=reference;');
@@ -203,7 +234,7 @@ export function enhanceSaleCheckout(source,once,{sample=false}={}){
   source=once(source,"import {createStaffHandoff} from './staff-price-handoff.js?v=24e1';","const createStaffHandoff=()=>({unlock:async code=>({ok:code==='STAFF-23456789',paymentAvailable:code==='STAFF-23456789'}),close(){},completeSale:async(reference,payment)=>{const total=saleTotal(),paid=payment.allocations.reduce((n,a)=>n+a.amount,0);return {ok:true,reference,totalPaise:total,paidPaise:paid,duePaise:total-paid};}});");
   source=once(source,'response=await demoRegistration(payload,catalogue,rules,deliverySettings,(storeControls?.minDelivery??0)*100);','const sampleCatalogue=catalogue.map(p=>({...p,sizes:p.sizes.map((s,i)=>{const occurrence=p.sizes.slice(0,i).filter(x=>x.name===s.name).length;const v=staff.overrides(list).find(x=>x.productId===p.id&&x.brand===p.brand&&x.size===s.name&&x.occurrence===occurrence&&x.unit===p.unit);return v?{...s,mrp:v.sellingPaise/100}:s;})}));\n    response=await demoRegistration(payload,sampleCatalogue,rules,deliverySettings,(storeControls?.minDelivery??0)*100);');
   // The generated sample must not contain a destination WhatsApp link at all.
-  source=once(source,"'<a class=\"plain\" target=\"_blank\" rel=\"noopener noreferrer\" href=\"https://wa.me/'+number.slice(1)+'\">'+t('ग्राहक का WhatsApp खोलें','Open customer WhatsApp')+'</a>'","''");
+  source=once(source,"'<a class=\"plain\" target=\"_blank\" rel=\"noopener noreferrer\" href=\"'+esc(saleShareChatUrl(number,t))+'\">'+t('ग्राहक का WhatsApp खोलें','Open customer WhatsApp')+'</a>'","''");
  }else{
   source=once(source,"./staff-price-handoff.js?v=24e1","./staff-price-handoff.js?v=selfclose2");
   source=once(source,"./register-client.js?v=phase12a3b","./register-client.js?v=walkin1");
