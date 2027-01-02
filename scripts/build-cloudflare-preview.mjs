@@ -8,6 +8,7 @@ import {enhancePaymentReview} from './shop-payment-review.mjs';
 import {enhanceShareReview,enhanceSharePDF} from './shop-share-review.mjs';
 import {enhanceSaleCheckout,enhanceSalePDF,enhanceSaleHandoff} from './staff-sale-live.mjs';
 import {enhanceApprovedBill,enhanceApprovedHandoff} from './staff-device-live-build.mjs';
+import {enhanceServiceCheckout,serviceCheckoutReleaseReady} from './service-checkout-live.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '.cloudflare-preview');
@@ -129,6 +130,10 @@ if (live) {
       for(const [src,dst] of [['staff-approved-client.mjs','js/staff-approved-client.js'],['staff-device-settings.mjs','js/staff-device-settings.js'],['staff-device-settings.html','staff-device-settings.html'],['staff-device-settings.css','css/staff-device-settings.css']]){
         copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
       }
+    }
+    if(serviceCheckoutReleaseReady()&&approvedDeviceLive&&process.env.VE_STAFF_SERVICE_LIVE==='ENABLE STAFF SERVICE BILLING'){
+      edit('js/bill.js',s=>enhanceServiceCheckout(s,once));
+      copyFileSync(join(root,'scripts/service-billing-model.mjs'),join(out,'js/service-billing-model.mjs'));files.push('js/service-billing-model.mjs');
     }
     if(upiLive){
       // Separate fixed module, no merchant editable fields or runtime URL inputs.
@@ -343,11 +348,18 @@ files.push('cart-device-review.html','js/cart-device-review.js','js/offer-demo-d
 
 
 
+// Integrated checkout preview uses the actual staff-sale renderer and offline mock acknowledgement.
+const integratedService=enhanceServiceCheckout(saleSample,once,{sample:true}).replaceAll('cart-sale-review.html','cart-service-checkout-review.html').replaceAll('ve-sale-review-','ve-service-checkout-review-').replace("from './offer-demo-sale-review.js';","from './offer-demo-service-checkout-review.js';");
+writeFileSync(join(out,'js/cart-service-checkout-review.js'),integratedService);
+writeFileSync(join(out,'js/offer-demo-service-checkout-review.js'),demoSource.replaceAll('ve-offer-demo-','ve-service-checkout-review-'));
+const integratedServiceHtml=saleHtml.replaceAll('cart-sale-review.html','cart-service-checkout-review.html').replace('js/cart-sale-review.js?v=28c1','js/cart-service-checkout-review.js?v=service4').replace('अंतिम चरण में बिक्री और भुगतान दर्ज करें, फिर नमूना PDF/JPG या प्रिंट लें। असली भुगतान नहीं होगा।','STAFF-23456789 · सेवा जोड़ें, भुगतान जाँचें और नमूना PDF / प्रिंट लें। कोई वास्तविक बिक्री नहीं।');
+writeFileSync(join(out,'cart-service-checkout-review.html'),integratedServiceHtml);
+files.push('cart-service-checkout-review.html','js/cart-service-checkout-review.js','js/offer-demo-service-checkout-review.js');
 // Smart Service Billing: isolated review-only simulation. It receives no live grants, register or payment transport.
 for(const [src,dst] of [['service-billing-review.html','cart-service-review.html'],['service-billing-review.css','css/service-billing-review.css'],['service-billing-review.mjs','js/service-billing-review.mjs'],['service-billing-review-model.mjs','js/service-billing-review-model.mjs'],['service-billing-model.mjs','js/service-billing-model.mjs'],['shop-payment-review.mjs','js/shop-payment-review.mjs']]){
   copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
 }
-edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a> · <a href="cart-device-review.html">Approved-device billing preview</a> · <a href="cart-upi-review.html">UPI QR checkout preview</a> · <a href="cart-service-review.html">सेवा बिलिंग / Service billing preview</a></p>'));
+edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a> · <a href="cart-device-review.html">Approved-device billing preview</a> · <a href="cart-upi-review.html">UPI QR checkout preview</a> · <a href="cart-service-review.html">सेवा बिलिंग / Service billing preview</a> · <a href="cart-service-checkout-review.html">Integrated service billing review</a></p>'));
 // Phase 35I: review-only consent UX. No source homepage change or live output.
 copyFileSync(join(root,'scripts/firebase-consent-review.html'),join(out,'firebase-consent-review.html'));
 copyFileSync(join(root,'scripts/firebase-consent-review.mjs'),join(out,'js/firebase-consent-review.js'));

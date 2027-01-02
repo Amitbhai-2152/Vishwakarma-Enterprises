@@ -8,7 +8,7 @@ export function enhanceApprovedHandoff(source,once){
    if(epoch!==generation)return {ok:false,code:'STAFF_DENIED'};
    if(!r.ok)return r;
    credential=r.credential;authorized=true;channel=credential.channel;
-   return {ok:true,paymentAvailable:r.paymentAvailable,walkInAvailable:r.walkInAvailable};
+   return {ok:true,paymentAvailable:r.paymentAvailable,walkInAvailable:r.walkInAvailable,...(r.serviceAvailable===true?{serviceAvailable:true}:{})};
   },
 `;
  const next="import {unlockApprovedDevice} from './staff-approved-client.js?v=device1';\n"+source.slice(0,from)+replacement+source.slice(to);

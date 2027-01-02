@@ -32,7 +32,7 @@ export function createStaffHandoff(){
    }
    if(epoch!==generation||pending!==p)return;
    if(result?.ok===true&&result.reference===c?.reference){
-    credential=c;prepared=null;authorized=true;const destination=popup;try{destination.postMessage({action:'returnAck',id:p.message.id,channel},ADMIN);}catch{};setTimeout(()=>{if(credential===c&&popup===destination&&!destination.closed)try{destination.close();}catch{}},350);finish({ok:true,paymentAvailable:b.paymentAvailable===true,walkInAvailable:b.walkInAvailable===true});return;
+    credential=c;prepared=null;authorized=true;const destination=popup;try{destination.postMessage({action:'returnAck',id:p.message.id,channel},ADMIN);}catch{};setTimeout(()=>{if(credential===c&&popup===destination&&!destination.closed)try{destination.close();}catch{}},350);finish({ok:true,paymentAvailable:b.paymentAvailable===true,walkInAvailable:b.walkInAvailable===true,...(result.serviceAvailable===true?{serviceAvailable:true}:{})});return;
    }
    // No sale has been attempted. The existing popup authorization is still available.
    console.warn('STAFF_RETURN_FALLBACK: '+reason);
@@ -71,6 +71,12 @@ export function createStaffHandoff(){
    if(r.ok&&r.reference===request.estimate.reference&&r.requestId===request.requestId&&typeof r.paymentTicket==='string')ticket=r.paymentTicket;
    if(r.ok&&(r.reference!==request.estimate.reference||r.requestId!==request.requestId))return {ok:false,code:'RETRY'};
    const {paymentTicket,...safe}=r;return safe;
+  },
+  async submitService(request,overrides,services,walkInPayment){
+   if(!authorized||!credential||request?.estimate?.reference!==credential.reference||requestBusy)return {ok:false,code:'STAFF_DENIED'};
+   ticket=null;const r=await direct({action:'submitService',request,overrides,services,...(request.version===4?{walkInPayment}:{})});
+   if(r.ok&&r.reference===request.estimate.reference&&r.requestId===request.requestId&&r.serviceBillingSaved===true&&typeof r.paymentTicket==='string'&&(request.version!==2||r.pickupAddressSaved===true)&&(request.version!==4||r.walkInSaved===true)){ticket=r.paymentTicket;const {paymentTicket,...safe}=r;return safe;}
+   return {ok:false,code:r.ok?'RETRY':r.code||'RETRY'};
   },
   completeSale(reference,payment){
    if(!authorized)return Promise.resolve({ok:false,code:'STAFF_DENIED'});

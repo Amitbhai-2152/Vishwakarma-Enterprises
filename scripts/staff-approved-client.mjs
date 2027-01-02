@@ -38,6 +38,6 @@ export async function unlockApprovedDevice(code,reference,{keyReader=readKey,req
   const signature=b64(await api.subtle.sign({name:'ECDSA',hash:'SHA-256'},k.privateKey,enc.encode(msg)));
   const d=await request({action:'unlock',publicKey:k.publicKey,reference,channel,challenge:c,code,signature});
   if(d?.ok!==true||d.reference!==reference||!isHex(d.grant,64)||!Number.isSafeInteger(d.expiresAt)||d.expiresAt<=0)return {ok:false,code:d?.code||'DEVICE_DENIED'};
-  return {ok:true,credential:{reference,channel,publicKey:k.publicKey,privateKey:k.privateKey,grant:d.grant,expiresAt:d.expiresAt},paymentAvailable:d.paymentAvailable===true,walkInAvailable:d.walkInAvailable===true};
+  return {ok:true,credential:{reference,channel,publicKey:k.publicKey,privateKey:k.privateKey,grant:d.grant,expiresAt:d.expiresAt},paymentAvailable:d.paymentAvailable===true,walkInAvailable:d.walkInAvailable===true,...(d.serviceAvailable===true?{serviceAvailable:true}:{})};
  }catch{return {ok:false,code:'DEVICE_UNAVAILABLE'};}
 }

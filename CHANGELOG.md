@@ -2,6 +2,9 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2027-01-02 — Phase 4: integrated staff service checkout (review only)
+- Reuse staff sale checkout, existing totals, payment, PDF and print flow. Add typed borewell/plumbing/rental lines with staff authorization, mixed and service-only support, pickup/no offers, exact acknowledgement and separate signed submission. No synthetic catalogue SKU. Fictional offline preview: `cart-service-checkout-review.html`, sample code `STAFF-23456789`. Production transform hard-locked. Local generated-runtime contract test passes. Counterpart: [Admin draft PR #79](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/79). Rollback: revert Phase 4 commit on review branch; no live migration or activation.
+
 ## Unreleased — 2027-01-02 — Service billing Phase 3B counterpart
 - [Admin draft PR #79](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/79) now includes service-aware stock no-ops/mixed deductions, separate service revenue and unknown direct-cost handling; local mocked regressions passed. The public register remains release-locked and untouched; PDF/archive, staff cart wiring and actual staged verification are still pending. No live setup or transactions. Rollback: revert this documentation entry only.
 
