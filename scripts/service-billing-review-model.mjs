@@ -1,9 +1,8 @@
 // REVIEW ONLY: no registration, authorization, persistence or network.
-import {SERVICE_CATALOGUE,SERVICE_LIMITS,parseServiceRate,cleanServiceLine} from './service-billing-model.mjs';
+import {SERVICE_CATALOGUE,SERVICE_LIMITS,parseServiceRate,cleanMeteredServiceLine,serviceUnitsFor} from './service-billing-model.mjs';
 import {blankPayment,evaluatePayment} from './shop-payment-review.mjs';
 export {SERVICE_CATALOGUE,parseServiceRate,blankPayment,evaluatePayment};
-const unitMap=Object.freeze({'SVC-BOREWELL':['job','foot'],'SVC-RENTAL':['job','day','hour'],'SVC-PLUMBING':['job','hour'],'SVC-LABOUR':['job','day','hour'],'SVC-OTHER':['job']});
-export const unitsFor=id=>Object.hasOwn(unitMap,id)?[...unitMap[id]]:[];
+export const unitsFor=serviceUnitsFor;
 export const SAMPLE_PRODUCTS=Object.freeze([
  Object.freeze({id:'DEMO-PIPE',hi:'यूपीवीसी पाइप',en:'UPVC pipe',rate:45000}),
  Object.freeze({id:'DEMO-ELBOW',hi:'यूपीवीसी एल्बो',en:'UPVC elbow',rate:4500})
@@ -18,9 +17,8 @@ export function quoteLine(raw){
  const product=raw.kind==='product'?SAMPLE_PRODUCTS.find(p=>p.id===raw.id):null;
  if(!service&&!product)fail('INVALID_LINE');
  if(service&&!unitsFor(service.id).includes(raw.unit)||product&&raw.unit!=='piece'||raw.unit==='job'&&raw.quantity!==1)fail('INVALID_UNIT');
- // Reuse the Phase 1 contract for fixed charges; metered quotes are preview only.
- if(service&&raw.unit==='job')cleanServiceLine({kind:'service',serviceId:raw.id,unit:'job',quantity:1,unitPricePaise:raw.ratePaise});
- const amountPaise=raw.quantity*raw.ratePaise;
+ // Same canonical service arithmetic as the release-locked server.
+ const amountPaise=service?cleanMeteredServiceLine({kind:'service',serviceId:raw.id,unit:raw.unit,quantity:raw.quantity,unitPricePaise:raw.ratePaise}).amountPaise:raw.quantity*raw.ratePaise;
  if(!Number.isSafeInteger(amountPaise)||amountPaise>SERVICE_LIMITS.subtotalPaise)fail('TOTAL_LIMIT');
  return {...raw,amountPaise,hi:service?.name.hi??product.hi,en:service?.name.en??product.en};
 }

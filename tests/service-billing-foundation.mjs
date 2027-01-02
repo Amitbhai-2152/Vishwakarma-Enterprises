@@ -54,8 +54,8 @@ const ctx=vm.createContext({catalogue:[product],request:disguised});
 vm.runInContext(bundle,ctx);
 assert.throws(()=>vm.runInContext('verifyRegistration(request,catalogue,[])',ctx),{code:'PRICE_CHANGED'});
 assert.throws(()=>vm.runInContext('staffPriceVerify({actor:"Amitbhai-2152",request,overrides:[]},catalogue,[],Date.now(),deliveryDefaults(),0)',ctx),{code:'PRICE_CHANGED'});
-// The real checkout/register remain disconnected; review-only build isolation is tested separately.
-for(const file of ['../js/bill.js','../js/register-core.js','../scripts/build-register.mjs','../apps-script/Code.gs']){
+// Ordinary checkout remains disconnected. Server bundle deliberately includes release-locked service verifier; old public and staff protocol still reject disguised service items.
+for(const file of ['../js/bill.js','../js/register-core.js','../apps-script/Code.gs']){
   assert(!readFileSync(new URL(file,import.meta.url),'utf8').includes('service-billing-model'),file);
 }
 console.log('PASS: fixed-charge catalogue, exact paise, strict canonical shape, duplicate/limit checks, trusted labels, legacy product success and ordinary/staff service rejection; no runtime wiring');

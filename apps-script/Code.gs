@@ -238,11 +238,11 @@ const plainObject=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const boundedText=(v,n)=>typeof v==='string'&&v.length<=n&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(v);
 const isPaise=v=>v===null||Number.isSafeInteger(v)&&v>=0;
 const dateISO=v=>typeof v==='string'&&v.length<=30&&Number.isFinite(Date.parse(v));
-function cleanRegistration(payload,{walkIn=false}={}) {
+function cleanRegistration(payload,{walkIn=false,allowEmptyItems=false}={}) {
   if(!plainObject(payload)||!([REGISTER_VERSION,2,3].includes(payload.version)||walkIn===true&&payload.version===4)||typeof payload.requestId!=='string'||!/^[a-f0-9]{32}$/.test(payload.requestId))throw registerError('BAD_REQUEST');
   const e=payload.estimate,c=payload.contact;
   if(!plainObject(e)||e.schemaVersion!==2||typeof e.reference!=='string'||!/^VE-[0-9A-HJKMNP-TV-Z]{8}$/.test(e.reference)||
-      !dateISO(e.createdAt)||!Array.isArray(e.items)||!e.items.length||e.items.length>REG_LIMITS.items||
+      !dateISO(e.createdAt)||!Array.isArray(e.items)||(!e.items.length&&allowEmptyItems!==true)||e.items.length>REG_LIMITS.items||
       !plainObject(e.delivery)||!['pickup','delivery'].includes(e.delivery.method)||!plainObject(c)||
       !boundedText(c.name,72)||!boundedText(c.mobile,24)||!boundedText(c.address,280)||!boundedText(c.note,180)||
       !isPaise(e.knownSubtotalPaise)||!isPaise(e.discountPaise)||!isPaise(e.netItemsPaise)||
@@ -504,7 +504,7 @@ function staffWalkInPayment(p,total){
 }
 function staffPriceAuthorize(e,now){
   const c=staffPriceConfig();
-  if(!staffPriceExact(e,['bridge','epoch','issuedAt','nonce','payload','signature'])||!['staff-price-prod','staff-price-prod-probe'].includes(e.bridge)||
+  if(!staffPriceExact(e,['bridge','epoch','issuedAt','nonce','payload','signature'])||!['staff-price-prod','staff-price-prod-probe','staff-service-prod'].includes(e.bridge)||
     e.epoch!==c.epoch||!Number.isSafeInteger(e.issuedAt)||e.issuedAt>now+5000||now-e.issuedAt>120000||
     typeof e.nonce!=='string'||! /^[a-f0-9]{32}$/.test(e.nonce)||typeof e.payload!=='string'||e.payload.length>REG_LIMITS.body||
     typeof e.signature!=='string'||! /^[a-f0-9]{64}$/.test(e.signature))throw registerError('STAFF_DENIED');
@@ -512,10 +512,16 @@ function staffPriceAuthorize(e,now){
   if(!rstEqual(e.signature,expected))throw registerError('STAFF_DENIED');
   let body;try{body=JSON.parse(e.payload);}catch{throw registerError('BAD_REQUEST');}
   if(e.bridge==='staff-price-prod-probe'){if(!staffPriceExact(body,['actor'])||body.actor!=='Amitbhai-2152')throw registerError('STAFF_DENIED');return {probe:true};}
+  if(e.bridge==='staff-service-prod')return staffServiceAuthorize(body);
+  return staffPriceCleanBody(body);
+}
+// Shared strict staff request/override parser; empty products are only valid
+// after the distinct signed service bridge has passed its release gate.
+function staffPriceCleanBody(body,{allowEmptyItems=false}={}){
   const walkIn=body?.request?.version===4;
   if(!staffPriceExact(body,['actor','request','overrides',...(walkIn?['walkInPayment']:[])])||body.actor!=='Amitbhai-2152'||!Array.isArray(body.overrides)||
      body.overrides.length>REG_LIMITS.items)throw registerError('BAD_REQUEST');
-  const request=cleanRegistration(body.request,{walkIn}),seen=new Set();
+  const request=cleanRegistration(body.request,{walkIn,allowEmptyItems}),seen=new Set();
   const walkInPayment=walkIn?staffWalkInPayment(body.walkInPayment,request.estimate.netItemsPaise):null;
   // Known TEST fixtures cannot be submitted to this production path.
   if(request.estimate.items.some(i=>i.productId.startsWith('DEMO-'))||/^TEST STAFF$/i.test(request.contact.name)||request.contact.mobile==='9000000000'||request.deliveryLocation?.pin==='123456'||['काल्पनिक गाँव','Fictional TEST village'].includes(request.deliveryLocation?.village))throw registerError('BAD_REQUEST');
@@ -558,6 +564,160 @@ function staffPriceVerify(auth,products,rules,now,delivery,globalMin){
   verified.displayItems=verified.displayItems.map(r=>({...r,catalogueMrpPaise:original.get(identity(r)),sellingPricePaise:r.unitMrpPaise,
     priceSource:overrides.has(identity(r))?'STAFF_OVERRIDE':'CATALOGUE',staffActor:auth.actor}));
   return verified;
+}
+
+
+// Pure shared service contract. No authentication, registration, or network.
+// Used in the isolated preview and release-locked register verifier.
+const SERVICE_SCHEMA_VERSION=1;
+const SERVICE_LIMITS=Object.freeze({lines:100,ratePaise:99999999,subtotalPaise:100000000000});
+const services=[
+  ['SVC-BOREWELL','बोरिंग सेवा','Borewell service'],
+  ['SVC-RENTAL','मशीन किराया','Machine rental'],
+  ['SVC-PLUMBING','प्लंबिंग सेवा','Plumbing service'],
+  ['SVC-LABOUR','मजदूरी','Labour charge'],
+  ['SVC-OTHER','अन्य सेवा','Other service']
+];
+const SERVICE_CATALOGUE=Object.freeze(services.map(([id,hi,en])=>Object.freeze({id,name:Object.freeze({hi,en}),unit:'job'})));
+const exact=(v,keys)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
+const fail=code=>{const e=new Error(code);e.code=code;throw e;};
+
+// Same positive paise limit as existing staff selling prices. No rounding.
+function parseServiceRate(raw){
+  if(typeof raw!=='string'||!/^\d{1,6}(?:\.\d{1,2})?$/.test(raw.trim()))return null;
+  const [whole,frac='']=raw.trim().split('.');
+  const p=Number(whole)*100+Number(frac.padEnd(2,'0'));
+  return p>0&&p<=SERVICE_LIMITS.ratePaise?p:null;
+}
+
+// v1 deliberately accepts only a single agreed charge per service. Duration,
+// footage, fractional quantities and arbitrary service names are not enabled.
+// Inputs are allowlisted; the canonical labels and amount are computed here.
+function cleanServiceLine(line){
+  if(!exact(line,['kind','serviceId','unit','quantity','unitPricePaise'])||
+    line.kind!=='service'||line.unit!=='job'||line.quantity!==1||
+    !Number.isSafeInteger(line.unitPricePaise)||line.unitPricePaise<1||
+    line.unitPricePaise>SERVICE_LIMITS.ratePaise)fail('BAD_SERVICE');
+  const service=SERVICE_CATALOGUE.find(s=>s.id===line.serviceId);
+  if(!service)fail('BAD_SERVICE');
+  return {kind:'service',serviceId:service.id,unit:service.unit,quantity:1,
+    unitPricePaise:line.unitPricePaise,amountPaise:line.unitPricePaise};
+}
+
+// Caller must separately authenticate the staff request and validate products.
+// This only checks the service subset and combined line count. Fixed charges
+// cannot be merged/repriced implicitly; duplicate service IDs are rejected.
+function cleanServiceLines(lines,productLineCount=0){
+  if(!Array.isArray(lines)||!Number.isSafeInteger(productLineCount)||productLineCount<0||
+    productLineCount+lines.length>SERVICE_LIMITS.lines)fail('BAD_SERVICE');
+  const seen=new Set(),items=[];let subtotalPaise=0;
+  for(const input of lines){
+    const line=cleanServiceLine(input);
+    if(seen.has(line.serviceId))fail('DUPLICATE_SERVICE');
+    seen.add(line.serviceId);items.push(line);
+    subtotalPaise+=line.amountPaise;
+    if(!Number.isSafeInteger(subtotalPaise)||subtotalPaise>SERVICE_LIMITS.subtotalPaise)fail('BAD_SERVICE');
+  }
+  return {schemaVersion:SERVICE_SCHEMA_VERSION,items,subtotalPaise};
+}
+
+// Canonical display snapshot: never accepts caller-provided names, inventory
+// flags, source labels or amounts. Later readers must distinguish kind.
+function serviceDisplaySnapshot(line){
+  if(!exact(line,['kind','serviceId','unit','quantity','unitPricePaise','amountPaise']))fail('BAD_SERVICE');
+  const {amountPaise,...input}=line;
+  const canonical=cleanServiceLine(input);
+  if(amountPaise!==canonical.amountPaise)fail('BAD_SERVICE');
+  const service=SERVICE_CATALOGUE.find(s=>s.id===canonical.serviceId);
+  return {...canonical,name:service.name.en,nameHi:service.name.hi};
+}
+
+// Metered contract for the separately signed service protocol. Whole units
+// only; fractional amounts, arbitrary service names and free lines are rejected.
+const serviceUnitMap=Object.freeze({
+  'SVC-BOREWELL':Object.freeze(['job','foot']),
+  'SVC-RENTAL':Object.freeze(['job','day','hour']),
+  'SVC-PLUMBING':Object.freeze(['job','hour']),
+  'SVC-LABOUR':Object.freeze(['job','day','hour']),
+  'SVC-OTHER':Object.freeze(['job'])
+});
+function serviceUnitsFor(id){
+  return Object.prototype.hasOwnProperty.call(serviceUnitMap,id)?[...serviceUnitMap[id]]:[];
+}
+function cleanMeteredServiceLine(line){
+  if(!exact(line,['kind','serviceId','unit','quantity','unitPricePaise'])||
+    line.kind!=='service'||!serviceUnitsFor(line.serviceId).includes(line.unit)||
+    !Number.isInteger(line.quantity)||line.quantity<1||line.quantity>9999||
+    !Number.isSafeInteger(line.unitPricePaise)||line.unitPricePaise<1||line.unitPricePaise>SERVICE_LIMITS.ratePaise)fail('BAD_SERVICE');
+  if(line.unit==='job')return cleanServiceLine(line);
+  const amountPaise=line.quantity*line.unitPricePaise;
+  if(!Number.isSafeInteger(amountPaise)||amountPaise>SERVICE_LIMITS.subtotalPaise)fail('BAD_SERVICE');
+  return {kind:'service',serviceId:line.serviceId,unit:line.unit,quantity:line.quantity,unitPricePaise:line.unitPricePaise,amountPaise};
+}
+function cleanMeteredServiceLines(lines,productLineCount){
+  if(!Array.isArray(lines)||!lines.length||!Number.isSafeInteger(productLineCount)||productLineCount<0||
+    productLineCount+lines.length>SERVICE_LIMITS.lines)fail('BAD_SERVICE');
+  const seen=new Set(),items=[];let subtotalPaise=0;
+  for(const raw of lines){
+    const line=cleanMeteredServiceLine(raw);
+    if(seen.has(line.serviceId))fail('DUPLICATE_SERVICE');seen.add(line.serviceId);
+    items.push(line);subtotalPaise+=line.amountPaise;
+    if(!Number.isSafeInteger(subtotalPaise)||subtotalPaise>SERVICE_LIMITS.subtotalPaise)fail('BAD_SERVICE');
+  }
+  return {items,subtotalPaise};
+}
+
+
+// Separately signed service registration, using the same bound owner bridge,
+// HMAC/epoch and locked register sequence. The release lock is intentionally
+// unconditional until Admin Orders/payment/inventory/finance/archive are ready.
+function staffServiceReleaseReady(){return false;}
+function staffServiceAuthorize(body){
+  if(!staffServiceReleaseReady()||PropertiesService.getScriptProperties().getProperty('STAFF_SERVICE_PROD_REGISTER_ENABLED')!=='true')throw registerError('STAFF_DENIED');
+  const r=body?.request,e=r?.estimate,walkIn=r?.version===4;
+  if(!staffPriceExact(body,['actor','request','overrides','services',...(walkIn?['walkInPayment']:[])])||
+     !staffPriceExact(r,['version','requestId','estimate','contact','requestedCode'])||![1,2,4].includes(r.version)||
+     !staffPriceExact(e,['schemaVersion','reference','createdAt','currency','items','knownSubtotalPaise','unpricedItems','discountPaise','netItemsPaise','offer','delivery','status'])||
+     !staffPriceExact(r.contact,['name','mobile','address','note'])||
+     !staffPriceExact(e.delivery,['method','feePaise'])||e.delivery.method!=='pickup'||e.delivery.feePaise!==0||
+     e.currency!=='INR'||e.status!=='unconfirmed'||e.unpricedItems!==0||e.discountPaise!==0||e.offer!==null||r.requestedCode!==''||
+     !Array.isArray(e.items)||e.items.some(i=>!staffPriceExact(i,['productId','brand','size','occurrence','unit','quantity','unitMrpPaise','amountPaise'])||
+       typeof i.productId!=='string'||i.productId.startsWith('SVC-')))throw registerError('BAD_REQUEST');
+  // Existing cleaner checks contact, reference, body, exact item identity,
+  // walk-in full payment and owner-declared price overrides. No new auth.
+  const auth=staffPriceCleanBody({actor:body.actor,request:r,overrides:body.overrides,...(walkIn?{walkInPayment:body.walkInPayment}:{})},{allowEmptyItems:true});
+  let services;try{services=cleanMeteredServiceLines(body.services,e.items.length);}catch{throw registerError('BAD_REQUEST');}
+  let productSubtotal=0;
+  for(const item of auth.request.estimate.items){
+    if(!Number.isSafeInteger(item.unitMrpPaise)||item.unitMrpPaise<=0||
+      !Number.isSafeInteger(item.amountPaise)||item.amountPaise!==item.unitMrpPaise*item.quantity)throw registerError('PRICE_CHANGED');
+    productSubtotal+=item.amountPaise;
+  }
+  const total=productSubtotal+services.subtotalPaise;
+  if(!Number.isSafeInteger(total)||total<=0||total>SERVICE_LIMITS.subtotalPaise||
+    e.knownSubtotalPaise!==total||e.netItemsPaise!==total)throw registerError('PRICE_CHANGED');
+  return {...auth,serviceSchemaVersion:1,services:services.items};
+}
+function staffServiceVerify(auth,products,now){
+  const request=auth.request,e=request.estimate;
+  // Validate actual product prices/availability independently using the original
+  // staff verifier with no offers and the exact product-only subtotal.
+  const productSubtotal=e.items.reduce((n,i)=>n+i.amountPaise,0);
+  const shadow={...request,estimate:{...e,knownSubtotalPaise:productSubtotal,netItemsPaise:productSubtotal}};
+  const verified=staffPriceVerify({...auth,request:shadow},products,[],now,deliveryDefaults(),0);
+  const serviceRows=auth.services.map(line=>{
+    const {amountPaise,...raw}=line;let canonical;
+    try{canonical=cleanMeteredServiceLine(raw);}catch{throw registerError('BAD_REQUEST');}
+    if(canonical.amountPaise!==amountPaise)throw registerError('PRICE_CHANGED');
+    const service=SERVICE_CATALOGUE.find(s=>s.id===line.serviceId);
+    return {...canonical,name:service.name.en,nameHi:service.name.hi,priceSource:'STAFF_SERVICE',staffActor:auth.actor};
+  });
+  const subtotal=verified.estimate.netItemsPaise+serviceRows.reduce((n,i)=>n+i.amountPaise,0);
+  if(!Number.isSafeInteger(subtotal)||subtotal!==e.netItemsPaise||subtotal!==e.knownSubtotalPaise||subtotal>SERVICE_LIMITS.subtotalPaise)throw registerError('PRICE_CHANGED');
+  // Distinct service rows are not synthetic SKUs; downstream readers must
+  // explicitly understand the service kind before the release lock can open.
+  return {...request,estimate:{...e,items:[...verified.estimate.items,...auth.services]},
+    displayItems:[...verified.displayItems.map(i=>({...i,kind:'product'})),...serviceRows]};
 }
 
 
@@ -660,11 +820,13 @@ function doPost(event){
     if(typeof raw!=='string'||raw.length>REG_LIMITS.body)throw registerError('BAD_REQUEST');
     let body;try{body=JSON.parse(raw);}catch{throw registerError('BAD_REQUEST');}
     if(body?.bridge==='restrictions')return rstBridge(body);
-    const staff=['staff-price-prod','staff-price-prod-probe'].includes(body?.bridge)?staffPriceAuthorize(body,Date.now()):null;
+    const staff=['staff-price-prod','staff-price-prod-probe','staff-service-prod'].includes(body?.bridge)?staffPriceAuthorize(body,Date.now()):null;
     if(staff?.probe){registerSheet();return result({ok:true,service:'staff-price-prod',version:1,walkInAvailable:true});}
     const request=staff?staff.request:cleanRegistration(body);
-    const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(staff?{source:'STAFF_PRODUCTION',...staff}:request));
-    const verify=(published,deliverySettings,now)=>staff?
+    const service=staff?.serviceSchemaVersion===1;
+    const keyHash=hashText(request.requestId),payloadHash=hashText(JSON.stringify(staff?{source:service?'STAFF_SERVICE_PRODUCTION':'STAFF_PRODUCTION',...staff}:request));
+    const ack=()=>({...publicAck(request),...(service?{serviceBillingSaved:true}:{})});
+    const verify=(published,deliverySettings,now)=>service?staffServiceVerify(staff,published.products,now):staff?
       staffPriceVerify(staff,published.products,published.controls.offers?published.rules:[],now,deliverySettings,published.controls.minDelivery*100):
       verifyRegistration(request,published.products,published.rules,now,deliverySettings,published.controls.minDelivery*100);
     // A lost response can be retried even after MRP changes; only the exact
@@ -676,7 +838,7 @@ function doPost(event){
       if(!decision.existing)rstOrderCheck(request.contact.mobile,now);
       return decision.existing;
     });
-    if(already)return result(publicAck(request));
+    if(already)return result(ack());
     const published=loadPublishedData();
     const deliverySettings=loadDeliverySettings(request.estimate.delivery.method);
     verify(published,deliverySettings,Date.now());
@@ -702,7 +864,7 @@ function doPost(event){
         // will not cause reuse if the owner kept this script's properties.
         PropertiesService.getScriptProperties().setProperty(REG_SEQ_PROPERTY,String(decision.sequence));
       }
-      return result(publicAck(request));
+      return result(ack());
     });
   }catch(err){
     const allowed=['BAD_REQUEST','BAD_CONTACT','PRICE_CHANGED','DELIVERY_CHANGED','PIN_MISMATCH','REQUEST_CONFLICT','REFERENCE_CONFLICT','RATE_LIMIT','ORDER_UNAVAILABLE','QUANTITY_LIMIT','FULFILMENT_UNAVAILABLE','DELIVERY_MINIMUM','RETRY','REGISTER_UNAVAILABLE','DATA_UNAVAILABLE','STAFF_DENIED','STAFF_INCOMPLETE'];
