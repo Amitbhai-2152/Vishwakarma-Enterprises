@@ -145,11 +145,13 @@ if (live) {
       edit('cart.html',s=>once(once(s,'js/bill.js?v=approveddevice2','js/bill.js?v=upi-'+upiVersion),'</head>','<link rel="stylesheet" href="css/upi-qr-live.css?v=1"></head>'));
       files.push('js/upi-qr-live.mjs');
     }
+    // Refresh the guarded checkout script and styling without touching original storefront assets.
+    edit('cart.html',s=>s.replace(/(js\/bill\.js\?v=[^"]+)"/, '$1-share1"').replace('css/staff-sale.css?v=28c1','css/staff-sale.css?v=28c1share1'));
     // The version detector compares the embedded page marker to the manifest.
     // Derive a mode-specific release from the base release so future updates still propagate.
     const baseRelease=JSON.parse(readFileSync(join(out,'app-release.json'),'utf8')).version;
     const versionPattern=/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[a-z0-9][a-z0-9.-]{0,39}$/;
-    const staffRelease=baseRelease+(approvedDeviceLive?'.staff5ui2':'.staff4')+(upiLive?'.upi1.'+upiVersion:'');
+    const staffRelease=baseRelease+(approvedDeviceLive?'.staff5ui3':'.staff4share1')+(upiLive?'.upi1.'+upiVersion:'');
     if(typeof baseRelease!=='string'||!versionPattern.test(baseRelease)||!versionPattern.test(staffRelease))throw Error('Invalid staff release marker');
     for(const page of ['index.html','products.html'])edit(page,html=>{
       const matches=[...html.matchAll(/(<script defer src="js\/app-updates\.js\?[^"]+" data-release=")([^"]+)("><\/script>)/g)];

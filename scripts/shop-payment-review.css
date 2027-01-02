@@ -12,3 +12,5 @@
 @media screen{
 .bill-share-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}.bill-share .plain,.bill-share .primary{min-height:44px;white-space:normal;overflow-wrap:anywhere}.bill-share #bill-share-files,.bill-share #sale-share-files{display:grid;gap:8px}.bill-share #bill-share-files[hidden],.bill-share #sale-share-files[hidden]{display:none}.bill-share #bill-share-downloads,.bill-share #sale-downloads{display:grid;gap:6px}.bill-share .plain:disabled,.bill-share .primary:disabled{opacity:.6;cursor:not-allowed}
 }
+
+@media screen{.bill-share-caption{border:1px solid #b8d8ca;border-radius:12px;padding:10px;background:#fff}.bill-share-caption summary{font-weight:700;cursor:pointer;min-height:32px;color:#134a36}.bill-share-caption[open] summary{margin-bottom:8px}.bill-share-caption textarea{resize:vertical;margin-bottom:6px;overflow-wrap:anywhere}.bill-share-caption [data-sale-copy-caption]{width:100%}.bill-share-caption [role=status]:empty{display:none}}
