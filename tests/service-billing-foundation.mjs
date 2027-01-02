@@ -54,8 +54,8 @@ const ctx=vm.createContext({catalogue:[product],request:disguised});
 vm.runInContext(bundle,ctx);
 assert.throws(()=>vm.runInContext('verifyRegistration(request,catalogue,[])',ctx),{code:'PRICE_CHANGED'});
 assert.throws(()=>vm.runInContext('staffPriceVerify({actor:"Amitbhai-2152",request,overrides:[]},catalogue,[],Date.now(),deliveryDefaults(),0)',ctx),{code:'PRICE_CHANGED'});
-// No runtime wiring in this phase.
-for(const file of ['../js/bill.js','../js/register-core.js','../scripts/build-register.mjs','../scripts/build-cloudflare-preview.mjs','../apps-script/Code.gs']){
+// The real checkout/register remain disconnected; review-only build isolation is tested separately.
+for(const file of ['../js/bill.js','../js/register-core.js','../scripts/build-register.mjs','../apps-script/Code.gs']){
   assert(!readFileSync(new URL(file,import.meta.url),'utf8').includes('service-billing-model'),file);
 }
 console.log('PASS: fixed-charge catalogue, exact paise, strict canonical shape, duplicate/limit checks, trusted labels, legacy product success and ordinary/staff service rejection; no runtime wiring');

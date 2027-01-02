@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Smart Service Billing · Review only</title>
+<link rel="stylesheet" href="css/service-billing-review.css">
+</head>
+<body>
+<header class="top"><a href="cart.html">← मेरी पर्ची / Cart preview</a><span class="brand"><img src="images/business-logo-original.png" alt="">Vishwakarma Enterprises</span></header>
+<main>
+<div class="review">केवल नमूना · REVIEW ONLY — No real bill, payment, order or stock movement.</div>
+<section class="heading"><p>दुकान बिलिंग</p><h1>सामान और सेवा का बिल</h1><p>Product & service billing</p></section>
+<section class="card" id="unlock"><h2>दुकान मोड / Shop mode</h2><p>केवल नमूना कोड: <strong>STAFF-23456789</strong></p><form id="unlock-form"><label for="code">नमूना कोड / Sample code</label><div class="inline"><input id="code" maxlength="14" autocomplete="off" spellcheck="false" required><button>खोलें / Unlock</button></div></form><p class="status" id="unlock-status" role="status"></p></section>
+<div id="workspace" hidden>
+<div class="toolbar"><span class="active">✓ नमूना दुकान मोड / Sample mode</span><button class="secondary" id="reset" type="button">नई पर्ची / New bill</button></div>
+<div class="layout">
+<div class="editor">
+<section class="card"><h2>+ सेवा जोड़ें / Add service</h2><form id="service-form">
+<label for="service-id">सेवा / Service</label><select id="service-id"></select>
+<label for="unit">चार्ज / Charge type</label><select id="unit"></select>
+<div class="fields"><div><label for="quantity">मात्रा / Quantity</label><input id="quantity" type="number" min="1" max="9999" step="1" value="1" required></div><div><label for="rate">दर (₹) / Rate</label><input id="rate" inputmode="decimal" maxlength="9" placeholder="0.00" required></div></div>
+<div class="quote"><span>सेवा शुल्क / Amount</span><strong id="service-quote">—</strong></div>
+<button id="service-add" class="wide">सेवा जोड़ें / Add or update</button>
+</form></section>
+<section class="card"><h2>+ सामान जोड़ें / Sample product</h2><form id="product-form">
+<label for="product-id">सामान / Item</label><select id="product-id"></select>
+<div class="fields"><div><label for="product-qty">मात्रा / Quantity</label><input type="number" id="product-qty" min="1" max="9999" step="1" value="1" required></div><div><label for="product-rate">बिक्री दर (₹) / Selling rate</label><input id="product-rate" inputmode="decimal" maxlength="9" required></div></div>
+<button class="wide">सामान जोड़ें / Add or update</button></form></section>
+</div>
+<div class="result">
+<section class="card bill" id="bill"><div class="bill-heading"><img src="images/business-logo-original.png" alt=""><div><h2>Vishwakarma Enterprises</h2><p>नमूना पर्ची / SAMPLE — NOT A REAL RECEIPT</p></div></div><div id="rows"></div>
+<dl class="totals"><div><dt>सामान / Products</dt><dd id="products-total">₹0</dd></div><div><dt>सेवा / Services</dt><dd id="services-total">₹0</dd></div><div class="grand"><dt>कुल / Total</dt><dd id="total">₹0</dd></div></dl>
+<p class="note">नमूने में ऑफर और डिलीवरी शुल्क नहीं हैं। / No offers or delivery charges in this sample.</p>
+<p id="receipt" hidden></p></section>
+<section class="card" id="payment"><h2>भुगतान / Payment</h2><label for="payment-mode">स्थिति / Status</label><select id="payment-mode"><option value="">चुनें / Choose</option><option value="full">पूरा / Full</option><option value="partial">आंशिक / Partial</option><option value="unpaid">बकाया / Unpaid</option></select>
+<div class="fields methods" id="methods" hidden><div><label for="cash">नकद / Cash</label><input id="cash" inputmode="decimal" placeholder="0"></div><div><label for="upi">UPI</label><input id="upi" inputmode="decimal" placeholder="0"></div><div><label for="bank">बैंक / Bank</label><input id="bank" inputmode="decimal" placeholder="0"></div></div>
+<div class="quote"><span>जमा / Paid</span><strong id="paid">—</strong></div><div class="quote"><span>बाकी / Due</span><strong id="due">—</strong></div><button id="confirm" type="button" class="wide" disabled>नमूना बिल पक्का करें / Confirm sample</button>
+<button id="print" type="button" class="secondary wide" hidden>नमूना प्रिंट / Print sample</button></section>
+</div></div>
+<p class="status" id="feedback" role="status" aria-live="polite"></p>
+</div>
+</main><script type="module" src="js/service-billing-review.mjs"></script>
+</body></html>

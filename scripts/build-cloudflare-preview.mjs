@@ -343,7 +343,11 @@ files.push('cart-device-review.html','js/cart-device-review.js','js/offer-demo-d
 
 
 
-edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a> · <a href="cart-device-review.html">Approved-device billing preview</a> · <a href="cart-upi-review.html">UPI QR checkout preview</a></p>'));
+// Smart Service Billing: isolated review-only simulation. It receives no live grants, register or payment transport.
+for(const [src,dst] of [['service-billing-review.html','cart-service-review.html'],['service-billing-review.css','css/service-billing-review.css'],['service-billing-review.mjs','js/service-billing-review.mjs'],['service-billing-review-model.mjs','js/service-billing-review-model.mjs'],['service-billing-model.mjs','js/service-billing-model.mjs'],['shop-payment-review.mjs','js/shop-payment-review.mjs']]){
+  copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
+}
+edit('cart.html',s=>once(s,'<main class="shell">','<main class="shell"><p class="cart-review-note"><a href="cart-review.html">नई पर्ची का सुरक्षित नमूना देखें / Review sample checkout</a> · <a href="cart-device-review.html">Approved-device billing preview</a> · <a href="cart-upi-review.html">UPI QR checkout preview</a> · <a href="cart-service-review.html">सेवा बिलिंग / Service billing preview</a></p>'));
 // Phase 35I: review-only consent UX. No source homepage change or live output.
 copyFileSync(join(root,'scripts/firebase-consent-review.html'),join(out,'firebase-consent-review.html'));
 copyFileSync(join(root,'scripts/firebase-consent-review.mjs'),join(out,'js/firebase-consent-review.js'));
