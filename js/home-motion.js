@@ -3,7 +3,9 @@
   const still=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const connection=navigator.connection;
   const supported=()=>!still?.matches;
-  const allowedArt=()=>supported()&&!connection?.saveData&&!['slow-2g','2g','3g'].includes(connection?.effectiveType);
+  // Keep static illustrations on constrained hardware or while the tab is hidden.
+  const weakDevice=()=>typeof navigator.deviceMemory==='number'&&navigator.deviceMemory<=2||typeof navigator.hardwareConcurrency==='number'&&navigator.hardwareConcurrency<=2;
+  const allowedArt=()=>supported()&&!weakDevice()&&!document.hidden&&!connection?.saveData&&!['slow-2g','2g','3g'].includes(connection?.effectiveType);
   const root=document.querySelector('.ve-home');
   if(!root||!supported())return;
   const permitted=new Set(['truck-delivery-service','box']);
@@ -14,6 +16,7 @@
   const check=()=>{if(!supported())stop();else if(!allowedArt())stopArt();};
   still?.addEventListener?.('change',check);
   connection?.addEventListener?.('change',check);
+  document.addEventListener?.('visibilitychange',check);
   window.addEventListener('pagehide',stop,{once:true});
   root.classList.add('ve-motion-on');
   if(!('IntersectionObserver' in window))return;
