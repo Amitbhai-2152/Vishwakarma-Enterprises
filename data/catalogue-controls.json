@@ -7,8 +7,8 @@
   "offers": true,
   "install": true,
   "tracking": true,
-  "announcement": false,
-  "announcementText": "रविवार को दुकान बंद रहेगी।",
+  "announcement": true,
+  "announcementText": "This website is under development. ",
   "maxQuantity": 9999,
   "minDelivery": 0
 }
