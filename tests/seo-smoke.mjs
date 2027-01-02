@@ -19,7 +19,7 @@ for(const [i,p] of pages.entries()){
 const schema=JSON.parse(read('index.html').match(/<script type="application\/ld\+json" id="local-business-schema">([^<]+)<\/script>/)[1]);
 assert.equal(schema['@type'],'HardwareStore');
 assert.equal(schema.url,base);
-assert.equal(schema.image,base+'images/logo.png');
+assert.equal(schema.image,base+'images/business-logo-original.png');
 assert.equal(schema.address.addressRegion,'Bihar');
 for(const p of ['cart.html','track.html','product.html','offline.html']) assert(/<meta name="robots" content="noindex/i.test(read(p)),p);
 const translations=read('js/translations.js');

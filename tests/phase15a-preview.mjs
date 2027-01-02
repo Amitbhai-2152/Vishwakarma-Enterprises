@@ -30,10 +30,11 @@ try {
   for (const path of ['js','css','data','intro','push','images','vendor','fonts']) cpSync(join(base,path),join(fixture,path),{recursive:true});
   for (const path of ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','firebase-notifications.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html','manifest.json','service-worker.js','app-release.json','customer-complaint.js','customer-complaint.css','complaint-motion.js','sitemap.xml']) copyFileSync(join(base,path),join(fixture,path));
   // Fixture-only stand-ins for assets not present in a text-only audit checkout.
-  for (const name of ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
+  for (const name of ['business-logo-original.png','logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg']) {
     const file=join(fixture,'images',name);
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
+  assert.deepEqual(readFileSync(join(fixture,'images/business-logo-original.png')),readFileSync(join(fixture,'images/logo.png')),'legacy logo alias is clean');
   mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css','staff-device-review.mjs','device-owner-review.mjs','device-owner-review.html','staff-device-review.css','staff-device-live-build.mjs','staff-approved-client.mjs','staff-device-settings.mjs','staff-device-settings.html','staff-device-settings.css','upi-qr-review.mjs','upi-qr-encoder.mjs','upi-qr-encoder-LICENSE.txt','upi-qr-review.css'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');

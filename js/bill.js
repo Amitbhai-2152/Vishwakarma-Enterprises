@@ -225,7 +225,7 @@ function receipt(info) {
   const b=billData(info);
   return `<div class="mast">
     ${storefront}
-    <div class="brand"><img crossorigin="anonymous" alt="" width="72" height="64" src="images/logo.png">
+    <div class="brand"><img crossorigin="anonymous" alt="" width="72" height="64" src="images/business-logo-original.png">
       <div><h1>${b.shop}</h1><p class="proprietor">${b.proprietor}</p><p class="shop-address">${b.addressLines.join('<br>')}</p>
       <a href="tel:9006073802">${icon('phone')}${b.phone}</a></div></div>
     </div>

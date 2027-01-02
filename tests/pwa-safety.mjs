@@ -50,14 +50,14 @@ for(const root of ['https://example.test/Vishwakarma-Enterprises/','https://exam
   assert.equal(respond('js/bill.js',{destination:'script',cache:'no-store'}),undefined);
   assert(!stored.has(root+'js/bill.js')&&!stored.has(root+'css/bill.css'));
   assert.equal(respond('cart.html',{method:'POST'}),undefined);
-  assert.equal(respond('images/logo.png',{destination:'image',cache:'no-store'}),undefined);
-  assert.equal(respond('images/logo.png?random=1',{destination:'image'}),undefined);
+  assert.equal(respond('images/business-logo-original.png',{destination:'image',cache:'no-store'}),undefined);
+  assert.equal(respond('images/business-logo-original.png?random=1',{destination:'image'}),undefined);
   if(new URL(root).pathname!=='/')assert.equal(respond('/unrelated/index.html',{mode:'navigate'}),undefined);
-  assert.equal((await respond('images/logo.png',{destination:'image'})).label,root+'images/logo.png');
+  assert.equal((await respond('images/business-logo-original.png',{destination:'image'})).label,root+'images/business-logo-original.png');
   online=false;
   assert.equal((await respond('cart.html',{mode:'navigate'})).label,root+'offline.html');
   assert.equal((await respond('track.html',{mode:'navigate'})).label,root+'offline.html');
-  assert.equal((await respond('images/logo.png',{destination:'image'})).label,root+'images/logo.png');
+  assert.equal((await respond('images/business-logo-original.png',{destination:'image'})).label,root+'images/business-logo-original.png');
   assert.equal(stored.size,2);
 }
 console.log('PWA safety: root, subfolder and preview scopes; isolated caches; no cached checkout/tracking/data; offline fallback passed.');
