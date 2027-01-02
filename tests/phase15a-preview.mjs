@@ -35,7 +35,7 @@ try {
     if(!existsSync(file)) writeFileSync(file,'fixture');
   }
   assert.deepEqual(readFileSync(join(fixture,'images/business-logo-original.png')),readFileSync(join(fixture,'images/logo.png')),'legacy logo alias is clean');
-  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','service-checkout-live.mjs','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css','staff-device-review.mjs','device-owner-review.mjs','device-owner-review.html','staff-device-review.css','staff-device-live-build.mjs','staff-approved-client.mjs','staff-device-settings.mjs','staff-device-settings.html','staff-device-settings.css','upi-qr-review.mjs','upi-qr-encoder.mjs','upi-qr-encoder-LICENSE.txt','upi-qr-review.css','service-billing-review.html','service-billing-review.css','service-billing-review.mjs','service-billing-review-model.mjs','service-billing-model.mjs'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
+  mkdirSync(join(fixture,'scripts'));for(const file of ['build-cloudflare-preview.mjs','shop-payment-review.mjs','shop-payment-review.css','shop-share-review.mjs','staff-sale-live.mjs','service-checkout-live.mjs','service-checkout.css','firebase-consent-review.html','firebase-consent-review.mjs','firebase-consent-review.css','staff-device-review.mjs','device-owner-review.mjs','device-owner-review.html','staff-device-review.css','staff-device-live-build.mjs','staff-approved-client.mjs','staff-device-settings.mjs','staff-device-settings.html','staff-device-settings.css','upi-qr-review.mjs','upi-qr-encoder.mjs','upi-qr-encoder-LICENSE.txt','upi-qr-review.css','service-billing-review.html','service-billing-review.css','service-billing-review.mjs','service-billing-review-model.mjs','service-billing-model.mjs'])copyFileSync(join(base,'scripts',file),join(fixture,'scripts',file));
   writeFileSync(join(fixture,'private-secret.txt'),'not public');
   writeFileSync(join(fixture,'images/order-motion/unapproved.json'),'not public');
   const motion=['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(n=>'images/order-motion/'+n+'.webp').concat('vendor/lottie-light-5.13.0.min.js');
@@ -67,12 +67,15 @@ try {
   };
   const initial=run();assert.equal(initial.status,0,initial.stderr);
   checkRelease(sourceRelease);
-  const serviceAssets=['cart-service-checkout-review.html','js/cart-service-checkout-review.js','js/offer-demo-service-checkout-review.js','cart-service-review.html','css/service-billing-review.css','js/service-billing-review.mjs','js/service-billing-review-model.mjs','js/service-billing-model.mjs','js/shop-payment-review.mjs'];
+  const serviceAssets=['css/service-checkout.css','cart-service-checkout-review.html','js/cart-service-checkout-review.js','js/offer-demo-service-checkout-review.js','cart-service-review.html','css/service-billing-review.css','js/service-billing-review.mjs','js/service-billing-review-model.mjs','js/service-billing-model.mjs','js/shop-payment-review.mjs'];
   for(const p of serviceAssets)assert(existsSync(join(out,p)),p+' review only');
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-service-review.html"/);
   assert.match(readFileSync(join(out,'cart-service-review.html'),'utf8'),/connect-src 'none'; worker-src 'none'/);
   assert.match(readFileSync(join(out,'cart-service-checkout-review.html'),'utf8'),/connect-src 'none'; base-uri 'none'; form-action 'none'/);
   assert.match(readFileSync(join(out,'cart-service-checkout-review.html'),'utf8'),/js\/cart-service-checkout-review.js/);
+  assert.match(readFileSync(join(out,'cart-service-checkout-review.html'),'utf8'),/class="ve-bill ve-service-checkout/);
+  assert.match(readFileSync(join(out,'cart-service-checkout-review.html'),'utf8'),/css\/service-checkout.css/);
+  assert(!readFileSync(join(out,'cart-sale-review.html'),'utf8').includes('css/service-checkout.css'));
   assert.match(readFileSync(join(out,'cart.html'),'utf8'),/href="cart-service-checkout-review.html"/);
   assert.equal(run().status,0,'repeat build should be safe');
   checkMotion();
@@ -306,7 +309,7 @@ try {
   const deviceSwitch={VE_STAFF_APPROVED_DEVICE_LIVE:'ENABLE APPROVED BILLING DEVICES'};
   assert.equal(run(deviceSwitch).status,0);for(const p of approvedAssets)assert(!existsSync(join(out,p)),p);
   assert.notEqual(run({...live,...deviceSwitch}).status,0);
-  const deviceLive=run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT',VE_STAFF_SERVICE_LIVE:'ENABLE STAFF SERVICE BILLING',...deviceSwitch});assert.equal(deviceLive.status,0,deviceLive.stderr);assert(!existsSync(join(out,'js/service-billing-model.mjs')));assert(!readFileSync(join(out,'js/bill.js'),'utf8').includes('handoff.submitService'));
+  const deviceLive=run({...live,VE_STAFF_SALE_PAYMENT_LIVE:'ENABLE STAFF SALE PAYMENT',VE_STAFF_SERVICE_LIVE:'ENABLE STAFF SERVICE BILLING',...deviceSwitch});assert.equal(deviceLive.status,0,deviceLive.stderr);assert(!existsSync(join(out,'js/service-billing-model.mjs')));assert(!existsSync(join(out,'css/service-checkout.css')));assert(!readFileSync(join(out,'js/bill.js'),'utf8').includes('handoff.submitService'));
   checkRelease(sourceRelease+'.staff5ui3');
   for(const p of approvedAssets)assert(existsSync(join(out,p)),p);
   const deviceHandoff=readFileSync(join(out,'js/staff-price-handoff.js'),'utf8'),deviceBill=readFileSync(join(out,'js/bill.js'),'utf8'),deviceCart=readFileSync(join(out,'cart.html'),'utf8');

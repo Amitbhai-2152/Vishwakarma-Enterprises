@@ -2,6 +2,9 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2027-01-02 — Integrated service checkout visual polish
+- Add scoped, screen-only service checkout styling with clearer service rows, responsive field grouping, larger controls, payment totals and restrained reduced-motion-aware transitions. Keep the existing branding, print/PDF layout, selectors and all pricing, registration, payment and authorization logic unchanged. Load only in integrated review or future hard-gated service build; ordinary cart and other previews excluded. Extend build fixture assertions; remote CI and hosted review pending. Rollback: revert this styling commit. Admin counterpart unchanged: [PR #79](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/79).
+
 ## Unreleased — 2027-01-02 — Phase 4 preview fixture regression
 - CI caught a missing new transform module in the isolated preview build fixture. Copy it into the test fixture and assert integrated preview CSP, asset inclusion and production absence even with the prospective service switch set. Rerun complete CI; no production change.
 

@@ -134,6 +134,8 @@ if (live) {
     if(serviceCheckoutReleaseReady()&&approvedDeviceLive&&process.env.VE_STAFF_SERVICE_LIVE==='ENABLE STAFF SERVICE BILLING'){
       edit('js/bill.js',s=>enhanceServiceCheckout(s,once));
       copyFileSync(join(root,'scripts/service-billing-model.mjs'),join(out,'js/service-billing-model.mjs'));files.push('js/service-billing-model.mjs');
+      copyFileSync(join(root,'scripts/service-checkout.css'),join(out,'css/service-checkout.css'));files.push('css/service-checkout.css');
+      edit('cart.html',s=>once(once(s,'class="ve-bill','class="ve-bill ve-service-checkout'),'</head>','<link rel="stylesheet" href="css/service-checkout.css?v=1"></head>'));
     }
     if(upiLive){
       // Separate fixed module, no merchant editable fields or runtime URL inputs.
@@ -353,8 +355,9 @@ const integratedService=enhanceServiceCheckout(saleSample,once,{sample:true}).re
 writeFileSync(join(out,'js/cart-service-checkout-review.js'),integratedService);
 writeFileSync(join(out,'js/offer-demo-service-checkout-review.js'),demoSource.replaceAll('ve-offer-demo-','ve-service-checkout-review-'));
 const integratedServiceHtml=saleHtml.replaceAll('cart-sale-review.html','cart-service-checkout-review.html').replace('js/cart-sale-review.js?v=28c1','js/cart-service-checkout-review.js?v=service4').replace('अंतिम चरण में बिक्री और भुगतान दर्ज करें, फिर नमूना PDF/JPG या प्रिंट लें। असली भुगतान नहीं होगा।','STAFF-23456789 · सेवा जोड़ें, भुगतान जाँचें और नमूना PDF / प्रिंट लें। कोई वास्तविक बिक्री नहीं।');
-writeFileSync(join(out,'cart-service-checkout-review.html'),integratedServiceHtml);
-files.push('cart-service-checkout-review.html','js/cart-service-checkout-review.js','js/offer-demo-service-checkout-review.js');
+copyFileSync(join(root,'scripts/service-checkout.css'),join(out,'css/service-checkout.css'));
+writeFileSync(join(out,'cart-service-checkout-review.html'),once(once(integratedServiceHtml,'class="ve-bill','class="ve-bill ve-service-checkout'),'</head>','<link rel="stylesheet" href="css/service-checkout.css?v=1"></head>'));
+files.push('cart-service-checkout-review.html','js/cart-service-checkout-review.js','js/offer-demo-service-checkout-review.js','css/service-checkout.css');
 // Smart Service Billing: isolated review-only simulation. It receives no live grants, register or payment transport.
 for(const [src,dst] of [['service-billing-review.html','cart-service-review.html'],['service-billing-review.css','css/service-billing-review.css'],['service-billing-review.mjs','js/service-billing-review.mjs'],['service-billing-review-model.mjs','js/service-billing-review-model.mjs'],['service-billing-model.mjs','js/service-billing-model.mjs'],['shop-payment-review.mjs','js/shop-payment-review.mjs']]){
   copyFileSync(join(root,'scripts',src),join(out,dst));files.push(dst);
