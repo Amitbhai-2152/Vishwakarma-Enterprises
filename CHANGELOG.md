@@ -2,6 +2,9 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2027-01-02 — Service billing Phase 3B counterpart
+- [Admin draft PR #79](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/79) now includes service-aware stock no-ops/mixed deductions, separate service revenue and unknown direct-cost handling; local mocked regressions passed. The public register remains release-locked and untouched; PDF/archive, staff cart wiring and actual staged verification are still pending. No live setup or transactions. Rollback: revert this documentation entry only.
+
 ## Unreleased — 2027-01-02 — Service billing Phase 3A counterpart
 - [Admin draft PR #79](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/pull/79) prepares the signed Admin submission, typed Orders details and service-bound initial-payment ticket. Mock Admin regressions passed; public register release lock remains false, no public code or external settings changed in this documentation update. Inventory, analytics, finance, invoice archive and actual staff cart integration remain required. Rollback: revert this documentation commit; no live migration.
 
