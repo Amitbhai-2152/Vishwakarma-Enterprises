@@ -44,7 +44,7 @@ if (newAppId && (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}
 }
 if((ownerFcmAcceptance||publicFcmRelease)&&newAppId!=='25d16bf7-106c-49c4-a728-ea011b943504')throw Error('Firebase release requires the existing OneSignal production app configuration');
 const pages = ['index.html','products.html','product.html','cart.html','track.html','order-notifications.html','order-notification-verify.html','complaint.html','terms.html','privacy.html','delivery.html','returns.html','offline.html','user-guide.html'];
-const images = ['logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg','app-icon-192.png','app-icon-512.png','app-icon-maskable.png','apple-touch-icon.png','product-placeholder.svg'];
+const images = ['business-logo-original.png','logo.png','shop1.jpeg','shop2.jpeg','shop3.jpeg','app-icon.svg','app-icon-192.png','app-icon-512.png','app-icon-maskable.png','apple-touch-icon.png','product-placeholder.svg'];
 // Explicit, reviewed motion assets (not the original editable artwork).
 const orderMotion = ['delivery-time','success-check','box','truck-delivery-service','truck-delivery-done'].map(name=>'images/order-motion/'+name+'.webp');
 const guideImages = ['home','search','brands','product','size','add','delivery','complaint','delivery-time-still','success-check-still','box-still','truck-delivery-service-still','truck-delivery-done-still'].map(name=>'images/user-guide/'+name+'.webp');
