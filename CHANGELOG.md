@@ -2,6 +2,9 @@
 
 This log records reviewed developer changes, their verification and recovery notes. New entries go at the top. Git commit history remains the authoritative record of exact file changes, timestamps and data-publishing commits. See [AGENTS.md](AGENTS.md) for the required process.
 
+## Unreleased — 2027-01-02 — Smart Service Billing Phase 1 (offline foundation)
+- Add a disconnected bilingual predefined-service catalogue and strict fixed-charge integer-paise contract, canonical names/amounts, duplicate and total-line checks. No runtime import, UI, server acceptance, catalogue/editor, register schema, admin, payments, inventory, customer checkout, settings or production data changes. Per-foot/day/hour quantities and live integration remain deferred. Local Node foundation test and syntax checks passed, including unchanged regular product verification and existing public/staff rejection of unknown service items; full CI, hosted preview and integration pending. [Contract and integration gates](docs/SERVICE-BILLING-PHASE-1.md). No counterpart admin change in this phase. Rollback: revert the reviewed commit; no external state to undo.
+
 ## Unreleased — 2027-01-02 — Clean business logo
 - Replace old marked logo references in storefront, policy pages, social/search metadata and billing with `images/business-logo-original.png`; retain `images/logo.png` as an identical compatibility alias. Include both in Cloudflare builds and image cache, advance cache and release markers. Original and replacement artwork checked visually; updated regression assertions, CI and deployed device refresh pending. No catalogue, billing logic, notifications or data changes. Counterpart: [admin review branch](https://github.com/Amitbhai-2152/Vishwakarma-Enterprises-Admin/tree/fix/clean-business-logo). Rollback: revert this reviewed commit and redeploy, noting the obsolete artwork would return.
 
